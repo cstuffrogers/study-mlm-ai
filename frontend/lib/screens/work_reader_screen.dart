@@ -1354,7 +1354,7 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
                     child: Text(
                       '${page + 1} / $total',
                       maxLines: 1,
-                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.ink700),
+                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.ink700),
                     ),
                   ),
                 ),
@@ -1373,7 +1373,7 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
               Flexible(
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
-                  child: Text('${fs.toInt()}', maxLines: 1, style: const TextStyle(fontSize: 12, color: AppColors.ink500)),
+                  child: Text('${fs.toInt()}', maxLines: 1, style: const TextStyle(fontSize: 14, color: AppColors.ink500)),
                 ),
               ),
               IconButton(tooltip: '放大字号', icon: const Icon(Icons.text_increase), onPressed: fs < 30 ? () => _setFont(fs + 1) : null),
@@ -1488,7 +1488,7 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
                       style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.ink900)),
                   const Spacer(),
                   Text('第 ${_page + 1} / $total 页',
-                      style: const TextStyle(fontSize: 12, color: AppColors.ink400)),
+                      style: const TextStyle(fontSize: 13.5, color: AppColors.ink500)),
                 ],
               ),
               const SizedBox(height: 4),

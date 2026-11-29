@@ -6,12 +6,20 @@
 //   · 多个分片 → 先列一条条「著作 · 位置 + 摘录」，点任一条同样跳到正文位置；
 //   · 非原著正文分片（导读/解析等）→ 仍用原卡片展示，避免跳错地方。
 // 列表页走完整路由（而不是底部弹层），保证不会被浮在 Overlay 里的 AI 会话窗盖住。
+// 列表页的摘录可选中：选中弹本页「释义/追问」浮框，不弹系统「复制/全选」条。
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
 
+import '../models/message.dart';
 import '../screens/work_reader_screen.dart';
+import '../services/chat_service.dart';
+import '../services/tts.dart';
 import '../theme/app_theme.dart';
 import 'chat_markdown.dart';
 import 'chunk_tag.dart';
+import 'floating_chat.dart';
+import 'selection_ask_box.dart';
 
 /// 去重保序，丢掉空 id。
 List<String> _normalize(List<String> chunkIds) {
@@ -94,10 +102,32 @@ class _RelatedOriginalsScreenState extends State<RelatedOriginalsScreen> {
   final Map<String, Map<String, dynamic>> _details = {};
   bool _loading = true;
 
+  // 选中摘录后的释义浮框状态（与导读页一致：只保留最后一次有效选区）。
+  String _selected = '';
+
+  // 会话浮窗（选中摘录点「对话/释义/追问/辩难/关联」时打开）
+  bool _sheetOpen = false;
+  ChatService? _chatSvc;
+  VoidCallback? _chatListener;
+  OverlayEntry? _chatEntry;
+
   @override
   void initState() {
     super.initState();
     _load();
+  }
+
+  @override
+  void dispose() {
+    // 注意：dispose 里不能走 _closeChat()，它末尾会 setState（此刻 Element 已 defunct）。
+    ttsStop();
+    if (_chatListener != null && _chatSvc != null) {
+      _chatSvc!.removeListener(_chatListener!);
+    }
+    _chatEntry?.remove();
+    _chatEntry = null;
+    _chatListener = null;
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -112,6 +142,102 @@ class _RelatedOriginalsScreenState extends State<RelatedOriginalsScreen> {
     setState(() => _loading = false);
   }
 
+  void _acceptSelection(String t) {
+    final s = t.trim();
+    // 与导读页/阅读器一致：忽略空选区，只接受 <800 字的新锚点。
+    if (s.isNotEmpty && s.length < 800 && s != _selected) {
+      setState(() => _selected = s);
+    }
+  }
+
+  void _dismissSelection() {
+    if (_selected.isEmpty) return;
+    setState(() => _selected = '');
+  }
+
+  void _copySelection() {
+    if (_selected.isEmpty) return;
+    Clipboard.setData(ClipboardData(text: _selected));
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('已复制选中文本'), duration: Duration(seconds: 1)),
+    );
+  }
+
+  void _askWith(String text, ChatMode mode) {
+    final anchor = text.trim();
+    if (anchor.isEmpty) return;
+    final svc = context.read<ChatService>();
+    if (mode == ChatMode.chat) {
+      // 「对话」是自由提问：只挂起选中原文并打开浮窗，等用户自己打完问题再发。
+      svc.stageSelection(text: anchor);
+      _dismissSelection();
+      _openFloatingChat(svc);
+      return;
+    }
+    // 释义 / 追问 / 辩难 / 关联是「就这段怎么展开」的一次性指令：点一下即发。
+    svc.switchMode(mode);
+    svc.send(content: mode.askPrompt(), selectedText: anchor);
+    _dismissSelection();
+    _openFloatingChat(svc);
+  }
+
+  void _openFloatingChat(ChatService svc) {
+    if (_sheetOpen) return;
+    final overlay = Overlay.of(context);
+    final size = MediaQuery.of(context).size;
+    final w = (size.width - 64).clamp(280.0, 372.0);
+    final h = (size.height * 0.62).clamp(300.0, 560.0);
+    final entry = OverlayEntry(
+      builder: (_) => FloatingChat(
+        turns: svc.turns,
+        status: svc.status,
+        criticalReading: svc.criticalReading,
+        onToggleCritical: svc.toggleCriticalReading,
+        onSend: (t) => svc.send(content: t),
+        onClear: svc.clear,
+        onClose: _closeChat,
+        onOpenOriginal: _openRelatedOriginal,
+        stagedSelection: svc.stagedSelection,
+        onClearStaged: svc.clearStagedSelection,
+        pending: svc.pending,
+        error: svc.lastError,
+        onRetry: svc.retryLast,
+        initialOffset: Offset(size.width - w - 16, 96),
+        bounds: size,
+        size: Size(w, h),
+      ),
+    );
+    _chatListener = () {
+      if (entry.mounted) entry.markNeedsBuild();
+    };
+    _chatSvc = svc..addListener(_chatListener!);
+    overlay.insert(entry);
+    _chatEntry = entry;
+    setState(() => _sheetOpen = true);
+  }
+
+  /// 「相关原文」跳转：浮窗在 Overlay 之上会压住列表页，先撤下再跳，回来恢复。
+  Future<void> _openRelatedOriginal(List<String> ids) async {
+    final svc = context.read<ChatService>();
+    final nav = Navigator.of(context, rootNavigator: true);
+    _closeChat();
+    await showRelatedOriginalsFrom(nav, ids);
+    if (!mounted) return;
+    _openFloatingChat(svc);
+  }
+
+  void _closeChat() {
+    // 关浮窗必须停朗读：浮窗收起后正在念的那条既看不到也点不到。
+    ttsStop();
+    if (_chatListener != null && _chatSvc != null) {
+      _chatSvc!.removeListener(_chatListener!);
+    }
+    _chatEntry?.remove();
+    _chatEntry = null;
+    _chatListener = null;
+    if (mounted) setState(() => _sheetOpen = false);
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -122,18 +248,49 @@ class _RelatedOriginalsScreenState extends State<RelatedOriginalsScreen> {
         backgroundColor: const Color(0xFFFBF7F5),
         elevation: 0,
       ),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator(strokeWidth: 2.4))
-          : ListView.separated(
-              padding: const EdgeInsets.fromLTRB(14, 10, 14, 28),
-              itemCount: widget.ids.length,
-              separatorBuilder: (_, _) => const SizedBox(height: 10),
-              itemBuilder: (c, i) => _RelatedTile(
-                index: i + 1,
-                chunkId: widget.ids[i],
-                detail: _details[widget.ids[i]],
+      body: LayoutBuilder(
+        builder: (context, cons) {
+          final bodySize = Size(cons.maxWidth, cons.maxHeight);
+          return Stack(
+            children: [
+              Positioned.fill(
+                child: _loading
+                    ? const Center(child: CircularProgressIndicator(strokeWidth: 2.4))
+                    : ListView.separated(
+                        padding: const EdgeInsets.fromLTRB(14, 10, 14, 28),
+                        itemCount: widget.ids.length,
+                        separatorBuilder: (_, _) => const SizedBox(height: 10),
+                        itemBuilder: (c, i) => _RelatedTile(
+                          index: i + 1,
+                          chunkId: widget.ids[i],
+                          detail: _details[widget.ids[i]],
+                          onSelectionChanged: _acceptSelection,
+                          onDismissSelection: _dismissSelection,
+                        ),
+                      ),
               ),
-            ),
+              // 选中摘录后的「释义/追问」浮框（选中出现，可拖动，贴顶让开正文）
+              if (_selected.isNotEmpty)
+                MovableBox(
+                  key: ValueKey('rel-sel-${_selected.length}'),
+                  bounds: bodySize,
+                  size: const Size(360, 118),
+                  initialOffset: Offset(
+                    ((bodySize.width - 360) / 2).clamp(8.0, double.infinity),
+                    10,
+                  ),
+                  child: SelectionAskPanel(
+                    text: _selected,
+                    speakId: 'sel-rel-${_selected.length}',
+                    onCopy: _copySelection,
+                    onDismiss: _dismissSelection,
+                    onAsk: (m) => _askWith(_selected, m),
+                  ),
+                ),
+            ],
+          );
+        },
+      ),
       bottomNavigationBar: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(18, 0, 18, 10),
@@ -152,7 +309,15 @@ class _RelatedTile extends StatelessWidget {
   final int index;
   final String chunkId;
   final Map<String, dynamic>? detail;
-  const _RelatedTile({required this.index, required this.chunkId, this.detail});
+  final VoidCallback? onDismissSelection;
+  final void Function(String)? onSelectionChanged;
+  const _RelatedTile({
+    required this.index,
+    required this.chunkId,
+    this.detail,
+    this.onSelectionChanged,
+    this.onDismissSelection,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -169,7 +334,11 @@ class _RelatedTile extends StatelessWidget {
       borderRadius: BorderRadius.circular(14),
       child: InkWell(
         borderRadius: BorderRadius.circular(14),
-        onTap: () => openOriginalAt(context, chunkId),
+        onTap: () {
+          // 跳原文前先收起释义浮框，避免浮框压住跳转后的阅读器。
+          onDismissSelection?.call();
+          openOriginalAt(context, chunkId);
+        },
         child: Padding(
           padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -195,11 +364,11 @@ class _RelatedTile extends StatelessWidget {
                           .join(' · ')),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
+                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
                 ),
               ),
               Text(isOriginal ? '跳到原文' : '查看片段',
-                  style: const TextStyle(fontSize: 11, color: AppColors.brand)),
+                  style: const TextStyle(fontSize: 12, color: AppColors.brand)),
               const Icon(Icons.chevron_right, size: 17, color: AppColors.ink400),
             ]),
             if (!hasDetail)
@@ -209,17 +378,30 @@ class _RelatedTile extends StatelessWidget {
                     style: TextStyle(fontSize: 11.5, color: AppColors.ink400)),
               ),
             if (text.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Text(
-                  text.length > 110 ? '${text.substring(0, 110)}…' : text,
-                  maxLines: 3,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 12.5, color: AppColors.ink700, height: 1.55),
-                ),
-              ),
+              _excerpt(text, onSelectionChanged),
           ]),
         ),
+      ),
+    );
+  }
+
+  /// 摘录：可选中文字，选中弹本页释义浮框（空工具条屏蔽系统复制条）。
+  Widget _excerpt(String text, void Function(String)? onSelectionChanged) {
+    final shown = text.length > 110 ? '${text.substring(0, 110)}…' : text;
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: SelectableText(
+        shown,
+        maxLines: 3,
+        style: const TextStyle(
+            fontSize: 14.5, color: AppColors.ink700, height: 1.55),
+        // 屏蔽系统「复制/全选」工具条：选中走本页释义浮框，两套浮窗不同时出现。
+        contextMenuBuilder: (_, _) => const SizedBox.shrink(),
+        onSelectionChanged: (sel, _) {
+          if (sel.isValid && sel.end > sel.start) {
+            onSelectionChanged?.call(shown.substring(sel.start, sel.end));
+          }
+        },
       ),
     );
   }
