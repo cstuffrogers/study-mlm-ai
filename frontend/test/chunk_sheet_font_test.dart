@@ -4,8 +4,13 @@
 // 这里锁住两件事，避免以后改小或改回「只屏蔽、不挂面板」：
 //  1. 两个弹层（原著分片卡片 / 本章导读卡片）都要挂 SheetSelectionAsk；
 //  2. 正文基准字号不许退回 14（卡片）/ 12.5（导读卡片）。
-import 'package:flutter_test/flutter_test.dart';
 import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:marxism_reader/theme/app_theme.dart';
+import 'package:marxism_reader/widgets/chat_markdown.dart';
 
 String _read(String p) => File(p).readAsStringSync();
 
@@ -42,6 +47,45 @@ void main() {
       final src = _read('lib/widgets/chat_markdown.dart');
       expect(src, contains('this.baseFontSize = 14'));
       expect(src, contains('_md(context, d, fontSize: baseFontSize)'));
+    });
+
+    test('原著卡片里的 ChatMarkdown 必须关掉自带选择（否则浮框不弹）', () {
+      final src = _read('lib/widgets/chunk_tag.dart');
+      expect(src, contains('selectable: false'),
+          reason: 'MarkdownBody(selectable: true) 会渲染 SelectableText.rich，'
+              '抢走长按手势，外层 SelectionArea 收不到选区 → 释义浮框永不出现');
+      final md = _read('lib/widgets/chat_markdown.dart');
+      expect(md, contains('this.selectable = true'), reason: '聊天气泡仍默认可选');
+      expect(md, contains('selectable: selectable'), reason: '开关要真的传给 MarkdownBody');
+    });
+
+    testWidgets('弹层正文不能渲染 SelectableText（它会抢走长按手势）', (tester) async {
+      await tester.pumpWidget(MaterialApp(
+        theme: AppTheme.build(),
+        home: Scaffold(
+          body: SelectionArea(
+            child: ChatMarkdown(text: '测试一段原著正文。', selectable: false),
+          ),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      expect(find.byType(SelectableText), findsNothing,
+          reason: 'SelectableText 在外层 SelectionArea 里会赢走手势，浮框不弹');
+      expect(find.textContaining('测试一段原著正文'), findsWidgets);
+
+      // 聊天气泡仍然自带选择（默认 true）
+      await tester.pumpWidget(MaterialApp(
+        theme: AppTheme.build(),
+        home: const Scaffold(body: ChatMarkdown(text: '测试一段原著正文。')),
+      ));
+      await tester.pumpAndSettle();
+      expect(find.byType(SelectableText), findsWidgets);
+    });
+
+    test('弹层选区上限放宽到 2000 字，拖过头不会把浮框弄消失', () {
+      final src = _read('lib/widgets/sheet_selection_ask.dart');
+      expect(src, contains('_maxSelection = 2000'));
+      expect(src, isNot(contains('t.length >= 500')));
     });
   });
 }

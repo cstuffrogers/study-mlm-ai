@@ -65,6 +65,9 @@ class ChatMarkdown extends StatelessWidget {
   final Color baseColor;
   /// 正文基准字号。对话气泡用默认 14；弹层里展示原著正文时调大（用户实报看不清）。
   final double baseFontSize;
+  /// 正文是否自带选择能力。默认 true（聊天气泡）。
+  /// 外层已经套 SelectionArea 时必须传 false，见 _md 里的注释。
+  final bool selectable;
   /// 兼容旧调用方：正文已不再渲染分片链接，此回调保留但不再触发。
   /// 需要「相关原文」入口请使用 chunkIdsIn() + showRelatedOriginals()。
   final void Function(String chunkId)? onChunkTap;
@@ -74,6 +77,7 @@ class ChatMarkdown extends StatelessWidget {
     required this.text,
     this.baseColor = AppColors.ink900,
     this.baseFontSize = 14,
+    this.selectable = true,
     this.onChunkTap,
   });
 
@@ -322,7 +326,12 @@ class ChatMarkdown extends StatelessWidget {
 
     return MarkdownBody(
       data: data,
-      selectable: true,
+      // 默认自己可选（聊天气泡里的长按复制）；但若外层已经套了 SelectionArea
+      // （底部弹层那种「选中即弹追问浮框」的场景），必须传 false ——
+      // 否则 MarkdownBody 内部会渲染 SelectableText.rich，长按手势被它吃走，
+      // 外层 SelectionArea 的 onSelectionChanged 永远不触发，浮框就不弹
+      // （v1.5.6 修的就是这个：用户在「相关原文」弹层里选字，什么也没弹）。
+      selectable: selectable,
       fitContent: true,
       styleSheet: sheet,
       builders: {

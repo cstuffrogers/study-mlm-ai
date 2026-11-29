@@ -301,8 +301,10 @@ void main() {
       final before = bar.split('if (_autoMode != null)').first;
       final after = bar.split('if (_autoMode != null)').last;
       for (final seg in [before, after]) {
-        expect(seg.contains('IconButton('), isTrue,
-            reason: '两种状态都得有 IconButton 撑着高度');
+        // v1.5.6 起翻页按钮改成 _barIcon（InkWell + 20 图标 + 8 内边距 = 36 高）：
+        // Material 3 的 IconButton 强制 48 点击区，5 个就把页码挤成 3px 小字。
+        expect(seg.contains('_barIcon('), isTrue,
+            reason: '两种状态都得有等高的按钮撑着底栏高度');
       }
     });
 

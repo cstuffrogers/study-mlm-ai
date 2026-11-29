@@ -43,6 +43,9 @@ class SheetSelectionAsk extends StatefulWidget {
 }
 
 class _SheetSelectionAskState extends State<SheetSelectionAsk> {
+  /// 引文上限：整段追问是正常用法，500 字太窄（一屏正文就超了）。
+  static const int _maxSelection = 2000;
+
   String _text = '';
 
   @override
@@ -58,12 +61,18 @@ class _SheetSelectionAskState extends State<SheetSelectionAsk> {
 
   void _onSel(SelectedContent? sel) {
     final t = (sel?.plainText ?? '').trim();
-    // 太长的选区不当引文用（与正文页同一口径）
-    if (t.isEmpty || t.length >= 500) {
+    if (t.isEmpty) {
       if (_text.isEmpty) return;
       // 浮框要消失 → 它上面那个朗读也必须停
       _stopSpeech();
       setState(() => _text = '');
+      return;
+    }
+    // 拖过头的保护：上限从 500 提到 2000。原来拖着一滑超过 500 字，
+    // 浮框会当场消失、再拖回来又不一定重现 —— 用户看到的就是「选了半天
+    // 什么也没弹」。超长时保留上一次有效选区，不再清空。
+    if (t.length > _maxSelection) {
+      if (_text.isEmpty) return;
       return;
     }
     if (t == _text) return;

@@ -1337,7 +1337,31 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
     );
   }
 
-  Widget _buildBottomBar({required int page}) {    final total = _doc!.pages.length;
+  /// 底栏里的图标按钮：宽度收到 40（默认 48）。
+  ///
+  /// 为什么必须收：底栏一行里有 5 个 IconButton + 页码 + 字号数字，
+  /// 480 宽默认尺寸下光图标就吃掉 240，剩下的宽度由 Flexible 平分，
+  /// 页码只分到 ~21px —— FittedBox 把 18 号字压成 0.17 倍（实测约 3px），
+  /// 用户看到的就是「页码小得看不清、调大字号也没变化」。
+  Widget _barIcon(IconData ic, String tip, VoidCallback? onTap) => Semantics(
+        button: true,
+        label: tip,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(8),
+          // 不用 IconButton：Material 3 的 IconButton 无论如何都保留 48 的
+          // 点击区（tapTargetSize.padded），5 个就是 240，页码会被挤成 3px。
+          // 这里 32 宽（20 图标 + 6 内边距），既省宽度又不至于点不中。
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+            child: Icon(ic,
+                size: 20, color: onTap == null ? AppColors.ink400 : AppColors.ink700),
+          ),
+        ),
+      );
+
+  Widget _buildBottomBar({required int page}) {
+    final total = _doc!.pages.length;
     final fs = _fontSize;
     return SafeArea(
       top: false,
@@ -1349,48 +1373,54 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
         ),
         child: Row(
           children: [
-            IconButton(tooltip: '上一页', icon: const Icon(Icons.chevron_left), onPressed: page > 0 ? () => _goto(page - 1) : null),
-            // 页码靠 Flexible + FittedBox 收窄：字号调到最大或系统字号放大时，
-            // 这一行本来是「图标固定宽 + 页码文字变宽」，文字一大就把 Row 撑溢出
-            // （底栏上一条黄黑斑马线）。页码可以被压缩，图标不能被。
+            _barIcon(Icons.chevron_left, '上一页', page > 0 ? () => _goto(page - 1) : null),
+            // 页码靠 flex 抢够宽度（flex 4 : Spacer 1）。FittedBox 只作兜底：
+            // 正常手机宽度下它不该真的缩小，否则页码会小到看不见。
             Flexible(
+              flex: 8,
               child: InkWell(
                 onTap: _promptGoto,
                 borderRadius: BorderRadius.circular(8),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      '${page + 1} / $total',
-                      maxLines: 1,
-                      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.ink700),
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                  // 系统字号放大到 1.3 倍时页码也会变宽，这里封顶 1.2：
+                  // 再大就会被 FittedBox 压回去，等于没放大（v1.5.6 实测）。
+                  child: MediaQuery.withClampedTextScaling(
+                    maxScaleFactor: 1.2,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        '${page + 1}/$total',
+                        maxLines: 1,
+                        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.ink700),
+                      ),
                     ),
                   ),
                 ),
               ),
             ),
-            IconButton(tooltip: '下一页', icon: const Icon(Icons.chevron_right), onPressed: page < total - 1 ? () => _goto(page + 1) : null),
-            const Spacer(),
+            _barIcon(Icons.chevron_right, '下一页', page < total - 1 ? () => _goto(page + 1) : null),
+            const Spacer(flex: 1),
             // 连续朗读中：字号/书签换成状态位（改字号本来就会先停朗读），
             // 行高不变 → 底栏高度不变 → 不会触发重新分页。
             if (_autoMode != null)
               _autoInlineStatus()
             else ...[
-              IconButton(tooltip: '缩小字号', icon: const Icon(Icons.text_decrease), onPressed: fs > 13 ? () => _setFont(fs - 1) : null),
-              // 字号数字同样可压缩（见上面页码的注释）：它跟着系统字号放大，
-              // 是这一行里第二个会把 Row 撑宽的固定元素。
-              Flexible(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text('${fs.toInt()}', maxLines: 1, style: const TextStyle(fontSize: 15.5, color: AppColors.ink500)),
-                ),
+              _barIcon(Icons.text_decrease, '缩小字号', fs > 13 ? () => _setFont(fs - 1) : null),
+              // 字号数字固定宽度显示，不参与 flex：它只有 1~2 个字符，
+              // 占 flex 份额反而把页码挤扁（v1.5.6 的坑）。
+              MediaQuery.withClampedTextScaling(
+                maxScaleFactor: 1.2,
+                child: Text('${fs.toInt()}',
+                    maxLines: 1,
+                    style: const TextStyle(fontSize: 15.5, color: AppColors.ink500)),
               ),
-              IconButton(tooltip: '放大字号', icon: const Icon(Icons.text_increase), onPressed: fs < 30 ? () => _setFont(fs + 1) : null),
-              IconButton(
-                tooltip: '加书签',
-                icon: Icon(_bookmarks.any((b) => b.page == page) ? Icons.bookmark : Icons.bookmark_border, color: AppColors.gold),
-                onPressed: _toggleBookmark,
+              _barIcon(Icons.text_increase, '放大字号', fs < 30 ? () => _setFont(fs + 1) : null),
+              _barIcon(
+                _bookmarks.any((b) => b.page == page) ? Icons.bookmark : Icons.bookmark_border,
+                '加书签',
+                _toggleBookmark,
               ),
             ],
           ],

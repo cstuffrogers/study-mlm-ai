@@ -58,14 +58,15 @@ Future<void> _pumpReader(
 
 /// 底栏页码文本，如 "1 / 42"。
 Finder _pageLabel() => find.byWidgetPredicate(
-  (w) => w is Text && RegExp(r'^\d+ / \d+$').hasMatch(w.data ?? ''),
+  // 页码格式：无空格（1/624）。带空格会宽 36px，360dp 手机上被 FittedBox 压小。
+  (w) => w is Text && RegExp(r'^\d+/\d+$').hasMatch(w.data ?? ''),
 );
 
 String _labelText(WidgetTester tester) =>
     (tester.firstWidget(_pageLabel()) as Text).data ?? '';
 
 int _totalFromLabel(String label) =>
-    int.tryParse(label.split(' / ').last) ?? -1;
+    int.tryParse(label.split('/').last) ?? -1;
 
 void main() {
   if (skipWithoutOfflineAssets()) return;
@@ -105,7 +106,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // 4) 页码文本应更新为目标页
-    expect(_labelText(tester), '$target / $total',
+    expect(_labelText(tester), '$target/$total',
         reason: '跳转后页码应显示目标页');
 
     // 5) PageView 控制器确实停在目标页（0-based）
@@ -178,7 +179,7 @@ void main() {
     // 底栏应重建并显示新页码（ValueListenableBuilder 生效）
     expect(identical(labelBefore, labelAfter), isFalse,
         reason: '底栏页码应随翻页重建');
-    expect((labelAfter as Text).data, '$target / $total');
+    expect((labelAfter as Text).data, '$target/$total');
   });
 
   testWidgets('键盘弹收不改变分页总数，输 200 页能跳到 200 页', (tester) async {
@@ -209,7 +210,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pumpAndSettle();
 
-    expect(_labelText(tester), '200 / $total',
+    expect(_labelText(tester), '200/$total',
         reason: '输入 200 就必须到 200，不能被截断');
   });
 

@@ -196,7 +196,13 @@ Future<void> showChunkCard(BuildContext context, String chunkId, {String? fallba
                           style: TextStyle(color: AppColors.ink400, fontSize: 14.5))
                     else
                       ChatMarkdown(
-                          text: text, baseColor: AppColors.ink700, baseFontSize: 16.5),
+                          text: text,
+                          baseColor: AppColors.ink700,
+                          baseFontSize: 16.5,
+                          // 外层 SheetSelectionAsk 已经提供 SelectionArea；
+                          // 这里必须关掉 markdown 自带的选择，否则长按手势被
+                          // SelectableText 抢走，浮框（释义/追问/辩难）不弹。
+                          selectable: false),
                     const SizedBox(height: 14),
                     // 溯源说明：仅在确实拉到入库分片时才声明「真实入库」，
                     // 且不把内部编码显示给用户。
