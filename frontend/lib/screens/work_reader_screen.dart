@@ -1049,18 +1049,28 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('跳转到页面'),
+        title: const Text('跳转到页面',
+            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
         content: TextField(
           controller: ctl,
           keyboardType: TextInputType.number,
-          decoration: InputDecoration(hintText: '1 - $total'),
+          autofocus: true,
+          // 页码输入框也跟着放大：底栏页码调大后，这里还是小字会不协调。
+          style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
+          decoration: InputDecoration(
+            hintText: '1 - $total',
+            hintStyle:
+                const TextStyle(fontSize: 18, color: AppColors.ink400),
+          ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('取消')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('取消', style: TextStyle(fontSize: 15))),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: AppColors.brand),
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('跳转'),
+            child: const Text('跳转', style: TextStyle(fontSize: 15)),
           ),
         ],
       ),

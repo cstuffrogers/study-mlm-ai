@@ -50,6 +50,18 @@ class ChangelogEntry {
 /// 更新说明正文。**最新版本在最前面。**
 const List<ChangelogEntry> kChangelog = [
   ChangelogEntry(
+    version: '1.5.2',
+    date: '2026-11-29',
+    groups: [
+      ChangelogGroup('变化', [
+        '「跳转到页面」的输入框跟着放大了：在大字号下输页号看得更清楚，输完直接敲回车或点「跳转」都行。',
+      ]),
+      ChangelogGroup('修复', [
+        '上一版的字号调整原来只在安卓包里生效，浏览器版仍是旧界面；这一版两边的包同时重新构建，网页上刷新后也能看到放大后的页码与列表页字号。',
+      ]),
+    ],
+  ),
+  ChangelogEntry(
     version: '1.5.1',
     date: '2026-11-29',
     groups: [
