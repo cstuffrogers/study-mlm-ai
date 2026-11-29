@@ -109,7 +109,7 @@ void main() {
     test('喇叭 id 带页码 → 翻页必须停（否则听到的和看到的对不上）', () {
       final src = readFile('lib/screens/work_reader_screen.dart');
       // 这条是本次缺陷的成因：id 随页码变化，旧 id 的朗读没人负责停
-      expect(src, contains("'reader-page-\${widget.work}-\$_page'"));
+      expect(src, contains("'reader-page-\${widget.work}-\$page'"));
     });
   });
 

@@ -182,8 +182,9 @@ class _FloatingChatState extends State<FloatingChat> {
         : math.min(widget.size.height, math.max(availH - 24, 220.0));
     if (_lastPanelH != panelH) {
       // 键盘弹出/收起会改变可视高度：接着贴底，别让用户再拖一次。
+      // 内容没变、高度即时落定，1 帧足够（多帧 jumpTo 叠加反而卡）。
       _lastPanelH = panelH;
-      _pinToBottomSoon();
+      _pinToBottomSoon(frames: 1);
     }
     double top = _pos.dy;
     if (insets > 0) {

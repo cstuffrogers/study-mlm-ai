@@ -180,7 +180,7 @@ void main() {
       final src = read('lib/screens/work_reader_screen.dart');
       expect(src.contains("id: 'reader-page-"), isTrue, reason: '阅读器标题栏喇叭被删了');
       expect(src.contains("id: 'reader-sel-"), isTrue, reason: '选中浮动条的喇叭被删了');
-      expect(src.contains('_pageSpeech()'), isTrue);
+      expect(src.contains('_pageSpeechAt(page)'), isTrue);
     });
 
     test('导读页选中浮框：五种选区模式 + 朗读都在', () {

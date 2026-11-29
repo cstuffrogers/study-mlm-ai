@@ -210,7 +210,7 @@ void main() {
       expect(body, contains('jumpToPage'));
       expect(body, isNot(contains('animateToPage')),
           reason: '切后台/息屏不出帧，动画会停在半路，页码就对不上了');
-      expect(body, contains('setState'), reason: '页码状态要立刻同步');
+      expect(body, contains('_setPage'), reason: '页码状态要立刻同步');
     });
 
     test('② 自动翻页不被「翻页即停」误伤，手动翻页则把朗读跟过去', () {
@@ -276,7 +276,7 @@ void main() {
 
     test('底栏不能再包一层去插状态条（否则高度一变就重新分页）', () {
       final nav = slice(src, 'bottomNavigationBar:', 'Widget _errorView()');
-      expect(nav, contains('_buildBottomBar()'));
+      expect(nav, contains('_buildBottomBar('));
       expect(nav, isNot(contains('Column(')),
           reason: '底栏外面再套 Column 加上状态条，就会把 PageView 撞矮');
       expect(nav, isNot(contains('_autoStrip')),
@@ -284,7 +284,7 @@ void main() {
     });
 
     test('连续朗读的状态位只能替掉底栏里原有的按钮，不能另占一行', () {
-      final bar = slice(src, 'Widget _buildBottomBar()', 'Widget _selectionFab()');
+      final bar = slice(src, 'Widget _buildBottomBar(', 'Widget _selectionFab()');
       expect(bar, contains('if (_autoMode != null)'));
       expect(bar, contains('_autoInlineStatus()'));
       expect(bar, contains('SafeArea('), reason: '底栏自身的结构不能为了状态位改');
@@ -296,7 +296,7 @@ void main() {
     });
 
     test('底栏两种状态的高度锚点一致（前后翻页按钮两种状态都在）', () {
-      final bar = slice(src, 'Widget _buildBottomBar()', 'Widget _selectionFab()');
+      final bar = slice(src, 'Widget _buildBottomBar(', 'Widget _selectionFab()');
       // 行高由最高的子件决定：左右翻页的 IconButton 在两种状态下都在，行高不变
       final before = bar.split('if (_autoMode != null)').first;
       final after = bar.split('if (_autoMode != null)').last;

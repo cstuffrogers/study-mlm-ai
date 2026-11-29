@@ -198,7 +198,7 @@ Future<File?> downloadApk(
 /// 只清「xxmz-*.apk」这种自己下载的包，不动临时目录里的其它东西。
 Future<int> cleanDownloadedApks({Directory? dir}) async {
   // 显式传目录时（测试）不做平台限制；生产环境只有安卓会下载安装包。
-  if (dir == null && !Platform.isAndroid) return 0;
+  if (dir == null && (kIsWeb || !Platform.isAndroid)) return 0;
   var removed = 0;
   try {
     final d = dir ?? await getTemporaryDirectory();
@@ -231,7 +231,7 @@ const MethodChannel kAppChannel = MethodChannel('xxmz/app');
 /// **不能把 `file://` 直接交给系统**：Android 7+ 会抛 FileUriExposedException 崩掉，
 /// 所以必须让原生侧用 FileProvider 转成 `content://`（Java API，Dart 侧没有对应能力）。
 Future<bool> installApk(File apk) async {
-  if (!Platform.isAndroid) return false;
+  if (kIsWeb || !Platform.isAndroid) return false;
   try {
     final ok = await kAppChannel.invokeMethod<bool>('installApk', {
       'path': apk.path,
@@ -262,7 +262,7 @@ Future<bool> openDownloadPage() async {
 
 /// 是否值得显示「有新版本」：只有安卓、且能取到当前版本、且远端更新时才返回 true。
 Future<ReleaseInfo?> checkUpdate({http.Client? client}) async {
-  if (!Platform.isAndroid) return null;
+  if (kIsWeb || !Platform.isAndroid) return null;
   final local = await currentVersionName();
   if (local == null) return null;
   final latest = await fetchLatestRelease(client: client);

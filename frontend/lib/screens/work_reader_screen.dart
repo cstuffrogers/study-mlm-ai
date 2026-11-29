@@ -105,6 +105,44 @@ class WorkReaderScreen extends StatefulWidget {
   State<WorkReaderScreen> createState() => _WorkReaderScreenState();
 }
 
+/// 选区浮窗的重建宿主：只监听 `_selN`，选区变化时仅重建浮窗本身，
+/// 不触发阅读器整页 setState（否则会连带重建 PageView + 缓存页 SelectionArea）。
+class _SelectionFabHost extends StatefulWidget {
+  final ValueNotifier<String> selN;
+  final Widget Function(BuildContext context, String sel) builder;
+  const _SelectionFabHost({
+    super.key,
+    required this.selN,
+    required this.builder,
+  });
+
+  @override
+  State<_SelectionFabHost> createState() => _SelectionFabHostState();
+}
+
+class _SelectionFabHostState extends State<_SelectionFabHost> {
+  @override
+  void initState() {
+    super.initState();
+    widget.selN.addListener(_onChanged);
+  }
+
+  @override
+  void dispose() {
+    widget.selN.removeListener(_onChanged);
+    super.dispose();
+  }
+
+  void _onChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return widget.builder(context, widget.selN.value);
+  }
+}
+
 class _WorkReaderScreenState extends State<WorkReaderScreen> {
   static const _padding = EdgeInsets.fromLTRB(20, 12, 20, 12);
 
@@ -128,9 +166,23 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
   final double _lineHeight = 1.9;
   int? _keepPage; // 重排后要停留的页
   bool _building = false;
+  // 上一次收到的有效视口尺寸：底栏从无到有的时候，body 会在过渡帧收到
+  // 零尺寸，若直接拿它做 needBuild 判定会永远为真、进度圈持续动画、
+  // pumpAndSettle 永不收敛。零尺寸时沿用 _lastValidSize 兜底。
+  Size? _lastValidSize;
 
   PageController? _pc;
   int _page = 0;
+  // 翻页只更新展示态（页码 / 按钮态 / 朗读 id），不要触发整树 setState：
+  // 否则每次翻页都重建 PageView（含全部缓存页的 SelectionArea），既卡，
+  // 又会在跳转动画进行中被重建阻塞、看似「不能跳转」。用 ValueNotifier
+  // 让底栏 / AppBar 等轻量展示区按需重建，PageView 本身不随之重建。
+  final ValueNotifier<int> _pageN = ValueNotifier<int>(0);
+
+  // 选中文本的展示态（选区浮窗显示/隐藏）：选/取消选中不再触发整页 setState，
+  // 否则每次选区变化都重建 PageView（含全部缓存页 SelectionArea），弹出/退出卡顿。
+  // `_selected` 仍保留为逻辑字段（书签/笔记/高亮/TTS 用），展示相关代码消费 `_selN`。
+  final ValueNotifier<String> _selN = ValueNotifier<String>('');
 
   // ── 自动连续发声（当前页循环 / 播到结束 / 播完再整篇循环）──
   /// 当前模式；null = 没开。
@@ -205,6 +257,7 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
     }
     _chatEntry?.remove();
     _pc?.dispose();
+    _pageN.dispose();
     super.dispose();
   }
 
@@ -338,7 +391,12 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
   Future<void> _buildDoc(Size size, TextStyle style) async {
     final width = size.width - _padding.left - _padding.right;
     final height = size.height - _padding.top - _padding.bottom;
-    if (width <= 0 || height <= 0) return;
+    if (width <= 0 || height <= 0) {
+      // 视口临时为零（底栏刚出现、布局未稳定）时不要卡住 _building：
+      // 否则 LayoutBuilder 以为正在构建，永不重试，CircularProgressIndicator 不消失。
+      _building = false;
+      return;
+    }
     // 分页测量必须带上系统字号缩放：渲染侧的 Text 会自动应用 textScaler，
     // 测量侧不带就会低估行高，末尾那一行被挤出页面（用户实报）。
     final scaler = MediaQuery.textScalerOf(context);
@@ -378,6 +436,8 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
       _pc?.dispose();
       _pc = PageController(initialPage: target);
     });
+    // _page 与展示态同步：重排后页码可能全变，底栏要立刻显示新页码。
+    _pageN.value = target;
     // 重新分页（转屏 / 系统字号变化）后页码全变了：连续朗读跟到当前这一页重起，
     // 否则它会拿着旧页号去念新排版里的别的段落。
     if (_autoMode != null && _autoPage != target) {
@@ -400,6 +460,12 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
     ttsStop();
   }
 
+  /// 翻页：只更新页码状态，不重建 PageView。
+  void _setPage(int p) {
+    _page = p;
+    _pageN.value = p;
+  }
+
   Future<void> _goto(int page) async {
     if (_doc == null) return;
     // 用户主动翻页 → 结束「相关原文」定位状态，之后按正常进度记忆
@@ -409,7 +475,7 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
     _stopSpeechIfPageChanged(p);
     await _pc?.animateToPage(p, duration: const Duration(milliseconds: 250), curve: Curves.easeOut);
     if (!mounted) return;
-    setState(() => _page = p);
+    _setPage(p);
     _saveLastPage();
     // 连续朗读中手动翻页：从新的一页重新开始念，而不是停掉。
     if (auto != null && _autoMode != null && p != _autoPage) _autoSpeak(p);
@@ -426,6 +492,7 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
       _fontSize = next;
       _doc = null;
       _docSize = null;
+      _lastValidSize = null;
       _building = false;
     });
     _saveFontSize();
@@ -991,6 +1058,10 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFFBF7F5),
+      // 键盘弹收时不让 Scaffold 重排：IME 弹收会触发 body 尺寸变化 →
+      // _buildDoc 重新分页（逐行测量整本书，卡）。浮窗自读 viewInsets
+      // 抬升，不依赖 Scaffold resize。
+      resizeToAvoidBottomInset: false,
       appBar: AppBar(
         title: Text(widget.title, maxLines: 1, overflow: TextOverflow.ellipsis),
         actions: [
@@ -1014,9 +1085,14 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
             ),
           // 朗读当前页（发音喇叭）
           if (_doc != null && !_loading && _error == null)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
-              child: SpeakButton(id: 'reader-page-${widget.work}-$_page', text: _pageSpeech()),
+            ValueListenableBuilder<int>(
+              valueListenable: _pageN,
+              builder: (context, page, child) {
+                return Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+                  child: SpeakButton(id: 'reader-page-${widget.work}-$page', text: _pageSpeechAt(page)),
+                );
+              },
             ),
           // 只打开/收起会话浮窗，**不**自动发问。
           // 用户实报：一点就自动释义 —— 上一版把「打开会话」与「就选中文本发问」
@@ -1030,6 +1106,7 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
         ],
       ),
       body: Stack(
+        fit: StackFit.expand,
         children: [
           Positioned.fill(
             child: _loading
@@ -1053,17 +1130,24 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
                       final vpHeight = (constraints.maxHeight + mq.viewInsets.bottom).round();
                       final vpWidth = constraints.maxWidth.round();
                       final size = Size(vpWidth.toDouble(), vpHeight.toDouble());
+                      // 底栏从无到有的时候 body 过渡帧可能收到零尺寸，
+                      // 沿用上一次有效尺寸兜底，避免 needBuild 恒为真。
+                      final effectiveSize =
+                          (size.width > 0 && size.height > 0) ? size : (_lastValidSize ?? size);
+                      if (size.width > 0 && size.height > 0) _lastValidSize = size;
                       // 量文本必须用「Text 实际渲染的样式」：DefaultTextStyle 合并后的字距/行高
                       final style = _measureStyle(context);
                       final needBuild = _doc == null ||
-                          _docSize != size ||
+                          _docSize != effectiveSize ||
                           _docScaler != MediaQuery.textScalerOf(context) ||
                           _docStyle != style;
                       if (needBuild) {
-                        if (!_building) {
+                        // 视口为零时不启动构建：等布局稳定后（底栏高度落定）
+                        // 尺寸变正常再构建，避免 _building 卡死、进度圈不消失。
+                        if (!_building && effectiveSize.width > 0 && effectiveSize.height > 0) {
                           _building = true;
                           WidgetsBinding.instance.addPostFrameCallback((_) {
-                            if (mounted) _buildDoc(size, style);
+                            if (mounted) _buildDoc(effectiveSize, style);
                           });
                         }
                         return const Center(child: CircularProgressIndicator());
@@ -1074,20 +1158,32 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
           ),
           // 选中文字后的追问工具条：可任意拖动的浮动面板；默认贴顶出现（
           // 与深入学习页一致，避免浮框盖住刚选中的那句话）。
-          if (_doc != null && !_loading && _error == null && _selected.isNotEmpty)
-            MovableBox(
-              key: ValueKey(_selected.length),
-              bounds: MediaQuery.of(context).size,
-              size: const Size(360, 120),
-              initialOffset: Offset(
-                  (MediaQuery.of(context).size.width - 360) / 2, 10),
-              child: _selectionFab(),
+          // 用 ValueListenableBuilder 隔离：选区变化只重建浮窗，不重建 PageView。
+          if (_doc != null && !_loading && _error == null)
+            _SelectionFabHost(
+              selN: _selN,
+              builder: (context, sel) {
+                if (sel.isEmpty) return const SizedBox.shrink();
+                return MovableBox(
+                  key: ValueKey(sel.length),
+                  bounds: MediaQuery.of(context).size,
+                  size: const Size(360, 120),
+                  initialOffset: Offset(
+                      (MediaQuery.of(context).size.width - 360) / 2, 10),
+                  child: _selectionFab(),
+                );
+              },
             ),
         ],
       ),
       bottomNavigationBar: _doc == null || _loading || _error != null
           ? null
-          : _buildBottomBar(),
+          : ValueListenableBuilder<int>(
+              valueListenable: _pageN,
+              builder: (context, page, child) {
+                return _buildBottomBar(page: page);
+              },
+            ),
     );
   }
 
@@ -1164,7 +1260,7 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
       onPageChanged: (i) {
         // 左右滑动翻页也停朗读（用户实报：翻到下一页，上一页还在念）
         _stopSpeechIfPageChanged(i);
-        setState(() => _page = i);
+        _setPage(i);
         _saveLastPage();
         // 连续朗读中手动滑到别的页：跟到新的一页接着念（不是停）。
         // 自动翻页时 _autoPage 已经等于 i，这里不会重复触发。
@@ -1186,7 +1282,7 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
     );
   }
 
-  Widget _buildBottomBar() {
+  Widget _buildBottomBar({required int page}) {
     final total = _doc!.pages.length;
     final fs = _fontSize;
     return SafeArea(
@@ -1199,7 +1295,7 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
         ),
         child: Row(
           children: [
-            IconButton(tooltip: '上一页', icon: const Icon(Icons.chevron_left), onPressed: _page > 0 ? () => _goto(_page - 1) : null),
+            IconButton(tooltip: '上一页', icon: const Icon(Icons.chevron_left), onPressed: page > 0 ? () => _goto(page - 1) : null),
             // 页码靠 Flexible + FittedBox 收窄：字号调到最大或系统字号放大时，
             // 这一行本来是「图标固定宽 + 页码文字变宽」，文字一大就把 Row 撑溢出
             // （底栏上一条黄黑斑马线）。页码可以被压缩，图标不能被。
@@ -1212,7 +1308,7 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
                     child: Text(
-                      '${_page + 1} / $total',
+                      '${page + 1} / $total',
                       maxLines: 1,
                       style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.ink700),
                     ),
@@ -1220,7 +1316,7 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
                 ),
               ),
             ),
-            IconButton(tooltip: '下一页', icon: const Icon(Icons.chevron_right), onPressed: _page < total - 1 ? () => _goto(_page + 1) : null),
+            IconButton(tooltip: '下一页', icon: const Icon(Icons.chevron_right), onPressed: page < total - 1 ? () => _goto(page + 1) : null),
             const Spacer(),
             // 连续朗读中：字号/书签换成状态位（改字号本来就会先停朗读），
             // 行高不变 → 底栏高度不变 → 不会触发重新分页。
@@ -1239,7 +1335,7 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
               IconButton(tooltip: '放大字号', icon: const Icon(Icons.text_increase), onPressed: fs < 30 ? () => _setFont(fs + 1) : null),
               IconButton(
                 tooltip: '加书签',
-                icon: Icon(_bookmarks.any((b) => b.page == _page) ? Icons.bookmark : Icons.bookmark_border, color: AppColors.gold),
+                icon: Icon(_bookmarks.any((b) => b.page == page) ? Icons.bookmark : Icons.bookmark_border, color: AppColors.gold),
                 onPressed: _toggleBookmark,
               ),
             ],
@@ -1265,9 +1361,14 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
               _mini(Icons.color_lens_rounded, '标色/标签/笔记', AppColors.gold, () => _annotateSelection()),
               const Spacer(),
               // 朗读当前选中的文字（与全站 TTS 一致）
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
-                child: SpeakButton(id: 'reader-sel-${widget.work}-$_page-${_selected.length}', compact: true, text: _selected),
+              ValueListenableBuilder<int>(
+                valueListenable: _pageN,
+                builder: (context, page, child) {
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
+                    child: SpeakButton(id: 'reader-sel-${widget.work}-$page-${_selected.length}', compact: true, text: _selected),
+                  );
+                },
               ),
               const Spacer(),
               _mini(Icons.close_rounded, '关闭', AppColors.ink400, () {
@@ -1300,8 +1401,6 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
     );
   }
 
-  /// 当前页纯文本（用于整页朗读）。
-  String _pageSpeech() => _pageSpeechAt(_page);
 
   /// 指定页的纯文本（连续朗读要提前取下一页）。
   String _pageSpeechAt(int page) {
@@ -1485,7 +1584,7 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
     if (doc == null) return;
     final p = page.clamp(0, doc.pages.length - 1);
     if (_page == p) return;
-    if (mounted) setState(() => _page = p);
+    if (mounted) _setPage(p);
     final pc = _pc;
     if (pc != null && pc.hasClients) pc.jumpToPage(p);
     _saveLastPage();

@@ -61,7 +61,7 @@ Future<SweepResult> cleanTempAudio({
   DateTime? now,
 }) async {
   // 显式传目录（测试）不做平台判断；Web 端没有可扫的缓存目录，直接报 0。
-  if (dir == null && !Platform.isAndroid) return SweepResult.none;
+  if (dir == null && (kIsWeb || !Platform.isAndroid)) return SweepResult.none;
   var files = 0;
   var bytes = 0;
   try {

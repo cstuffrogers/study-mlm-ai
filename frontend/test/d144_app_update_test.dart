@@ -161,7 +161,7 @@ void main() {
     test('checkUpdate 只在安卓返回结果，其他平台 null', () {
       final src = readFile('lib/services/app_update.dart');
       // 非安卓直接返回 null，避免桌面/Web 弹一个装不了的框
-      expect(src, contains('if (!Platform.isAndroid) return null;'));
+      expect(src, contains('if (kIsWeb || !Platform.isAndroid) return null;'));
     });
 
     test('测试进程中不是安卓，checkUpdate 应返回 null', () async {
