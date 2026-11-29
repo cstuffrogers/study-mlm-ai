@@ -105,13 +105,36 @@ class WorkReaderScreen extends StatefulWidget {
   State<WorkReaderScreen> createState() => _WorkReaderScreenState();
 }
 
+/// 底栏空位：正文尚未分页完成时也占住与真底栏相同的高度。
+/// 少了它，「无底栏 → 有底栏」会让 body 高度变矮，触发整本重新分页、
+/// 页码全变（用户实报：输 200 只能跳到 163）。
+class _BottomBarPlaceholder extends StatelessWidget {
+  const _BottomBarPlaceholder();
+
+  @override
+  Widget build(BuildContext context) {
+    return const SafeArea(
+      top: false,
+      child: SizedBox(
+        height: 56,
+        width: double.infinity,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: Colors.white,
+            border: Border(top: BorderSide(color: AppColors.line)),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// 选区浮窗的重建宿主：只监听 `_selN`，选区变化时仅重建浮窗本身，
 /// 不触发阅读器整页 setState（否则会连带重建 PageView + 缓存页 SelectionArea）。
 class _SelectionFabHost extends StatefulWidget {
   final ValueNotifier<String> selN;
   final Widget Function(BuildContext context, String sel) builder;
   const _SelectionFabHost({
-    super.key,
     required this.selN,
     required this.builder,
   });
@@ -473,7 +496,19 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
     final p = page.clamp(0, _doc!.pages.length - 1);
     final auto = _autoMode;
     _stopSpeechIfPageChanged(p);
-    await _pc?.animateToPage(p, duration: const Duration(milliseconds: 250), curve: Curves.easeOut);
+    final controller = _pc;
+    final cur = (controller != null && controller.hasClients)
+        ? (controller.page?.round() ?? _page)
+        : _page;
+    if (controller != null && (p - cur).abs() > 3) {
+      // 跳页跨度大时不能 animateToPage：PageView 会沿途构建中间每一页
+      // （每页 RepaintBoundary + SelectionArea），跳 200 页就相当于一口气
+      // 构建 200 页 —— 这就是「点页码跳转很卡」的真正原因。直接 jump。
+      controller.jumpToPage(p);
+    } else {
+      await controller?.animateToPage(
+          p, duration: const Duration(milliseconds: 250), curve: Curves.easeOut);
+    }
     if (!mounted) return;
     _setPage(p);
     _saveLastPage();
@@ -1044,13 +1079,17 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
       // 换了一段选区：旧浮框消失，它上面的朗读必须跟着停，
       // 否则会一直念着上一段选中的文字（用户实报）。
       if (_selected.isNotEmpty) ttsStop();
-      setState(() => _selected = t);
+      _selected = t;
+      // 浮窗展示态用 ValueNotifier 单独驱动：只重建浮窗，
+      // 不 setState 重建 PageView + 缓存页 SelectionArea（卡顿根因）。
+      _selN.value = t;
       return;
     }
     // 选区没了（点空白 / 太长）→ 浮框收起 → 停朗读
     if (_selected.isNotEmpty) {
       ttsStop();
-      setState(() => _selected = '');
+      _selected = '';
+      _selN.value = '';
     }
   }
 
@@ -1119,15 +1158,17 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
                   )
                 : LayoutBuilder(
                     builder: (context, constraints) {
-                      final mq = MediaQuery.of(context);
                       // 分页尺寸必须是**正文区（LayoutBuilder）的实际大小**：
-                      // 不能用 mq.size.height —— 那是整个屏幕，比 body 多出
+                      // 不能用整屏高度 —— 那是整个屏幕，比 body 多出
                       // AppBar + 状态栏 + 底部翻页栏（手机约 110px），按它分页
                       // 每页会多塞 2~4 行，用户得下拉才看得全（实报）。
-                      // 加上 viewInsets.bottom 抵消软键盘：IME 弹收时 body 变矮而
-                      // 键盘高度等量增加，两者之和恒定，不会触发重新分页（逐行测量整本书，卡）。
+                      // 注意：Scaffold 已设 `resizeToAvoidBottomInset: false`，键盘
+                      // 弹收时 body 高度**不变**，所以这里**不能**再把键盘高度
+                      // 加进分页尺寸 —— 否则键盘一弹，分页高度凭空变大 →
+                      // 整本重新分页 → 页数骤减（实报：输 200 只能跳到 163）
+                      // + 逐行测量整本书，卡顿。
                       // 整数化避免浮点精度导致 needBuild 误判。
-                      final vpHeight = (constraints.maxHeight + mq.viewInsets.bottom).round();
+                      final vpHeight = constraints.maxHeight.round();
                       final vpWidth = constraints.maxWidth.round();
                       final size = Size(vpWidth.toDouble(), vpHeight.toDouble());
                       // 底栏从无到有的时候 body 过渡帧可能收到零尺寸，
@@ -1176,8 +1217,12 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
             ),
         ],
       ),
+      // 底栏**始终占位**：哪怕正文还没分页完成（_doc == null）也留一个
+      // 同高度的空底栏。否则「无底栏 → 有底栏」会让 body 高度从 764 变 707，
+      // 触发整本重新分页、页码全变（用户实报：输 200 只能跳到 163）。
+      // 高度固定后分页只做一次，页码与跳转目标始终一致。
       bottomNavigationBar: _doc == null || _loading || _error != null
-          ? null
+          ? const _BottomBarPlaceholder()
           : ValueListenableBuilder<int>(
               valueListenable: _pageN,
               builder: (context, page, child) {
@@ -1282,8 +1327,7 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
     );
   }
 
-  Widget _buildBottomBar({required int page}) {
-    final total = _doc!.pages.length;
+  Widget _buildBottomBar({required int page}) {    final total = _doc!.pages.length;
     final fs = _fontSize;
     return SafeArea(
       top: false,
@@ -1373,7 +1417,9 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
               const Spacer(),
               _mini(Icons.close_rounded, '关闭', AppColors.ink400, () {
                 ttsStop();
-                setState(() => _selected = '');
+                _selected = '';
+                // 只收起浮窗，不 setState 重建整页（否则连带 PageView 重绘）。
+                _selN.value = '';
               }),
             ],
           ),
@@ -1390,7 +1436,8 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
                   final t = _selected;
                   // 浮框收起，朗读停（不然发问后还在念选中的那段）
                   ttsStop();
-                  setState(() => _selected = '');
+                  _selected = '';
+                  _selN.value = '';
                   _ask(t, m.name);
                 },
               );
@@ -1650,7 +1697,11 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
     final sel = _selected;
     // 收起释义浮框：标注弹层打开后不再需要它，且浮框与输入法候选框叠加
     // 会导致每次按键触发重绘（填入内容卡顿的主因）。
-    if (sel.isNotEmpty) setState(() => _selected = '');
+    // 只用 ValueNotifier 收浮窗，不 setState 重建整页。
+    if (sel.isNotEmpty) {
+      _selected = '';
+      _selN.value = '';
+    }
     final page = _doc!.pages[_page];
     // 在当前页所有段落里找包含选中文本的段落 + 字符偏移，保证黄底高亮精确落在选中片段上
     final candidates = page.paraIndexes.isNotEmpty ? page.paraIndexes : <int>[0];

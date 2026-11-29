@@ -310,9 +310,15 @@ void main() {
       // 用户实报：原文每页都要往下拉一点才看得全。整屏高度多算了 AppBar +
       // 状态栏 + 底栏（手机 ~110px），分页每页就多塞 2~4 行。
       final body = slice(src, ': LayoutBuilder(', 'final needBuild');
-      expect(body, contains('(constraints.maxHeight'));
-      expect(body, isNot(contains('(mq.size.height')),
+      expect(body, contains('constraints.maxHeight'));
+      expect(body, isNot(contains('mq.size.height')),
           reason: '整屏高度含 AppBar/底栏，多出来的高度会让每页多塞几行');
+      // 回归门禁：Scaffold 已设 resizeToAvoidBottomInset: false，键盘弹收时
+      // body 高度不再缩小；若还把键盘高度加进分页尺寸，就会键盘一弹整本重排、
+      // 总页数骤减（用户实报：输 200 只能跳到 163）。
+      expect(body, isNot(contains('viewInsets')),
+          reason: '关掉 resizeToAvoidBottomInset 后不得再补偿键盘高度，'
+              '否则键盘一弹就重新分页、页码全变');
       final call = slice(src, 'Future<void> _buildDoc(Size size', 'final width');
       expect(call, contains('TextStyle style'), reason: '分页要用渲染时的实际样式去量');
     });
