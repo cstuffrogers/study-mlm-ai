@@ -4,8 +4,8 @@
 // 「复制 / 全选」工具条，而不是本应用的「对话 / 释义 / 追问 / 辩难 / 关联」浮框。
 //
 // 这里逐条钉死：
-//   ① 摘录用 SelectableText 且 contextMenuBuilder 返回空组件（屏蔽系统工具条）；
-//   ② 选中事件接到本页 _acceptSelection → 浮出 SelectionAskPanel（贴顶，不压正文）；
+//   ① 摘录在 SelectionArea 区域里，且 contextMenuBuilder 返回空组件（屏蔽系统工具条）；
+//   ② 区域级选中事件接到本页 _acceptSelection → 浮出 SelectionAskPanel（贴顶，不压正文）；
 //   ③ 浮框里点非「对话」模式 → 走 ChatService 一次性发问；「对话」只挂起不发；
 //   ④ 跳原文前先收起浮框（避免浮框压住跳转后的阅读器）；
 //   ⑤ dispose 不许 setState（解锁生命周期后仍会炸 _lifecycleState == defunct）。
@@ -20,17 +20,22 @@ String _read() => File(_src).readAsStringSync();
 void main() {
   test('摘录可选中且屏蔽系统 copy/全选 工具条', () {
     final src = _read();
-    expect(src.contains('SelectableText('), isTrue,
-        reason: '摘录必须可选中（SelectableText），否则选不了也就没有释义浮框');
-    // 取 SelectableText 附近这一段，确认空工具条就挂在它上面
-    final i = src.indexOf('SelectableText(');
-    final block = src.substring(i, i + 320);
+    // 安卓上逐条 SelectableText 的回调常常不触发（长按选中弹不出浮框），
+    // 因此选区改到「区域级」：外层 SelectionArea 统一接管整页选区。
+    expect(src.contains('SelectionArea('), isTrue,
+        reason: '列表页必须用区域级选区（SelectionArea），否则安卓长按选不中/弹不出浮框');
+    expect(src.contains('SelectableText('), isFalse,
+        reason: '别再回退到逐条 SelectableText 的回调（安卓不可靠）');
+    final i = src.indexOf('SelectionArea(');
+    final block = src.substring(i, i + 420);
     expect(block.contains('contextMenuBuilder'), isTrue,
         reason: '没屏蔽系统工具条 → 选中会同时冒出「复制/全选」浮框');
     expect(block.contains('SizedBox.shrink()'), isTrue,
         reason: 'contextMenuBuilder 必须返回空组件');
     expect(block.contains('onSelectionChanged'), isTrue,
         reason: '选区必须回传给本页，否则弹不出释义浮框');
+    expect(block.contains('_acceptSelection'), isTrue,
+        reason: '选区要交给 unified 的 _acceptSelection');
   });
 
   test('选中摘录 → 浮出 SelectionAskPanel（贴顶、可拖动）', () {

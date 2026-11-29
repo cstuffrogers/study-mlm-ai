@@ -244,7 +244,7 @@ class _RelatedOriginalsScreenState extends State<RelatedOriginalsScreen> {
       backgroundColor: const Color(0xFFFBF7F5),
       appBar: AppBar(
         title: Text(stripChunkCodes(widget.title),
-            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
         backgroundColor: const Color(0xFFFBF7F5),
         elevation: 0,
       ),
@@ -256,16 +256,23 @@ class _RelatedOriginalsScreenState extends State<RelatedOriginalsScreen> {
               Positioned.fill(
                 child: _loading
                     ? const Center(child: CircularProgressIndicator(strokeWidth: 2.4))
-                    : ListView.separated(
-                        padding: const EdgeInsets.fromLTRB(14, 10, 14, 28),
-                        itemCount: widget.ids.length,
-                        separatorBuilder: (_, _) => const SizedBox(height: 10),
-                        itemBuilder: (c, i) => _RelatedTile(
-                          index: i + 1,
-                          chunkId: widget.ids[i],
-                          detail: _details[widget.ids[i]],
-                          onSelectionChanged: _acceptSelection,
-                          onDismissSelection: _dismissSelection,
+                    // 选区抬到「区域级」（与导读页同一套写法）：整页可拖选，
+                    // 选中文本由 SelectionArea 汇总后交给浮框。之前用逐条 SelectableText
+                    // 的回调，在安卓上长按选中常常不触发（弹不出浮框），故改成这套。
+                    : SelectionArea(
+                        contextMenuBuilder: (context, state) => const SizedBox.shrink(),
+                        onSelectionChanged: (sel) =>
+                            _acceptSelection(sel?.plainText ?? ''),
+                        child: ListView.separated(
+                          padding: const EdgeInsets.fromLTRB(14, 10, 14, 28),
+                          itemCount: widget.ids.length,
+                          separatorBuilder: (_, _) => const SizedBox(height: 10),
+                          itemBuilder: (c, i) => _RelatedTile(
+                            index: i + 1,
+                            chunkId: widget.ids[i],
+                            detail: _details[widget.ids[i]],
+                            onDismissSelection: _dismissSelection,
+                          ),
                         ),
                       ),
               ),
@@ -297,7 +304,7 @@ class _RelatedOriginalsScreenState extends State<RelatedOriginalsScreen> {
           child: Text(
             '相关原文片段（关键词检索，非逐条权威溯源）· 点任一条可跳到正文对应位置',
             textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 12.5, color: AppColors.ink400, height: 1.4),
+            style: const TextStyle(fontSize: 13, color: AppColors.ink400, height: 1.4),
           ),
         ),
       ),
@@ -310,12 +317,10 @@ class _RelatedTile extends StatelessWidget {
   final String chunkId;
   final Map<String, dynamic>? detail;
   final VoidCallback? onDismissSelection;
-  final void Function(String)? onSelectionChanged;
   const _RelatedTile({
     required this.index,
     required this.chunkId,
     this.detail,
-    this.onSelectionChanged,
     this.onDismissSelection,
   });
 
@@ -351,7 +356,7 @@ class _RelatedTile extends StatelessWidget {
                 ),
                 child: Text('$index',
                     style: const TextStyle(
-                        fontSize: 12,
+                        fontSize: 12.5,
                         fontWeight: FontWeight.w800,
                         color: AppColors.brandDeep)),
               ),
@@ -364,44 +369,38 @@ class _RelatedTile extends StatelessWidget {
                           .join(' · ')),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700),
+                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
                 ),
               ),
               Text(isOriginal ? '跳到原文' : '查看片段',
-                  style: const TextStyle(fontSize: 13, color: AppColors.brand)),
+                  style: const TextStyle(fontSize: 13.5, color: AppColors.brand)),
               const Icon(Icons.chevron_right, size: 17, color: AppColors.ink400),
             ]),
             if (!hasDetail)
               const Padding(
                 padding: EdgeInsets.only(top: 6),
                 child: Text('正在读取原文…',
-                    style: TextStyle(fontSize: 12.5, color: AppColors.ink400)),
+                    style: TextStyle(fontSize: 13, color: AppColors.ink400)),
               ),
-            if (text.isNotEmpty)
-              _excerpt(text, onSelectionChanged),
+            if (text.isNotEmpty) _excerpt(text),
           ]),
         ),
       ),
     );
   }
 
-  /// 摘录：可选中文字，选中弹本页释义浮框（空工具条屏蔽系统复制条）。
-  Widget _excerpt(String text, void Function(String)? onSelectionChanged) {
+  /// 摘录：只负责排版。选中/浮框由外层 SelectionArea 统一接管
+  /// （逐条 SelectableText 的回调在安卓上不可靠，见 build 里的注释）。
+  Widget _excerpt(String text) {
     final shown = text.length > 110 ? '${text.substring(0, 110)}…' : text;
     return Padding(
-      padding: const EdgeInsets.only(top: 6),
-      child: SelectableText(
+      padding: const EdgeInsets.only(top: 8),
+      child: Text(
         shown,
-        maxLines: 3,
+        maxLines: 4,
+        overflow: TextOverflow.ellipsis,
         style: const TextStyle(
-            fontSize: 15.5, color: AppColors.ink700, height: 1.6),
-        // 屏蔽系统「复制/全选」工具条：选中走本页释义浮框，两套浮窗不同时出现。
-        contextMenuBuilder: (_, _) => const SizedBox.shrink(),
-        onSelectionChanged: (sel, _) {
-          if (sel.isValid && sel.end > sel.start) {
-            onSelectionChanged?.call(shown.substring(sel.start, sel.end));
-          }
-        },
+            fontSize: 16.5, color: AppColors.ink700, height: 1.65),
       ),
     );
   }
