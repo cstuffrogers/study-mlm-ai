@@ -7,10 +7,12 @@
 //
 // 复用点：章节测试解析、知识点详情、章节导读、测试历史（错题本）等处。
 import 'package:flutter/material.dart';
+import '../models/message.dart';
 import '../services/content_service_api.dart';
 import '../theme/app_theme.dart';
 import '../screens/work_reader_screen.dart';
 import '../services/tts.dart';
+import 'ask_chat_overlay.dart';
 import 'chat_markdown.dart';
 import 'sheet_selection_ask.dart';
 import 'speak_button.dart';
@@ -78,7 +80,7 @@ Future<void> showChunkCard(BuildContext context, String chunkId, {String? fallba
   // `GUIDE-<章节>`：溯源锚在「本章导读」，本来就没有原著分片可取。
   // 这里不能去请求 /api/chunks，否则只能弹「载入失败」。
   if (chunkId.startsWith('GUIDE-')) {
-    _showGuideSourceSheet(context, fallbackText);
+    _showGuideSourceSheet(context, fallbackText, chunkId: chunkId);
     return;
   }
   final c = await _chunkDetail(chunkId);
@@ -137,7 +139,7 @@ Future<void> showChunkCard(BuildContext context, String chunkId, {String? fallba
                     stripChunkCodes(location.isEmpty ? source : '$source · $location'),
                     style: const TextStyle(
                       fontWeight: FontWeight.w800,
-                      fontSize: 15,
+                      fontSize: 17,
                       color: AppColors.ink700,
                       fontFamily: 'Deng',
                       fontFamilyFallback: ['Deng', 'Roboto', 'WarnSym'],
@@ -179,7 +181,7 @@ Future<void> showChunkCard(BuildContext context, String chunkId, {String? fallba
               child: SheetSelectionAsk(
                 speakKey: chunkId,
                 onAsk: (sel, mode) =>
-                    _askFromSheet(context, chunkId, sel, mode.name),
+                    _askFromSheet(context, chunkId, sel, mode),
                 child: SingleChildScrollView(
                 controller: scrollController,
                 padding: const EdgeInsets.fromLTRB(18, 12, 18, 22),
@@ -188,12 +190,13 @@ Future<void> showChunkCard(BuildContext context, String chunkId, {String? fallba
                   children: [
                     if (err != null && text.isEmpty)
                       Text('载入失败：$err',
-                          style: const TextStyle(color: AppColors.danger, fontSize: 13))
+                          style: const TextStyle(color: AppColors.danger, fontSize: 14.5))
                     else if (text.isEmpty)
                       const Text('（此处暂无正文）',
-                          style: TextStyle(color: AppColors.ink400, fontSize: 13))
+                          style: TextStyle(color: AppColors.ink400, fontSize: 14.5))
                     else
-                      ChatMarkdown(text: text, baseColor: AppColors.ink700),
+                      ChatMarkdown(
+                          text: text, baseColor: AppColors.ink700, baseFontSize: 16.5),
                     const SizedBox(height: 14),
                     // 溯源说明：仅在确实拉到入库分片时才声明「真实入库」，
                     // 且不把内部编码显示给用户。
@@ -207,7 +210,7 @@ Future<void> showChunkCard(BuildContext context, String chunkId, {String? fallba
                         ),
                         child: const Text(
                           '溯源：本卡片对应原著正文，题目/回答须指向该处方可通过正统性校验。',
-                          style: TextStyle(fontSize: 11.5, color: AppColors.ink500, height: 1.5),
+                          style: TextStyle(fontSize: 13, color: AppColors.ink500, height: 1.55),
                         ),
                       ),
                   ],
@@ -248,14 +251,16 @@ class _StopSpeechOnDisposeState extends State<_StopSpeechOnDispose> {
 /// 会话浮窗全应用只有阅读器里那一份实现，别处想发问就把内容带进阅读器，
 /// 由它自己开浮窗并发送 —— 不在这里再起一套（两套必然漏关）。
 Future<void> _askFromSheet(
-    BuildContext sheetContext, String chunkId, String text, String mode) async {
+    BuildContext sheetContext, String chunkId, String text, ChatMode mode) async {
   final nav = Navigator.of(sheetContext, rootNavigator: true);
   if (nav.canPop()) nav.pop();
   final detail = await _chunkDetail(chunkId);
   final source = (detail['source'] ?? '').toString().trim();
   final layer = (detail['layer'] as num?)?.toInt() ?? 0;
   if (source.isEmpty || layer != 1) {
-    // 没有原著正文可定位（导读/解析类分片）：直接回到卡片，不假装能跳原文
+    // 没有原著正文可定位（解析类分片）：不能假装能跳原文，但也不能像以前那样
+    // 静默什么也不做（用户实报「点了没反应」）—— 改为在会话里就这段追问。
+    askOnSelection(sheetContext, text, mode);
     return;
   }
   if (!sheetContext.mounted) return;
@@ -266,7 +271,7 @@ Future<void> _askFromSheet(
         title: source,
         focusChunkId: chunkId,
         askText: text,
-        askMode: mode,
+        askMode: mode.name,
       ),
     ),
   );
@@ -274,7 +279,10 @@ Future<void> _askFromSheet(
 
 /// 导读溯源卡片：题目/知识点溯源写成 `GUIDE-<章节>` 时，如实说明「这是本章导读，
 /// 不是原著正文」，不伪造原文片段。
-void _showGuideSourceSheet(BuildContext context, String? fallbackText) {
+/// 这里同样挂「选中即追问」浮框（用户实报：这个弹层里选文字什么也不弹）；
+/// 导读没有原著分片可定位，所以追问回到会话里，不假装能跳原文。
+void _showGuideSourceSheet(BuildContext context, String? fallbackText,
+    {String chunkId = 'guide'}) {
   final text = (fallbackText ?? '').trim();
   showModalBottomSheet(
     context: context,
@@ -309,16 +317,20 @@ void _showGuideSourceSheet(BuildContext context, String? fallbackText) {
                 const SizedBox(width: 8),
                 const Expanded(
                   child: Text('溯源：本章导读（非原著正文）',
-                      style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                      style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
                 ),
               ]),
             ),
             const Divider(height: 1),
-            // 与原文卡片一致：屏蔽系统 copy 工具条（选中不弹系统菜单），
-            // 这里没有原著分片可追问，所以只做屏蔽、不挂追问浮框。
+            // 与原文卡片一致：屏蔽系统 copy 工具条，选中就弹本应用的追问浮框。
             Expanded(
-              child: SelectionArea(
-                contextMenuBuilder: (_, _) => const SizedBox.shrink(),
+              child: SheetSelectionAsk(
+                speakKey: chunkId,
+                onAsk: (sel, mode) {
+                  final nav = Navigator.of(context, rootNavigator: true);
+                  if (nav.canPop()) nav.pop();
+                  askOnSelection(context, sel, mode);
+                },
                 child: SingleChildScrollView(
                 controller: scrollController,
                 padding: const EdgeInsets.fromLTRB(18, 12, 18, 24),
@@ -328,16 +340,16 @@ void _showGuideSourceSheet(BuildContext context, String? fallbackText) {
                     const Text(
                       '本题的溯源指向本章「学习导读」（老师写的内容梳理），不是原著原文分片。'
                       '想读原文请用本章的「阅读本章原文」入口，那里逐段都可点开核对。',
-                      style: TextStyle(fontSize: 13, height: 1.6, color: AppColors.ink700),
+                      style: TextStyle(fontSize: 16, height: 1.6, color: AppColors.ink700),
                     ),
                     if (text.isNotEmpty) ...[
                       const SizedBox(height: 14),
                       const Text('本题解析',
-                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
                       const SizedBox(height: 6),
                       Text(text,
                           style: const TextStyle(
-                              fontSize: 12.5, height: 1.6, color: AppColors.ink700)),
+                              fontSize: 16, height: 1.65, color: AppColors.ink700)),
                     ],
                   ],
                 ),
@@ -359,7 +371,7 @@ Widget _badge(String label, Color color) => Container(
         borderRadius: BorderRadius.circular(5),
       ),
       child: Text(label,
-          style: TextStyle(fontSize: 10.5, color: color, fontWeight: FontWeight.w700)),
+          style: TextStyle(fontSize: 12, color: color, fontWeight: FontWeight.w700)),
     );
 
 /// 可点击「相关原文」按钮。非空 id 才可点；界面不暴露分片编码。

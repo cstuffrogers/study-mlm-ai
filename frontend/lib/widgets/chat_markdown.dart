@@ -63,6 +63,8 @@ void _guardCache(Map<Object, Object> m) {
 class ChatMarkdown extends StatelessWidget {
   final String text;
   final Color baseColor;
+  /// 正文基准字号。对话气泡用默认 14；弹层里展示原著正文时调大（用户实报看不清）。
+  final double baseFontSize;
   /// 兼容旧调用方：正文已不再渲染分片链接，此回调保留但不再触发。
   /// 需要「相关原文」入口请使用 chunkIdsIn() + showRelatedOriginals()。
   final void Function(String chunkId)? onChunkTap;
@@ -71,6 +73,7 @@ class ChatMarkdown extends StatelessWidget {
     super.key,
     required this.text,
     this.baseColor = AppColors.ink900,
+    this.baseFontSize = 14,
     this.onChunkTap,
   });
 
@@ -204,7 +207,7 @@ class ChatMarkdown extends StatelessWidget {
       if (s.kind == _Kind.text) {
         final d = s.content.trim();
         if (d.isEmpty) continue;
-        widgets.add(_md(context, d));
+        widgets.add(_md(context, d, fontSize: baseFontSize));
       } else {
         final d = s.content.trim();
         if (d.isEmpty) continue;
@@ -263,7 +266,7 @@ class ChatMarkdown extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 4),
-          _md(context, inner, color: bodyColor, fontSize: 13),
+          _md(context, inner, color: bodyColor, fontSize: baseFontSize - 1),
         ],
       ),
     );

@@ -119,12 +119,12 @@ void main() {
 
     test('两个弹层都屏蔽了系统 copy 菜单', () {
       final src = readFile('lib/widgets/chunk_tag.dart');
-      // 导读卡片在 chunk_tag 里直接屏蔽；
-      // 原文卡片把那层交给 SheetSelectionAsk（它自己也会屏蔽，见下一条）。
-      expect(src, contains('contextMenuBuilder: (_, _) => const SizedBox.shrink()'),
-          reason: '导读卡片的选中不能弹系统 copy 菜单');
-      expect(src, contains('SheetSelectionAsk('),
-          reason: '原文卡片要走带屏蔽的选文浮框');
+      // v1.5.5 起两个弹层（原著分片卡片 + 本章导读卡片）都走 SheetSelectionAsk：
+      // 它自己负责屏蔽系统菜单 + 浮出本应用追问面板（用户实报导读卡片选完什么也不弹）。
+      expect('SheetSelectionAsk('.allMatches(src).length, 2,
+          reason: '两个弹层都要挂带屏蔽的选文浮框');
+      expect(src, isNot(contains('child: SelectionArea(')),
+          reason: '不许再回退到「只屏蔽、不挂追问面板」的裸 SelectionArea');
     });
 
     test('SheetSelectionAsk 自己也不弹系统菜单', () {
