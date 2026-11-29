@@ -282,11 +282,43 @@ def do_install():
 _FORCE_REBUILD = False
 
 
+def _kill_stale_dev_servers():
+    """清理遗留的 `flutter run -d web-server` 进程。
+
+    为什么必须清：那个开发服务器把**启动那一刻的代码快照**一直发下去，
+    之后不管重新 `flutter build web`、还是发新 APK 都跟它无关；用户要是把浏览器
+    指在它的端口上（例如 8081），看到的永远是老界面 —— 表现为「改好了却一点变化
+    都没有」，极难查。静态服务（serve_frontend.py）才会跟随构建产物。
+    """
+    if os.name != "nt":
+        return
+    try:
+        out = subprocess.run(
+            ["powershell", "-NoProfile", "-Command",
+             "Get-CimInstance Win32_Process -Filter \"Name='dart.exe' or Name='dartvm.exe'\" "
+             "| Where-Object { $_.CommandLine -like '*web-server*' } "
+             "| ForEach-Object { $_.ProcessId }"],
+            capture_output=True, text=True, timeout=20)
+        pids = [int(x) for x in out.stdout.split() if x.strip().isdigit()]
+    except Exception:
+        return
+    for pid in pids:
+        try:
+            subprocess.run(["taskkill", "/PID", str(pid), "/F"],
+                           capture_output=True, timeout=10)
+            log(f"      已清理遗留的 flutter 开发服务器（PID {pid}）："
+                "它会一直发启动时的旧代码，导致「改了没效果」")
+        except Exception:
+            pass
+
+
 def do_start():
     banner("正统马哲深度学习系统 — 一键启动")
     if not os.path.exists(VENV_PY):
         log("[错误] 尚未安装，请先运行「一键安装」（或 ./一键安装启动.sh install）。")
         raise SystemExit(1)
+
+    _kill_stale_dev_servers()
 
     # 先保证前端构建产物在：这一步与后端端口无关，缺了就补，
     # 避免「后端已在跑 → 脚本直接报错退出 → 前端产物永远补不上」。

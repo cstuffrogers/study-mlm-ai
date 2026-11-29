@@ -244,7 +244,7 @@ class _RelatedOriginalsScreenState extends State<RelatedOriginalsScreen> {
       backgroundColor: const Color(0xFFFBF7F5),
       appBar: AppBar(
         title: Text(stripChunkCodes(widget.title),
-            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
         backgroundColor: const Color(0xFFFBF7F5),
         elevation: 0,
       ),
@@ -297,7 +297,7 @@ class _RelatedOriginalsScreenState extends State<RelatedOriginalsScreen> {
           child: Text(
             '相关原文片段（关键词检索，非逐条权威溯源）· 点任一条可跳到正文对应位置',
             textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 11, color: AppColors.ink400, height: 1.4),
+            style: const TextStyle(fontSize: 12.5, color: AppColors.ink400, height: 1.4),
           ),
         ),
       ),
@@ -351,7 +351,7 @@ class _RelatedTile extends StatelessWidget {
                 ),
                 child: Text('$index',
                     style: const TextStyle(
-                        fontSize: 11,
+                        fontSize: 12,
                         fontWeight: FontWeight.w800,
                         color: AppColors.brandDeep)),
               ),
@@ -364,18 +364,18 @@ class _RelatedTile extends StatelessWidget {
                           .join(' · ')),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                  style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700),
                 ),
               ),
               Text(isOriginal ? '跳到原文' : '查看片段',
-                  style: const TextStyle(fontSize: 12, color: AppColors.brand)),
+                  style: const TextStyle(fontSize: 13, color: AppColors.brand)),
               const Icon(Icons.chevron_right, size: 17, color: AppColors.ink400),
             ]),
             if (!hasDetail)
               const Padding(
                 padding: EdgeInsets.only(top: 6),
                 child: Text('正在读取原文…',
-                    style: TextStyle(fontSize: 11.5, color: AppColors.ink400)),
+                    style: TextStyle(fontSize: 12.5, color: AppColors.ink400)),
               ),
             if (text.isNotEmpty)
               _excerpt(text, onSelectionChanged),
@@ -394,7 +394,7 @@ class _RelatedTile extends StatelessWidget {
         shown,
         maxLines: 3,
         style: const TextStyle(
-            fontSize: 14.5, color: AppColors.ink700, height: 1.55),
+            fontSize: 15.5, color: AppColors.ink700, height: 1.6),
         // 屏蔽系统「复制/全选」工具条：选中走本页释义浮框，两套浮窗不同时出现。
         contextMenuBuilder: (_, _) => const SizedBox.shrink(),
         onSelectionChanged: (sel, _) {
