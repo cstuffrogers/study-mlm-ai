@@ -366,12 +366,19 @@ class MainActivity : FlutterActivity() {
     private fun speakNow(text: String, id: String, rate: Float): Boolean {
         val engine = tts ?: return false
         return try {
+            // 先清「等哪一段」：engine.stop() 之后可能还有迟到的 onDone / onError，
+            // 不清会让它去通知一个已经被停掉的旧任务，把连续朗读错接回去。
+            lastUtteranceId = null
             engine.stop()
             clearPaused()
             currentRate = if (rate <= 0f) 1.0f else rate
             engine.setSpeechRate(currentRate)
             // 音调范围 [0.5, 2.0]；越界会被引擎静默忽略，这里夹一下更保险
             engine.setPitch(pitch.coerceIn(0.5f, 2.0f))
+            // 每次开念前重新应用语音包：通知声等打断会触发音频焦点丢失，
+            // 部分系统 TTS 引擎会丢掉 setVoice 的状态，下一页就念回默认音色，
+            // 表现为「连续朗读时声音突然变了」。重新设一次保证音色不变。
+            applyVoice(voiceName ?: "")
             val chunks = splitForTts(text)
             if (chunks.isEmpty()) {
                 lastUtteranceId = null

@@ -50,6 +50,15 @@ class ChangelogEntry {
 /// 更新说明正文。**最新版本在最前面。**
 const List<ChangelogEntry> kChangelog = [
   ChangelogEntry(
+    version: '1.5.7',
+    date: '2026-11-30',
+    groups: [
+      ChangelogGroup('修复', [
+        '连续朗读时声音突然变调的问题已修复。手机信息提示声等打断会让系统朗读引擎丢失已选的语音包，下一页就念回默认音色，听起来就是“声音突然变了、过一会儿又恢复”。这版在每次开始朗读前都重新应用你选好的语音包，无论中间被什么打断，下一页的音色都保持不变。',
+      ]),
+    ],
+  ),
+  ChangelogEntry(
     version: '1.5.6',
     date: '2026-11-30',
     groups: [
