@@ -247,11 +247,16 @@ Future<void> _switchSlotVoice(TtsVoiceSlot slot, TtsSettings settings) async {
     return;
   }
   try {
-    await _ch.invokeMethod<bool>('setVoice', {'name': name});
-  } catch (_) {
-    // 切换失败也记入：不在播放中重试，避免反复切音。
-  }
-  _appliedSlot = slot.id;
+    final ok = await _ch.invokeMethod<bool>('setVoice', {'name': name});
+    if (ok == true) {
+      _appliedSlot = slot.id;
+      return;
+    }
+  } catch (_) {}
+  // 切换失败：**不**记入 [_appliedSlot]，下一次开念前重试一次。
+  // 重试只会发生在「开口前」（ttsSpeak 里 await 完再 speak），不在朗读中途，
+  // 所以不会带来变声；反过来若记入了，引擎一旦丢了音色就整个会话都回到默认音。
+  debugPrint('预设语音包切换失败，下次开念前重试：$name');
 }
 
 /// 进行中的语音包切换 Future（同档位调用方共享）。

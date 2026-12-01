@@ -4,6 +4,9 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import io.flutter.embedding.android.FlutterActivity
@@ -36,6 +39,9 @@ import java.util.Locale
  * 要点：
  *  · 单机版没有后端，朗读只能靠系统语音包，因此这条通道是「喇叭按钮」能否出现的关键；
  *  · 长文本按句读切段后 QUEUE_ADD 续播，避免超过引擎单次长度上限被截断；
+ *  · 通知声/提示音会抢走音频焦点，打断朗读，部分引擎顺带把 setVoice 的音色丢回默认：
+ *    所以「每段开头」都检一次音色（ensureVoice），被真打断时从断点续播一次
+ *    （resumeAfterInterruption），否则跨页也只能听到「突然变声 / 突然静音」；
  *  · 引擎初始化是异步的，未就绪时 speak 直接返回 false，Dart 侧不会卡在高亮状态。
  */
 class MainActivity : FlutterActivity() {
@@ -74,6 +80,26 @@ class MainActivity : FlutterActivity() {
     private var speakingChunks: List<String> = emptyList()
     private var speakingIndex = 0
     private var currentRate = 1.0f
+
+    /** 最近一次 onStart 的时刻（ms）。用来区分「真的被外部打断」和「引擎自己接着念」。 */
+    private var lastStartMs = 0L
+
+    /**
+     * 朗读任务代数：每开一次新的朗读（speakNow）就 +1。
+     *
+     * 打断续播是「延迟 0.35 秒后再开口」，这段窗口里用户完全可能已经：
+     * 自己点了停止、换了页、或暂停后又继续。代 数变了就说明已经开了一轮新的，
+     * 不能再拿旧的分段去补播——否则会跟新任务叠着念。
+     */
+    private var speakSeq = 0
+
+    /**
+     * 被外部打断后多久续播。
+     *
+     * 通知声/提示音通常一两秒，立即开口会被它压掉或者两路混在一起；
+     * 350ms 是实测「不显得像卡住」又「不会撞上提示音」的折中。
+     */
+    private val interruptionResumeDelayMs = 350L
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -280,6 +306,51 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    /**
+     * 引擎实际音色是否已经不是我们设的那个。
+     *
+     * 为什么需要判断而不是无脑重设：`setVoice` 落在朗读中途就是突兀的「变声」，
+     * 所以只在**确实漂移了**（被通知声/来电打断、引擎重置）时才设，且只在段界设。
+     */
+    private fun voiceDrifted(): Boolean {
+        val want = voiceName ?: return false
+        val cur = try {
+            tts?.voice?.name
+        } catch (_: Exception) {
+            null
+        }
+        return cur != want
+    }
+
+    /** 段界守护：音色掉了就补回来（没掉是空操作）。 */
+    private fun ensureVoice() {
+        if (!ready || voiceName == null) return
+        if (!voiceDrifted()) return
+        applyVoice(voiceName ?: "")
+    }
+
+    /**
+     * 被外部打断后从断点续播。
+     *
+     * [stopMs] 之后如果又有分段开始念（lastStartMs 更新），说明引擎自己恢复过，
+     * 不再补播——否则会和引擎的续播叠成两路声音。
+     */
+    private fun resumeAfterInterruption(expectedId: String, stopMs: Long, seq: Int) {
+        val id = expectedId.substringBeforeLast('#')
+        val chunks = speakingChunks
+        if (chunks.isEmpty()) return
+        val from = speakingIndex.coerceIn(0, chunks.size - 1)
+        val remaining = chunks.drop(from).joinToString("")
+        if (remaining.isBlank()) return
+        Handler(Looper.getMainLooper()).postDelayed({
+            if (speakSeq != seq) return@postDelayed
+            if (lastUtteranceId != expectedId) return@postDelayed
+            if (lastStartMs >= stopMs) return@postDelayed
+            // 通知声往往只占一两秒，等它过去再开口，免得刚念又被压掉。
+            speakNow(remaining, id, currentRate)
+        }, interruptionResumeDelayMs)
+    }
+
     /** 惰性初始化；已就绪则立即回调。 */
     private fun ensureTts(onReady: () -> Unit) {
         if (ready) {
@@ -317,6 +388,11 @@ class MainActivity : FlutterActivity() {
                         // 记下正在念第几段：暂停时据此算出剩余原文。
                         val idx = utteranceId?.substringAfterLast('#', "")?.toIntOrNull()
                         if (idx != null) speakingIndex = idx
+                        lastStartMs = SystemClock.uptimeMillis()
+                        // 段界把音色补回来：一页是「多段排队」播的，通知声打断后
+                        // 引擎可能把音色丢回默认，剩下的段就全用默认音念完（听感=变声）。
+                        // 这里在**每段开口前**检查，只有真丢了才重设，不在朗读中途切音。
+                        ensureVoice()
                     }
 
                     override fun onDone(utteranceId: String?) {
@@ -326,6 +402,23 @@ class MainActivity : FlutterActivity() {
                         if (utteranceId != expected) return
                         lastUtteranceId = null
                         notifyDone(expected)
+                    }
+
+                    /**
+                     * 引擎把队列停了。`interrupted` 为 true 才是**外部打断**
+                     * （通知声/来电抢走音频焦点），我们自己的 stop() 走 false。
+                     *
+                     * 外部打断后引擎不会自己接着念，onDone 也不会来 → Dart 侧那一页
+                     * 既没声音也没回调，只能等看门狗（最短 20 秒）才翻页，用户听到的是
+                     * 「念到一半突然没声了」。所以这里恢复音色后从断点续播一次；
+                     * 若打断之后引擎其实自己接着念了（lastStartMs 更新过），就不补，避免重念。
+                     */
+                    override fun onStop(utteranceId: String?, interrupted: Boolean) {
+                        if (!interrupted) return
+                        val expected = lastUtteranceId ?: return
+                        if (utteranceId == null) return
+                        if (utteranceId.substringBeforeLast('#') != expected.substringBeforeLast('#')) return
+                        resumeAfterInterruption(expected, SystemClock.uptimeMillis(), speakSeq)
                     }
 
                     @Deprecated("Deprecated in Java")
@@ -366,6 +459,7 @@ class MainActivity : FlutterActivity() {
     private fun speakNow(text: String, id: String, rate: Float): Boolean {
         val engine = tts ?: return false
         return try {
+            speakSeq++
             // 先清「等哪一段」：engine.stop() 之后可能还有迟到的 onDone / onError，
             // 不清会让它去通知一个已经被停掉的旧任务，把连续朗读错接回去。
             lastUtteranceId = null
