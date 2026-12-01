@@ -107,6 +107,11 @@ def build_chunks() -> list[dict]:
             "source_location": f"第{n}条", "paragraph_id": pid,
             "text": raw, "orthodoxy_tag": "经典原著", "authority_score": 1.0,
             "logical_type": "primary_text", "concept_mentions": [ann["concept"]],
+            # D141：F 条正文已由原文文件《关于费尔巴哈的提纲》提供
+            # （CH-MLTH-001…011，逐条可点开原文）。这里再存一份 layer=1 的
+            # 同义正文，会让「原文」视图把 11 条讲两遍（实报重复）。
+            # 故标记 reading_hidden：检索/溯源/引文照旧可用，但阅读器不再列出。
+            "reading_hidden": True,
         })
         chunks.append({
             "id": _cid(n, 2), "layer": 2, "source": WORK_TITLE,

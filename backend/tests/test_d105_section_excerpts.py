@@ -94,11 +94,19 @@ def test_d105_trim_reproduces_current_text():
     full = (BACKUP_TRIM / f).read_text(encoding="utf-8")
     cur = (TEXTS / f).read_text(encoding="utf-8")
     assert mod.apply_trim(f, full) == cur, f"{f} 裁剪结果不可复现（原文被改写？）"
-    # 删的确实只有版式噪声：页头行 + 随之合并的一个空行，不涉任何正文
-    assert len(full.splitlines()) - len(cur.splitlines()) == 2
-    # 备份为「用字统一」前存档：那一行里的异体字先规范，才谈得上「只删了页头」
+    # 备份为「用字统一」前存档：那一行里的异体字先规范，才谈得上「只删了什么」
     removed = Counter(mod.fix_typos(full).splitlines()) - Counter(cur.splitlines())
-    assert removed == Counter({"第二十六卷（I）": 1, "": 1}), removed
+    # 删的确实只有版式噪声：页头行 1 行（+ 随之合并的 1 空行）
+    assert removed.pop("第二十六卷（I）") == 1, removed
+    # D141：镜像把 [13][19][22] 等 4 段注文沿页又排了一遍（全角括弧版本），
+    # 段落级去重删掉后出现的那份；首现仍在正文里，一字未失。
+    re_printed = [k for k in removed if k.strip()]
+    assert len(re_printed) == 4, removed
+    assert all(k.startswith(("[13]", "[19]", "[22]", "从这“第三章”"))
+               for k in re_printed), re_printed
+    for k in re_printed:
+        removed.pop(k)
+    assert removed == Counter({"": 5}), removed  # 1 页头 + 4 段重出注文各带 1 空行
     assert "\n第二十六卷（I）\n" not in cur
 
 

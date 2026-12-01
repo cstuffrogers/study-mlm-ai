@@ -35,7 +35,9 @@ def _bigrams(text: str) -> frozenset[str]:
 def _work_index(work: str) -> tuple[tuple[str, str, str, frozenset[str], str], ...]:
     """按著作缓存「分片 id / 出处 / 二元组词袋 / 预览」，避免每次 guide 重扫全库。"""
     out: list[tuple[str, str, str, frozenset[str], str]] = []
-    for c in content_provider.chunks_by_work(work):
+    # 只拿「阅读器会渲染的分片」做锚点（D141）：reading_hidden 的 L1 副本、
+    # L2-L4 内部合成层都打不开，指过去只会让「查看原文」落空。
+    for c in content_provider.reading_chunks(work):
         cid = (c.get("id") or "").strip()
         if not cid:
             continue

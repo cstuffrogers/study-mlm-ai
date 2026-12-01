@@ -16,7 +16,7 @@ from content.concept_keywords import terms_for, misconceptions_for
 
 @lru_cache(maxsize=1)
 def _chunk_index() -> dict[str, dict]:
-    """chunk_id -> chunk dict，进程内只构建一次（22377 分片，避免逐题遍历）。"""
+    """chunk_id -> chunk dict，进程内只构建一次（22330 分片，避免逐题遍历）。"""
     return {c["id"]: c for c in retrievable_chunks()}
 
 

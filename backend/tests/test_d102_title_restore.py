@@ -144,7 +144,8 @@ def test_d102_reproducible_and_original_text_untouched():
         after, _ = mod.build(s, trim=True, keep_titles=True)
         # 备份是「错别字统一」之前的历史存档（含 幅射/部份 等异体），
         # build() 现在最后一步会做用字统一，所以比对前要过一遍同样的规范化。
-        assert before == mod.fix_typos(backup), f"{f} 无法逐字节复现修复前产物"
+        assert before == mod.dedupe_mirror_dups(f, mod.fix_typos(backup)), \
+            f"{f} 无法逐字节复现修复前产物"
         assert after == (TEXTS / f).read_text(encoding="utf-8"), f"{f} 现库与脚本产物不一致"
         # 修复后删去新增行，正文必须与修复前逐行一致
         nl, ol = after.splitlines(), before.splitlines()
@@ -168,9 +169,11 @@ def test_d102_chunk_ids_unchanged_and_locations_improved():
     chunks = all_book_chunks()
     ids = [c["id"] for c in chunks]
     assert len(ids) == len(set(ids))
-    assert len(chunks) == 22377  # D140 +6：章节正则收紧后，9 段以「第一章/第一篇」开头的
-    # 正文不再被当章标题丢弃（原正则 `.*?` 被 `$` 顶成整行），经 60 字下限合并后净 +6；
-    # 2026-11 分片器加入 60 字下限合并（原 28660；短分片 20%→0.3%，检索指标不变）+ 硬换行体句级还原（-670 片：苏联社会主义经济问题 633→286、论列宁主义的几个问题 209→84、湖南农民运动考察报告 93→76、马恩选集目录 362→128；半句结尾 13.0%→9.4%）；此前： …D124 +342（克鲁普斯卡娅 10 篇）；D125 +776（按章节缺口补 13 篇）；D126 +277（周恩来民主革命期 12 篇）；D127 +2142（考茨基 4 篇）
+    assert len(chunks) == 22330
+    # D141 -47：镜像同书重出去重（《唯批》-34、《剩余价值理论》-2、《资本论》第三卷 -1）
+    # + 《提纲》1845 年手稿本切出正文（-10）。上一条：D140 +6（章节正则收紧后，9 段以
+    # 「第一章/第一篇」开头的正文不再被当章标题丢弃，经 60 字下限合并后净 +6）。
+    # 更早：2026-11 分片器加入 60 字下限合并（原 28660；短分片 20%→0.3%，检索指标不变）+ 硬换行体句级还原（-670 片：苏联社会主义经济问题 633→286、论列宁主义的几个问题 209→84、湖南农民运动考察报告 93→76、马恩选集目录 362→128；半句结尾 13.0%→9.4%）；此前： …D124 +342（克鲁普斯卡娅 10 篇）；D125 +776（按章节缺口补 13 篇）；D126 +277（周恩来民主革命期 12 篇）；D127 +2142（考茨基 4 篇）
     assert len(BOOKS) == 229
     assert len(SECTIONS) == 32
     wp = [c for c in chunks if c["id"].startswith("CH-WP-")]

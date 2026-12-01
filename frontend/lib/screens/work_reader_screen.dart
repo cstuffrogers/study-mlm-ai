@@ -77,6 +77,31 @@ const _kColors = <int>[
   0xFFE5D4F7, // 紫
 ];
 
+// ────────────────────── 阅读器口径（D141） ──────────────────────
+
+/// 从「按著作取回的分片」里选出阅读器真正要渲染的那一串。
+///
+/// 两条过滤，都跟后端 `content_provider.reading_chunks()` 同口径：
+/// 1. 丢 `reading_hidden`——`theses_annotations` 给《提纲》人工四层分片的 L1 打了
+///    这个标：它与原文文件 `CH-MLTH-001…011` 是同一段文字，两份都渲染就会
+///    把十一条讲两遍（用户实报）。检索 / 溯源 / 引文照旧可用，只是不进阅读视图。
+/// 2. 优先只取 `layer == 1`：阅读页从来只渲染正文层，L2–L4 命题 / 注释 / 解析
+///    是内部合成层，混进来既是重复也是「导读当原文」。
+///
+/// 万一某部书一片 layer 1 都没有（理论上不该有），退回「非隐藏的全部」，
+/// 宁可多显示也不能让书变成空白页。
+@visibleForTesting
+List<Map<String, dynamic>> readerChunksFrom(List<dynamic> chunks) {
+  final visible = chunks
+      .whereType<Map>()
+      .map((c) => Map<String, dynamic>.from(c))
+      .where((c) => c['reading_hidden'] != true)
+      .toList();
+  final layer1 =
+      visible.where((c) => (c['layer'] as num?)?.toInt() == 1).toList();
+  return layer1.isEmpty ? visible : layer1;
+}
+
 // ─────────────────────────── 屏幕 ───────────────────────────
 
 class WorkReaderScreen extends StatefulWidget {
@@ -303,8 +328,7 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
     });
     try {
       final chunks = await ContentApi().chunksByWork(widget.work);
-      final layer1 = chunks.where((c) => (c['layer'] as num?)?.toInt() == 1).toList();
-      final picked = layer1.isEmpty ? chunks : layer1;
+      final picked = readerChunksFrom(chunks);
       final list = <String>[];
       final ids = <String>[];
       for (final c in picked) {

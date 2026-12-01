@@ -32,14 +32,23 @@ print(json.dumps({
 
 
 def _probe(**env_over: str) -> dict:
-    """按指定环境变量导入一次 config（每次都是全新进程，不受本进程缓存干扰）。"""
+    """按指定环境变量导入一次 config（每次都是全新进程，不受本进程缓存干扰）。
+
+    子进程 stdout 是管道：Windows 上会按本地代码页（GBK）编码，而父进程这里按
+    UTF-8 解码 —— 探针要打的是中文告警，一遇非 ASCII 字节 `_readerthread` 就抛
+    `UnicodeDecodeError`，`proc.stdout` 变成 None（曾使本文件 4 个用例在 GBK 机器上
+    全红，看起来像护栏失效，其实是解码口径不一致）。
+    子进程强制 UTF-8 输出，两边对齐。
+    """
     env = {k: v for k, v in os.environ.items() if k not in ("CORS_ORIGINS",)}
+    env["PYTHONIOENCODING"] = "utf-8"
     env.update(env_over)
     proc = subprocess.run(
         [PY, "-c", _PROBE], cwd=str(BACKEND), env=env,
         capture_output=True, text=True, encoding="utf-8", timeout=120,
     )
     assert proc.returncode == 0, proc.stderr[-2000:]
+    assert proc.stdout is not None, "子进程输出无法解码（PYTHONIOENCODING 未生效？）"
     line = [ln for ln in proc.stdout.splitlines() if ln.strip().startswith("{")][-1]
     return json.loads(line)
 

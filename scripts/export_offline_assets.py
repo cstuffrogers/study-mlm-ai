@@ -236,8 +236,11 @@ def build_chunks() -> int:
     if old_dir.exists():
         shutil.rmtree(old_dir)
 
+    # reading_hidden：仅《提纲》人工四层分片的 L1 打标（D141），表示「这条和原文
+    # 文件里的同一段重了，阅读器不必再列一遍」。必须随包下发，否则离线阅读会重现重复。
     keep = ("id", "text", "source", "source_location", "layer",
-            "authority_score", "orthodoxy_tag", "paragraph_id", "logical_type")
+            "authority_score", "orthodoxy_tag", "paragraph_id", "logical_type",
+            "reading_hidden")
     rows = [{k: c.get(k) for k in keep if c.get(k) is not None} for c in cp.all_chunks()]
 
     by_work: dict[str, list] = defaultdict(list)

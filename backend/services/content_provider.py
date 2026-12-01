@@ -92,11 +92,14 @@ def works_meta() -> list[dict]:
     out: list[dict] = []
     for w in works():
         items = chunks_by_work(w)
+        visible = reading_chunks(w) or items
         out.append({
             "work": w,
             "author": authors.get(w, ""),
             "chunk_count": len(items),
-            "first_chunk_id": items[0]["id"] if items else "",
+            # 跳转用「阅读器真正会渲染的第一片」：《提纲》的 L1 副本打了
+            # reading_hidden、L2-L4 是内部合成层（D141），都不能当跳转锚。
+            "first_chunk_id": visible[0]["id"] if visible else "",
             "is_book": w in authors,
         })
     return out
@@ -135,6 +138,20 @@ def chunks_by_work(work: str) -> list[dict]:
         if work in name or name in work:
             out.extend(items)
     return out
+
+
+def reading_chunks(work: str) -> list[dict]:
+    """「阅读器会渲染的分片」——阅读页 / 「查看原文」跳转的唯一口径。
+
+    与 `chunks_by_work()` 的区别只有两点：丢 `reading_hidden`（D141：《提纲》
+    人工四层分片的 L1 副本，与原文文件同一段），再优先只取 layer=1
+    （阅读页也只渲染 layer 1；L2-L4 命题/注释/解析是内部合成层，点过去看不到）。
+    找不着 layer 1 的著作（理论上不该有）退回「非隐藏的全部」。
+    """
+    items = chunks_by_work(work)
+    visible = [c for c in items if not c.get("reading_hidden")]
+    layer1 = [c for c in visible if c.get("layer") in (None, 1)]
+    return layer1 or visible
 
 
 def get_chunk(chunk_id: str) -> dict | None:

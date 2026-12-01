@@ -51,7 +51,9 @@ def test_theses_are_in_library():
     books = {c["source"] for c in _chunks()}
     assert THESES_WORK in books, sorted(books)
     theses = [c for c in _chunks() if c["source"] == THESES_WORK]
-    assert len(theses) >= 15, f"提纲分片过少：{len(theses)}"
+    # D141：1845 年手稿本译本已切到附档（不进库），正文只留 1888 年通行本 +
+    # 版记 + 注释，故分片从 23 降为 13（11 条正文 + 版记/注释）。11 条仍逐条在库。
+    assert len(theses) >= 11, f"提纲分片过少：{len(theses)}"
     joined = "".join(c["text"] for c in theses)
     for needle in ("一切社会关系的总和", "革命的实践", "改变", "市民", "实践"):
         assert needle in joined, needle

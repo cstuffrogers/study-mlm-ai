@@ -40,8 +40,12 @@ def test_works_endpoint_returns_meta_items() -> None:
 
 def test_every_work_count_matches_chunks() -> None:
     for it in _works_json()["items"]:
-        assert it["chunk_count"] == len(cp.chunks_by_work(it["work"])), it["work"]
-        assert it["first_chunk_id"] == cp.chunks_by_work(it["work"])[0]["id"], it["work"]
+        items = cp.chunks_by_work(it["work"])
+        assert it["chunk_count"] == len(items), it["work"]
+        # D141：first_chunk_id 指「阅读器会渲染的第一片」（—《提纲》的 L1 副本打了
+        # reading_hidden、L2–L4 是内部合成层），与 reading_chunks() 同口径。
+        visible = cp.reading_chunks(it["work"]) or items
+        assert it["first_chunk_id"] == visible[0]["id"], it["work"]
 
 
 def test_internal_annotation_layers_are_not_books() -> None:

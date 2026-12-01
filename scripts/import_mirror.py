@@ -2177,6 +2177,92 @@ def _nth_line(stripped: list[str], marker: str | None, nth: int, file: str) -> i
     raise RuntimeError(f"裁剪 marker 未命中: {file} → {marker!r}（第 {nth} 次）")
 
 
+# ============================================================================
+# D141：镜像「同书重出」清理
+# ============================================================================
+# 中文马克思主义文库的 HTML 常有沿页重复输出：同一段注释在相邻章节各印一遍、
+# 整段结论／注文在下一页再排一次。入库后读者会在「原文」里看到同一段文字
+# 出现两三次（实报：《唯物主义和经验批判主义》第六章结论 + 第五/六章注释）。
+#
+# 处理口径：**段落级精确去重**——归一化（去空白与标点）后与前面某段完全相同
+# 的段落，只留第一次出现的那段；一字不删地保留首现，正文其余部分不动。
+#
+# 只对下列 3 部生效（其余著作的重复要么是作者自己引用同一段话，要么是
+# 目录/标题沿页重出，不能动）。DEDUPE_KEEP 是「允许重复」的白名单：
+#   · 《资本论》第三卷的算式行（马克思前前后后算了三遍，是正文不是噪声）；
+#   · 《剩余价值理论》的〔（g）…〕小节标题（前一处是目录，后一处才是正文）。
+DEDUPE_FILES = frozenset({
+    "3-唯物主义和经验批判主义.txt",
+    "4-剩余价值理论节选.txt",
+    "4-资本论第三卷.txt",
+})
+
+DEDUPE_KEEP: dict[str, tuple[str, ...]] = {
+    "4-资本论第三卷.txt": ("1000c（损耗）", "C＝11000"),
+    "4-剩余价值理论节选.txt": ("［（g）关于生产劳动的补充定义",),
+}
+
+DEDUPE_MIN_KEY = 25  # 归一化后不足 25 字的短段（标题行等）不参与去重
+_DEDUPE_NORM = re.compile(r"[^0-9A-Za-z\u4e00-\u9fff]+")
+
+
+# D141：同一部著作的两个译本在镜像页里首尾相接，读者在库里看到 11 条讲两遍。
+# 《提纲》页 = 1888 年通行本十一条 +（版记）+ 全集编者附译的 1845 年手稿本
+# 「关于费尔巴哈」十一条 + 卷末注释〔1〕。两个译本都留着没错，但不能挤在
+# 同一部「著作」里——D131 已把库内 11 条统一到通行本，这里把 1845 年手稿本
+# 切到附档文件（不进 BOOKS、不参与检索），正文只留通行本 + 版记 + 注释。
+# 形如 {正文文件: (切出起点段, 切回终点段)}；终点段本身属于正文。
+DRAFT_SPLIT: dict[str, tuple[str, str]] = {
+    "0-关于费尔巴哈的提纲.txt": ("关于费尔巴哈", "注释："),
+}
+# 切出来的附档文件名（相对 sources/texts/）。附档是原文存档，不注册进 BOOKS。
+DRAFT_APPENDIX: dict[str, str] = {
+    "0-关于费尔巴哈的提纲.txt": "0-关于费尔巴哈的提纲（1845年原稿）.txt",
+}
+
+
+def dedupe_mirror_dups(file: str, text: str) -> str:
+    """D141：删掉镜像沿页重复输出的段落（只对 DEDUPE_FILES 生效）。幂等。"""
+    if file not in DEDUPE_FILES:
+        return text
+    keep_prefix = DEDUPE_KEEP.get(file, ())
+    paras = text.split("\n\n")
+    tail = ""
+    if paras and paras[-1].endswith("\n"):
+        paras[-1] = paras[-1][:-1]
+        tail = "\n"
+    seen: set[str] = set()
+    kept: list[str] = []
+    for p in paras:
+        key = _DEDUPE_NORM.sub("", p)
+        if len(key) >= DEDUPE_MIN_KEY:
+            if key in seen and not p.startswith(keep_prefix):
+                continue
+            seen.add(key)
+        kept.append(p)
+    return "\n\n".join(kept) + tail
+
+
+def split_draft_translation(file: str, text: str) -> tuple[str, str | None]:
+    """D141：切出同一著作的另一译本（附档）。返回 (正文, 附档文本 or None)。幂等。"""
+    marks = DRAFT_SPLIT.get(file)
+    if not marks:
+        return text, None
+    start_mark, end_mark = marks
+    paras = text.split("\n\n")
+    try:
+        i = paras.index(start_mark)
+        j = paras.index(end_mark, i)
+    except ValueError:
+        # 已经切过（附档已不在正文里）→ 原样返回，幂等。
+        return text, None
+    appendix = "\n\n".join(paras[i:j]).rstrip() + "\n"
+    main = "\n\n".join(paras[:i] + paras[j:])
+    if not main.endswith("\n"):
+        main += "\n"
+    return main, appendix
+
+
 def apply_trim(file: str, text: str) -> str:
     """按 TRIM 保留指定章节区间；原文一字不改，只删未选章节的整行。
 
@@ -2184,7 +2270,7 @@ def apply_trim(file: str, text: str) -> str:
     """
     cfg = TRIM.get(file)
     if not cfg:
-        return fix_typos(text)
+        return dedupe_mirror_dups(file, fix_typos(text))
     lines = text.splitlines()
     stripped = [ln.strip() for ln in lines]
     kept: list[str] = []
@@ -2214,7 +2300,7 @@ def apply_trim(file: str, text: str) -> str:
     out = "\n".join(kept).rstrip() + "\n"
     if len(out) >= len(text):
         raise RuntimeError(f"裁剪未生效（疑似 marker 失效）: {file}")
-    return fix_typos(out)
+    return dedupe_mirror_dups(file, fix_typos(out))
 
 
 # D102 标题修复涉及的 5 部早期著作。`--no-keep-titles` 只还原这 5 部：
@@ -2234,6 +2320,14 @@ def build(spec: dict, *, trim: bool = True, keep_titles: bool = True) -> tuple[s
 
     D100 自建库起就带 keep_titles=True 的 3 部不受影响（TRIM 边界依赖其标题行）。
     """
+    text, cn, _appendix = build_with_appendix(
+        spec, trim=trim, keep_titles=keep_titles)
+    return text, cn
+
+
+def build_with_appendix(spec: dict, *, trim: bool = True,
+                        keep_titles: bool = True) -> tuple[str, int, str | None]:
+    """同 build()，另返回 D141 切出的附档文本（同一著作的另一译本）；无则 None。"""
     parts: list[str] = [spec["work"], ""]
     n_files = 0
     for idx, rel in enumerate(spec.get("html", [])):
@@ -2285,11 +2379,13 @@ def build(spec: dict, *, trim: bool = True, keep_titles: bool = True) -> tuple[s
     text = "\n".join(parts).rstrip() + "\n"
     if trim:
         text = apply_trim(spec["file"], text)
-    # 用字统一放在最后一步。apply_trim 里也过一遍（供「从备份重切」的门禁直接调用），
-    # 这里再调一次是幂等的，保证 trim=False 的路径同样得到现库口径。
-    text = fix_typos(text)
+    # 用字统一 + D141 段落去重放在最后一步。apply_trim 里也过一遍（供「从备份重切」
+    # 的门禁直接调用），这里再调一次是幂等的，保证 trim=False 的路径同样得到现库口径。
+    text = dedupe_mirror_dups(spec["file"], fix_typos(text))
+    # D141：《提纲》页里两个译本首尾相接 → 正文只留通行本，手稿本切到附档。
+    text, appendix = split_draft_translation(spec["file"], text)
     cn = len(re.findall(r"[\u4e00-\u9fff]", text))
-    return text, cn
+    return text, cn, appendix
 
 
 def append_ba(out_dir: Path) -> tuple[str, int]:
@@ -2398,12 +2494,16 @@ def main() -> int:
     print("-" * 100)
     for spec in SPECS:
         try:
-            text, cn = build(spec, trim=not args.no_trim,
-                             keep_titles=not args.no_keep_titles)
+            text, cn, appendix = build_with_appendix(
+                spec, trim=not args.no_trim, keep_titles=not args.no_keep_titles)
         except Exception as exc:
             print(f"!! {spec['file']}: {exc}")
             return 2
         (out_dir / spec["file"]).write_text(text, encoding="utf-8", newline="\n")
+        if appendix:  # D141：切出的另一译本作为附档存档，不注册进 BOOKS
+            ap_name = DRAFT_APPENDIX[spec["file"]]
+            (out_dir / ap_name).write_text(appendix, encoding="utf-8", newline="\n")
+            print(f"  {'附档':>8}  {len(appendix):>8} 字符  {ap_name}")
         total += cn
         print(f"  {cn:>8} 汉字  {len(text):>8} 字符  {spec['file']}")
     if not args.pdf_probe:
