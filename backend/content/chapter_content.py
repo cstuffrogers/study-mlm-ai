@@ -1129,8 +1129,15 @@ def _with_definition(node: dict) -> dict:
     except Exception:  # pragma: no cover - 内容层异常不应阻断接口
         return {**node, "definition": ""}
     name = node.get("name") or ""
+    # 先找同名，再退一步找「node 名以概念名结尾」的。绝不能一遍扫下去 —— 原先
+    # 只做 endswith 判断，`革命的实践` 先撞上了排在它前面的 `实践`，于是
+    # 革命实践的定义变成了实践的复本（两节点定义一字不差，D181 查出）。
     for c in CONCEPTS:
-        if c["name"] == name or name.endswith(c["name"]):
+        if c["name"] == name:
+            return {**node, "definition": c.get("canonical_definition", "")}
+    for c in CONCEPTS:
+        cn = c["name"]
+        if name.endswith(cn) and len(cn) * 2 >= len(name):
             return {**node, "definition": c.get("canonical_definition", "")}
     return {**node, "definition": ""}
 

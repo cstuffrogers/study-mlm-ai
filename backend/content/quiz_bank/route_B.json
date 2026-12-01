@@ -109,7 +109,7 @@
     {
       "id": "q_b02_1",
       "section_id": "sec_B_02",
-      "node_id": "kn_b02_power",
+      "node_id": "kn_b02_smash",
       "type": "concept_discrimination",
       "stem": "列宁在《国家与革命》中指出，与过去一切革命使国家机器更加完备不同，无产阶级革命对旧国家机器必须？",
       "options": [
@@ -277,7 +277,7 @@
     {
       "id": "q_b04_3",
       "section_id": "sec_B_04",
-      "node_id": "kn_b04_cadre",
+      "node_id": "kn_b04_massline",
       "type": "application",
       "stem": "（应用/论述）结合『从群众中来，到群众中去』与‘实践—认识—再实践—再认识’，谈谈为什么说群众路线是马克思主义认识论在领导工作中的具体运用。",
       "options": [],

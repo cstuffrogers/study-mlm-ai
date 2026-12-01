@@ -21,6 +21,7 @@ import '../services/open_url.dart';
 import '../widgets/anim.dart';
 import '../widgets/author_art.dart';
 import '../theme/app_theme.dart';
+import '../utils/extension_hint.dart';
 import 'chapter_test.dart';
 import 'llm_config_screen.dart';
 import 'work_reader_screen.dart';
@@ -50,6 +51,33 @@ class _ChapterGuideScreenState extends State<ChapterGuideScreen> {
   // 章节 → 真实原文分片的只读链接索引（后端 source_links）：
   // {chapter: {...}, nodes: [...], blocks: {...}}
   Map<String, dynamic> _sourceLinks = const {};
+
+  /// 本章对应的原文范围（后端 source_links.chapter.scope）。
+  ///
+  /// 背景（用户实报）：「全文放入，但学习路径上不是分开两部分来学吗？每个部分
+  /// 对应的原文也要分开来。」——共用一部著作的两章（如《大众哲学》建坐标系 vs
+  /// 体系化）以前都从全书第一段开始读；有范围就只读本章那几章，没有就整本。
+  Map<String, dynamic> get _scope =>
+      ((_sourceLinks['chapter'] as Map?)?['scope'] as Map?)
+          ?.cast<String, dynamic>() ??
+      const {};
+  List<String> get _scopeChapters =>
+      ((_scope['chapters'] as List?) ?? const []).map((e) => '$e').toList();
+  String get _scopeTitle => '${_scope['label'] ?? ''}';
+  /// 有范围才分开存阅读进度/笔记（范围视图的「第 3 页」与整本的不是同一段）。
+  String get _scopeKey => _scopeChapters.isEmpty ? '' : widget.sectionId;
+  /// 本章主文之外的配套著作（如本章标题含《实践论》《矛盾论》两部）。
+  List<Map<String, dynamic>> get _extraWorks {
+    final raw = (_sourceLinks['chapter'] as Map?)?['extra'];
+    if (raw is! List) return const [];
+    return raw
+        .whereType<Map>()
+        .map((e) => e.cast<String, dynamic>())
+        .where((e) => '${e['first_chunk_id'] ?? ''}'.isNotEmpty)
+        .toList();
+  }
+  /// 延伸阅读是否展开全部（默认只展前 8 条，避免课后读物堆成一面墙）。
+  bool _extShowAll = false;
   Map<String, dynamic> _profile = const {};
   bool _loading = true;
   String? _error;
@@ -737,14 +765,36 @@ height: 1.5,
     );
   }
 
-  // 章节主文通读入口：点开本章第一段原文分片。
+  // 章节主文通读入口：点开本章对应原文的**第一段**（有范围时是本章范围的第一段）。
   Widget _chapterLinkRow(Map<String, dynamic>? chapter) {
-    final cid = (chapter?['first_chunk_id'] ?? '').toString();
+    final scopeFirst = (_scope['first_chunk_id'] ?? '').toString();
+    final cid = scopeFirst.isNotEmpty
+        ? scopeFirst
+        : (chapter?['first_chunk_id'] ?? '').toString();
     if (cid.isEmpty) return const SizedBox.shrink();
+    final tip = _scopeTitle.isEmpty
+        ? '本章著作在正文库中的第一段，可由此核对原文'
+        : '本章原文范围（$_scopeTitle）的第一段，可由此核对原文';
+    final extras = _extraWorks;
     return Padding(
       padding: const EdgeInsets.only(top: 8),
-      child: ChunkTag(chunkId: cid, compact: true,
-          tooltip: '本章著作在正文库中的第一段，可由此核对原文'),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 6,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          ChunkTag(chunkId: cid, compact: true, tooltip: tip),
+          // 本章还配了第二部著作时（《实践论》+《矛盾论》），分开给入口。
+          for (final w in extras)
+            ChunkTag(
+              chunkId: '${w['first_chunk_id']}',
+              compact: true,
+              fallbackText: '《${w['work']}》原文',
+              tooltip: '《${w['work']}》在正文库中共 ${w['chunk_count']} 段，'
+                  '这里是它的第一段',
+            ),
+        ],
+      ),
     );
   }
 
@@ -992,6 +1042,7 @@ height: 1.6,
     'contested': '争议版本 · 仅供批判',
   };
 
+
   Widget _extensionsSection() {
     final groups = <String, List<Map<String, dynamic>>>{};
     for (final e in _extensions) {
@@ -1001,6 +1052,10 @@ height: 1.6,
     }
     const order = ['classic', 'historical', 'private', 'contested'];
     final ordered = order.where((k) => groups.containsKey(k)).toList();
+    final total = groups.values.fold<int>(0, (a, b) => a + b.length);
+    final visible = extensionVisibleCount(total, _extShowAll);
+    final folded = visible < total;
+    var shown = 0;
 
     return Container(
       decoration: BoxDecoration(
@@ -1046,13 +1101,39 @@ fontWeight: FontWeight.w800,
           ),
           ...ordered.expand(
             (k) => [
-              Padding(
-                padding: const EdgeInsets.only(top: 8, bottom: 4),
-                child: _kindHeader(k, groups[k]!.length),
-              ),
-              ...groups[k]!.map((m) => _extensionCard(m)),
+              if (!folded || shown < visible)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8, bottom: 4),
+                  child: _kindHeader(k, groups[k]!.length),
+                ),
+              ...groups[k]!.where((_) {
+                if (!folded) return true;
+                if (shown >= visible) return false;
+                shown++;
+                return true;
+              }).map((m) => _extensionCard(m)),
             ],
           ),
+          if (folded)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                style: TextButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: 2, vertical: 0),
+                  minimumSize: const Size(0, 30),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                icon: const Icon(Icons.expand_more_rounded,
+                    size: 16, color: AppColors.ink500),
+                label: Text(
+                  '展开其余 ${total - visible} 条',
+                  style: const TextStyle(
+                      fontSize: 12.5, color: AppColors.ink500),
+                ),
+                onPressed: () => setState(() => _extShowAll = true),
+              ),
+            ),
         ],
       ),
     );
@@ -1227,6 +1308,36 @@ fontFamily: 'Deng',
                 ],
               ),
             ),
+          // 原文规模提示（D180）：不少条目指向几百段的大书（《资本论》第一卷 1221 段），
+          // 不说尺寸，读者会以为「阅读原文」= 从头读完。
+          if (localWork.isNotEmpty &&
+              (int.tryParse('${m['local_work_chunks']}') ?? 0) >= kBigWorkChunks)
+            Padding(
+              padding: const EdgeInsets.only(left: 2, bottom: 2),
+              child: Text(
+                extensionSizeHint(
+                  int.tryParse('${m['local_work_chunks']}') ?? 0,
+                  int.tryParse('${m['local_work_chars']}') ?? 0,
+                ),
+                style: const TextStyle(
+                  fontSize: 12,
+                  height: 1.45,
+                  color: AppColors.ink400,
+                ),
+              ),
+            ),
+          if (localWork.isEmpty)
+            const Padding(
+              padding: EdgeInsets.only(left: 2, bottom: 2),
+              child: Text(
+                '本馆未收这一篇的正文，仅作条目参考。',
+                style: TextStyle(
+                  fontSize: 12,
+                  height: 1.45,
+                  color: AppColors.ink400,
+                ),
+              ),
+            ),
           // 阅读原文：经典条目优先进「本机知识库」阅读器；无本地正文时才降级到外部权威文库。
           if (localWork.isNotEmpty)
             Align(
@@ -1252,7 +1363,10 @@ fontFamily: 'Deng',
                 onPressed: () => Navigator.of(context).push(
                   MaterialPageRoute(
                     builder: (_) =>
-                        WorkReaderScreen(work: localWork, title: title),
+                        WorkReaderScreen(work: localWork, title: title,
+                            scopeChapters: _scopeChapters,
+                            scopeTitle: _scopeTitle,
+                            scopeKey: _scopeKey),
                   ),
                 ),
               ),

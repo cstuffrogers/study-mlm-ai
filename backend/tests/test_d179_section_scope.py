@@ -1,0 +1,200 @@
+"""D179 门禁：同一部著作被学习路线拆成两章时，「查看原文」各读自己那部分。
+
+用户实报：「可以全文放入，学习路径上不是分开两部分来学吗？每个部分对应的原文也要
+分开来。」——《大众哲学》整本入库（380 片 / 16.6 万字），路线上是两章：
+sec_A_00「建坐标系」= 第一章 绪论，sec_A_01「体系化」= 第二～四章。
+两章的「查看原文」原先都从全书第一段开始，读者得自己在全书里找本章那部分。
+
+本文件钉住四件事：
+  ① 两章各自的范围正确、互不重叠、合起来正好是前四章；
+  ② 第五章「思想和范畴」（134 片 / 5.2 万字）不属于任何一章，不在任何范围里；
+  ③ 没登记的章节不带范围（整本），且旧调用方式（不传 section_id）行为不变；
+  ④ 解析不出（著作不符 / index 为空）时退回整本，绝不产生打不开的死链。
+"""
+from __future__ import annotations
+
+import pytest
+
+from content.routes import SECTIONS, get_section
+from content.section_scopes import SECTION_SCOPES, resolve_scope, scope_spec
+from content.source_links import chapter_source, _work_index
+from services import content_provider
+
+DZ = "大众哲学"
+
+
+def _chunks(work: str) -> list[dict]:
+    return content_provider.reading_chunks(work)
+
+
+def _in_scope(work: str, chapters: list[str]) -> list[dict]:
+    return [c for c in _chunks(work)
+            if any((c.get("source_location") or "").startswith(cp) for cp in chapters)]
+
+
+def test_a00_scope_covers_chapter_one_and_two():
+    """sec_A_00 的知识点「唯物论与唯心论两大阵营」锚在 CH-DZ-032（第二章），
+
+    所以范围必须含第二章——只给第一章会让那条「溯源」跳不出本章范围。
+    """
+    scope = chapter_source(get_section("sec_A_00"), "sec_A_00")["scope"]
+    assert scope["chapters"] == ["第一章", "第二章"]
+    expect = _in_scope(DZ, ["第一章", "第二章"])
+    assert scope["chunk_count"] == len(expect) == 86
+    assert scope["first_chunk_id"] == expect[0]["id"] == "CH-DZ-001"
+    assert scope["last_chunk_id"] == expect[-1]["id"] == "CH-DZ-086"
+
+
+def test_a01_scope_covers_chapter_three_and_four():
+    """sec_A_01「体系化」的锚点全在第三章（认识论）与第四章（基本规律）。"""
+    scope = chapter_source(get_section("sec_A_01"), "sec_A_01")["scope"]
+    assert scope["chapters"] == ["第三章", "第四章"]
+    expect = _in_scope(DZ, scope["chapters"])
+    assert scope["chunk_count"] == len(expect) == 160
+    assert scope["first_chunk_id"] == expect[0]["id"] == "CH-DZ-087"
+    assert scope["last_chunk_id"] == expect[-1]["id"] == "CH-DZ-246"
+
+
+def test_scopes_are_disjoint_and_cover_the_first_four_chapters():
+    a = chapter_source(get_section("sec_A_00"), "sec_A_00")["scope"]
+    b = chapter_source(get_section("sec_A_01"), "sec_A_01")["scope"]
+    all_ids = [c["id"] for c in _chunks(DZ)]
+    first = all_ids.index(a["first_chunk_id"])
+    last = all_ids.index(a["last_chunk_id"])
+    a_ids = set(all_ids[first:last + 1])
+    first = all_ids.index(b["first_chunk_id"])
+    last = all_ids.index(b["last_chunk_id"])
+    b_ids = set(all_ids[first:last + 1])
+    assert not (a_ids & b_ids), "两章范围重叠，同一段原文会出现在两章里"
+    assert len(a_ids) + len(b_ids) == a["chunk_count"] + b["chunk_count"] == 246
+    # 合起来正好是前四章：第一章 23 + 第二章 63 + 第三章 70 + 第四章 90
+    assert a["chunk_count"] == 86 and b["chunk_count"] == 160
+
+
+def test_chapter_five_belongs_to_no_section():
+    """第五章「思想和范畴」没有任何章节任务对应，不该落进任何范围。"""
+    ch5 = _in_scope(DZ, ["第五章"])
+    assert len(ch5) == 134
+    ids5 = {c["id"] for c in ch5}
+    for sid in ("sec_A_00", "sec_A_01"):
+        scope = chapter_source(get_section(sid), sid)["scope"]
+        span = [c["id"] for c in _chunks(DZ)]
+        lo = span.index(scope["first_chunk_id"])
+        hi = span.index(scope["last_chunk_id"])
+        assert not (ids5 & set(span[lo:hi + 1])), f"{sid} 的范围混进了第五章"
+    # 第五章仍然完整保留在库里（全文放入，不裁剪）
+    assert ids5 <= {c["id"] for c in _chunks(DZ)}
+
+
+def test_unscoped_sections_stay_whole_book():
+    for sid in ("sec_A_02", "sec_B_00", "sec_C_00", "sec_C_01"):
+        ch = chapter_source(get_section(sid), sid)
+        assert "scope" not in ch, f"{sid} 不该有范围（正文里没有可用章标题可切）"
+        assert ch["first_chunk_id"] == _chunks(ch["local_work"])[0]["id"]
+
+
+def test_chapter_source_without_section_id_is_unchanged():
+    """旧调用方式（只传 sec）行为不变：章节主文第一段仍是全书第一段。"""
+    ch = chapter_source(get_section("sec_A_00"))
+    assert "scope" not in ch
+    assert ch["first_chunk_id"] == "CH-DZ-001"
+    assert ch["chunk_count"] == 380
+
+
+def test_scope_falls_back_when_work_or_index_missing():
+    index = _work_index(DZ)
+    # 著作不符（登记的是大众哲学，这里问的是提纲）
+    assert resolve_scope("sec_A_00", "关于费尔巴哈的提纲", _work_index("关于费尔巴哈的提纲")) is None
+    # index 为空
+    assert resolve_scope("sec_A_00", DZ, ()) is None
+    # 未登记的章节
+    assert resolve_scope("sec_C_01", "哥达纲领批判", _work_index("哥达纲领批判")) is None
+    # 章标题对不上（range 里的 chapter 前缀在本著作里不存在）
+    assert resolve_scope("sec_A_00", "国家与革命", _work_index("国家与革命")) is None
+    # 规格查询本身：著作不符返回 None
+    assert scope_spec("sec_A_00", "大众哲学") is not None
+    assert scope_spec("sec_A_00", "关于费尔巴哈的提纲") is None
+    assert scope_spec("sec_ZZ_99", DZ) is None
+
+
+def test_every_declared_scope_resolves():
+    """凡是登记了范围的章节，必须解析得出来（否则等于登记了个死条目）。"""
+    for sid in SECTION_SCOPES:
+        sec = get_section(sid)
+        assert sec, f"{sid} 不在路线里"
+        work = (sec.get("local_work") or "").strip()
+        assert scope_spec(sid, work), f"{sid} 登记的范围与 local_work 不符"
+        scope = chapter_source(sec, sid).get("scope")
+        assert scope and scope["chunk_count"] > 0, f"{sid} 的范围解析不出分片"
+        assert scope["first_chunk_id"] != scope["last_chunk_id"] or scope["chunk_count"] == 1
+
+
+def test_declared_sections_share_one_work():
+    """登记范围的前提：这章确实和别的章共用同一部著作（否则就是多余的登记）。"""
+    by_work: dict[str, list[str]] = {}
+    for sec in SECTIONS:
+        by_work.setdefault((sec.get("local_work") or "").strip(), []).append(sec["id"])
+    for sid in SECTION_SCOPES:
+        work = (get_section(sid) or {}).get("local_work") or ""
+        assert len(by_work.get(work.strip(), [])) > 1, f"{sid} 的著作只被它一章使用，不必登记范围"
+
+
+@pytest.mark.parametrize("sid", ["sec_A_00", "sec_A_01"])
+def test_scope_chunks_are_contiguous_in_book_order(sid):
+    """范围在全书里必须是连续的一段：前端按「起始/结束分片」取区间才不出错。"""
+    scope = chapter_source(get_section(sid), sid)["scope"]
+    ids = [c["id"] for c in _chunks(DZ)]
+    lo = ids.index(scope["first_chunk_id"])
+    hi = ids.index(scope["last_chunk_id"])
+    span = ids[lo:hi + 1]
+    expect = [c["id"] for c in _in_scope(DZ, scope["chapters"])]
+    assert span == expect
+
+
+# ── 范围必须覆盖本章全部引用（最重要的门禁）──────────────────────────
+
+def _section_refs(sid: str) -> set[str]:
+    """本章的原文引用：知识点锚点 + 题库出处 + 延伸阅读出处。"""
+    import json
+    from pathlib import Path
+
+    from content.chapter_content import nodes_for_section
+    from content.reading_extensions import extensions_for
+
+    refs = {n.get("source_chunk_id") for n in nodes_for_section(sid) or []
+            if n.get("source_chunk_id")}
+    refs |= {e.get("source_chunk_id") for e in extensions_for(sid) or []
+             if e.get("source_chunk_id")}
+    bank = Path(__file__).resolve().parents[1] / "content" / "quiz_bank"
+    for f in sorted(bank.glob("*.json")):
+        d = json.loads(f.read_text(encoding="utf-8"))
+        default_sid = d.get("section_id")
+        for it in d.get("items", []):
+            if (it.get("section_id") or default_sid) == sid and it.get("source_chunk_id"):
+                refs.add(it["source_chunk_id"])
+    return refs
+
+
+@pytest.mark.parametrize("sid", sorted(SECTION_SCOPES))
+def test_every_reference_lands_inside_the_scope(sid):
+    """本章引用的每一段原文，都必须在「本章原文范围」里。
+
+    否则读者点「溯源」会跳到本范围没有的分片：阅读器找不到 focus 分片，
+    会静默退回上次进度（表现为「点了没反应」），比不给链接还糟。
+    """
+    work = (get_section(sid) or {}).get("local_work") or ""
+    ids = [c["id"] for c in _chunks(work)]
+    scope = chapter_source(get_section(sid), sid)["scope"]
+    lo, hi = ids.index(scope["first_chunk_id"]), ids.index(scope["last_chunk_id"])
+    inside = set(ids[lo:hi + 1])
+    outside = sorted(c for c in _section_refs(sid) if c in set(ids) and c not in inside)
+    assert not outside, f"{sid} 有引用落在范围外：{outside}"
+
+
+@pytest.mark.parametrize("sid", sorted(SECTION_SCOPES))
+def test_scope_chapter_prefixes_are_real(sid):
+    """登记的章标题必须是这本书真实存在的章（写错就等于登记了个死范围）。"""
+    scope = chapter_source(get_section(sid), sid)["scope"]
+    locs = [(c.get("source_location") or "") for c in _chunks(DZ)]
+    for cp_ in scope["chapters"]:
+        assert any(loc.startswith(cp_) for loc in locs), f"{cp_} 不是《大众哲学》的章标题"

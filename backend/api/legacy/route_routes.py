@@ -8,8 +8,13 @@ from services.learning_startup import ensure_learning_ready
 from services import route_service, quiz_service
 from content.chapter_content import guide_for, nodes_for_section
 from content.routes import get_section
-from content.reading_extensions import extensions_for, blacklist
-from content.source_links import block_links, chapter_source, node_links
+from content.reading_extensions import blacklist
+from content.source_links import (
+    block_links,
+    chapter_source,
+    extensions_payload,
+    node_links,
+)
 
 router = APIRouter()
 
@@ -87,8 +92,9 @@ async def section_guide(route_id: str, section_id: str) -> dict:
             "local_work": sec.get("local_work"),
             "work_short": sec.get("work_short"),
             "source_links": {
-                "chapter": chapter_source(sec),
+                "chapter": chapter_source(sec, section_id),
                 "nodes": node_links(nodes, local_work),
                 "blocks": block_links(guide, local_work),
             },
-            "extensions": extensions_for(section_id), "extensions_blacklist": blacklist()}
+            "extensions": extensions_payload(section_id),
+            "extensions_blacklist": blacklist()}

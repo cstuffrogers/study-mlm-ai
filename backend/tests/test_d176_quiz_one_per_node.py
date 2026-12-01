@@ -281,3 +281,23 @@ def test_offline_quiz_asset_synced_with_bank():
     data = json.loads(OFFLINE_QUIZ.read_text(encoding="utf-8"))
     offline = sum(len(v) for v in data["sections"].values())
     assert offline == bank, f"题库 {bank} 题，离线资产 {offline} 题 —— 请重跑 export_offline_assets.build_quiz()"
+
+
+def test_select_items_does_not_double_feyn_when_node_lacks_objective():
+    """某知识点题库里只有费曼/应用变体时，补位不许再补一道费曼（D181）。
+
+    `sec_B_02` 的「政权问题」节点就是这种：只有 `_feyn` 与 `_apply` 两个变体。
+    原先的兜底是「没有客观题就取第一条」，抽取顺序一变就出现两道费曼题
+    （费曼自述一张卷子写两篇，评分维度还完全重复）。
+    """
+    items = [
+        _item(0, node=0, kind="feyn"), _item(1, node=0, kind="apply"),
+        _item(2, node=1), _item(3, node=1, kind="feyn"), _item(4, node=1, kind="apply"),
+        _item(5, node=2),
+    ]
+    for seed in range(20):
+        chosen = quiz_service._select_items(items, seed=seed)
+        kinds = [quiz_service.challenge_kind(it) for it in chosen]
+        assert kinds.count(quiz_service.CHALLENGE_FEYN) == 1, (seed, kinds)
+        assert kinds.count(quiz_service.CHALLENGE_APPLY) <= 1, (seed, kinds)
+        assert len({it.node_id for it in chosen}) == 3, (seed, [it.id for it in chosen])

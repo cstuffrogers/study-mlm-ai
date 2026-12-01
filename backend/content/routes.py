@@ -123,6 +123,9 @@ SECTIONS: list[dict] = [
         "id": "sec_A_03", "route_id": "route_A", "order_index": 6, "stage_no": 0,
         "work": "毛泽东《实践论》《矛盾论》", "title": "实践的辩证法：从《实践论》到《矛盾论》", "is_foundation": False,
         "local_work": "实践论", "work_short": "实践论",
+        # 本章标题含两部著作：《实践论》是主文，《矛盾论》的知识点
+        # （CH-MDL-045/049）没有入口 —— 单独给一个「配套原文」入口（D180）。
+        "extra_local_works": ["矛盾论"],
     },
     {
         "id": "sec_A_04", "route_id": "route_A", "order_index": 7, "stage_no": 0,

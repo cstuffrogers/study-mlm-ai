@@ -188,7 +188,15 @@ def _select_items(items: list[QuizItem], exclude_ids: set[str] | None = None,
             continue
         cands = ranked[key]
         objective = [it for it in cands if not challenge_kind(it)]
-        picked[key] = (objective or cands)[0]
+        if objective:
+            picked[key] = objective[0]
+            continue
+        # 这个知识点题库里根本没有客观变体（只有费曼/应用两个变体）：补位时
+        # 先选「本章还没用过的种类」，否则会和前面那道费曼撞成两道费曼题
+        # （D181：sec_B_02 的「政权问题」就只有 feyn/apply，抽取顺序一变就红）。
+        used = {challenge_kind(it) for it in picked.values()}
+        free = [it for it in cands if challenge_kind(it) not in used]
+        picked[key] = (free or cands)[0]
 
     chosen = [picked[key] for key in nodes]
     # 客观题在前，拓展题在卷末（稳定排序，组内保持知识点顺序）

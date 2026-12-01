@@ -94,6 +94,17 @@ class LocalStoreKeys {
   static String reader(String work, String suffix) =>
       '$readerPrefix${work}_$suffix';
 
+  /// 同一部著作被学习路线拆成多章、各读其中一部分时，阅读记录按「著作 + 范围」分开存：
+  ///
+  /// 键形如 `reader_<著作名>@<范围标识>_<后缀>`。
+  /// 必须分开：范围视图里的「第 3 页」与整本视图里的「第 3 页」不是同一段文字，
+  /// 共用一套键会让书签/笔记/划线跑到别的页上。
+  ///
+  /// 范围标识一般传本章 section id（永不变动）；`@` 之后的尾巴在 [readerWorkOf]
+  /// 里会被剥掉，备份/体检仍然认成同一部著作。
+  static String readerScoped(String work, String scope, String suffix) =>
+      '$readerPrefix$work@${scope}_$suffix';
+
   /// 从完整键还原著作名（备份导入 / 体检用）。
   static String? readerWorkOf(String key) {
     if (!key.startsWith(readerPrefix)) return null;
@@ -101,7 +112,10 @@ class LocalStoreKeys {
       final tail = '_$s';
       if (key.endsWith(tail)) {
         final w = key.substring(readerPrefix.length, key.length - tail.length);
-        return w.isEmpty ? null : w;
+        // `@` 之后是本章范围标识（见 readerScoped），不是著作名的一部分。
+        final at = w.indexOf('@');
+        final base = at >= 0 ? w.substring(0, at) : w;
+        return base.isEmpty ? null : base;
       }
     }
     return null;

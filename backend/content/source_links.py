@@ -20,6 +20,8 @@ from functools import lru_cache
 
 from services import content_provider
 
+from .section_scopes import resolve_scope
+
 _PUNCT = re.compile(r"[^\u4e00-\u9fffA-Za-z0-9]+")
 
 
@@ -211,10 +213,13 @@ def block_links(guide: dict, local_work: str) -> dict:
     }
 
 
-def chapter_source(sec: dict) -> dict:
+def chapter_source(sec: dict, section_id: str = "") -> dict:
     local_work = (sec.get("local_work") or "").strip()
     index = _work_index(local_work) if local_work else ()
-    return {
+    # D179：同一部著作被两章分开学时，本章只对应其中一段（如《大众哲学》第一章
+    # vs 第二～四章）。范围由 section_scopes 登记，解析不出就整本（不放死链）。
+    scope = resolve_scope(section_id, local_work, index) if section_id else None
+    out = {
         "work": sec.get("work") or "",
         "local_work": local_work,
         "work_short": sec.get("work_short") or local_work,
@@ -222,3 +227,48 @@ def chapter_source(sec: dict) -> dict:
         "has_full_text": bool(index),
         "first_chunk_id": index[0][0] if index else "",
     }
+    if scope:
+        out["scope"] = scope
+    # D180：一章对应两部著作时（如《实践论》+《矛盾论》），主文之外的著作
+    # 单独给入口，否则标题里提到的第二部在阅读器里根本没有入口。
+    extra = []
+    for w in sec.get("extra_local_works") or []:
+        w = (w or "").strip()
+        if not w:
+            continue
+        idx = _work_index(w)
+        if not idx:  # 不在库里的不要给死链
+            continue
+        extra.append({
+            "work": w,
+            "chunk_count": len(idx),
+            "first_chunk_id": idx[0][0],
+        })
+    if extra:
+        out["extra"] = extra
+    return out
+
+
+# ── 延伸阅读（D180）：给每条附上「本馆原文规模」，让读者知道该读哪一段 ────
+
+@lru_cache(maxsize=256)
+def _work_size(work: str) -> tuple[int, int]:
+    """(分片数, 字数)：延伸阅读条目要提示「本书多大、你只需读其中一章」。"""
+    chunks = content_provider.reading_chunks(work) if work else []
+    return len(chunks), sum(len(c.get("text") or "") for c in chunks)
+
+
+def extensions_payload(section_id: str) -> list[dict]:
+    """延伸阅读条目原样返回，外加本馆原文规模（不改动任何文案）。"""
+    from .reading_extensions import extensions_for
+
+    out: list[dict] = []
+    for e in extensions_for(section_id) or []:
+        item = dict(e)
+        work = (item.get("local_work") or "").strip()
+        n, chars = _work_size(work)
+        item["local_work_chunks"] = n
+        item["local_work_chars"] = chars
+        item["has_local_text"] = bool(n)
+        out.append(item)
+    return out

@@ -58,15 +58,29 @@ async def seed_all() -> None:
                     is_foundation=sec.get("is_foundation", False),
                 ))
 
-        # 知识点
-        existing_nodes = {n.id for n in (await _all(s, KnowledgeNode))}
+        # 知识点：新增按 id 插入；已有的只同步「内容字段」（定义/名称/权重/锚点）。
+        # 只补插不更新会让内容修正永远到不了已有数据库（D181：`革命的实践` 的定义
+        # 原先被错写成 `实践` 的复本，老库重启也不会变）。
+        existing_nodes = {n.id: n for n in (await _all(s, KnowledgeNode))}
+        _defs = _node_definitions()
         for n in KNOWLEDGE_NODES:
-            if n["id"] not in existing_nodes:
+            row = existing_nodes.get(n["id"])
+            if row is None:
                 s.add(KnowledgeNode(
                     id=n["id"], section_id=n["section_id"], name=n["name"],
-                    definition=n.get("definition", ""), ability_dim=n["ability_dim"],
+                    definition=n.get("definition") or _defs.get(n["id"], ""),
+                    ability_dim=n["ability_dim"],
                     exam_weight=n["exam_weight"], source_chunk_id=n["source_chunk_id"],
                 ))
+                continue
+            for attr, val in (
+                ("name", n["name"]),
+                ("definition", n.get("definition") or _defs.get(n["id"], "")),
+                ("exam_weight", n["exam_weight"]),
+                ("source_chunk_id", n["source_chunk_id"]),
+            ):
+                if val and getattr(row, attr, None) != val:
+                    setattr(row, attr, val)
 
         # 依赖边（去重）
         existing_edges = {
@@ -76,10 +90,14 @@ async def seed_all() -> None:
             if (node_id, prereq_id) not in existing_edges:
                 s.add(NodePrerequisite(node_id=node_id, prereq_id=prereq_id))
 
-        # 题库
-        existing_q = {q.id for q in (await _all(s, QuizItem))}
+        # 题库：新增按 id 插入；已有的按 id 同步内容字段。
+        # 题目改过 node_id / 题干 / 选项后，只插不更新的老做法会让旧库里留着
+        # 挂错知识点的题（D181 修了 4 处归属 + 3 处沿用错定义的材料）。
+        existing_q = {q.id: q for q in (await _all(s, QuizItem))}
         for it in _load_quiz_items():
-            if it["id"] in existing_q:
+            row = existing_q.get(it["id"])
+            if row is not None:
+                _sync_quiz_row(row, it)
                 continue
             s.add(QuizItem(
                 id=it["id"], section_id=it.get("section_id") or "sec_A_02", node_id=it["node_id"],
@@ -93,6 +111,38 @@ async def seed_all() -> None:
                 subjective=it.get("subjective", False),
             ))
     logger.info("学习闭环内容种子完成")
+
+
+def _node_definitions() -> dict[str, str]:
+    """知识点定义（含 sec_A_02 那 12 个提纲节点从概念表补的定义）。"""
+    try:
+        from content.chapter_content import nodes_for_section
+    except Exception:  # pragma: no cover - 内容层异常不应阻断种子
+        return {}
+    out: dict[str, str] = {}
+    for sec in SECTIONS:
+        for n in nodes_for_section(sec["id"]) or []:
+            if n.get("definition"):
+                out[n["id"]] = n["definition"]
+    return out
+
+
+# 逐字同步的题库字段：内容修正必须追上已有数据库，但不动做题记录。
+_QUIZ_SYNC_FIELDS = (
+    ("node_id", None), ("section_id", None), ("type", None), ("stem", None),
+    ("options", []), ("answer", ""), ("explanation", ""), ("difficulty", 0.5),
+    ("source_chunk_id", None), ("authority_status", "pending"),
+    ("exempt_marked", False), ("trial_only", True), ("subjective", False),
+)
+
+
+def _sync_quiz_row(row, it: dict) -> None:
+    for field, default in _QUIZ_SYNC_FIELDS:
+        val = it.get(field, default)
+        if val is None:
+            continue
+        if getattr(row, field, None) != val:
+            setattr(row, field, val)
 
 
 async def _all(s, model):

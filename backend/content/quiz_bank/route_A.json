@@ -230,7 +230,7 @@
     {
       "id": "q_a04_3",
       "section_id": "sec_A_04",
-      "node_id": "kn_a04_reflect",
+      "node_id": "kn_a04_unity",
       "type": "logical_deduction",
       "stem": "列宁强调要唯物主义地『翻转』黑格尔的辩证法，这意味着？",
       "options": [
@@ -822,7 +822,7 @@
     {
       "id": "q_a13_8",
       "section_id": "sec_A_13",
-      "node_id": "kn_a13_worldview",
+      "node_id": "kn_a13_dialectics",
       "type": "concept_discrimination",
       "stem": "斯大林说“辩证法不是把自然界看作静止不动的状态”，而是看作不断运动、不断变化、不断革新、不断发展的状态。这一特征在方法上的直接要求是什么？",
       "options": [

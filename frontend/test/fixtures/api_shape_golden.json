@@ -377,10 +377,13 @@
    "extensions[]": [
     "author",
     "caution",
+    "has_local_text",
     "how_to_use",
     "intro",
     "kind",
     "local_work",
+    "local_work_chars",
+    "local_work_chunks",
     "points",
     "title"
    ],

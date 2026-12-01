@@ -102,6 +102,25 @@ List<Map<String, dynamic>> readerChunksFrom(List<dynamic> chunks) {
   return layer1.isEmpty ? visible : layer1;
 }
 
+/// 把整本分片裁到「本章对应的那几章」（D179）。
+///
+/// 背景（用户实报）：「全文放入，但学习路径上不是分开两部分来学吗？每个部分对应的
+/// 原文也要分开来。」——《大众哲学》两章共用一部书，点「查看原文」原先都从全书
+/// 第一段开始，读的人要自己在 16.6 万字里找本章那部分。
+///
+/// [chapters] 是原书自带的章标题前缀（如 `['第一章']`），按分片 `source_location`
+/// 前缀匹配；为空 = 读整本；一个都没对上 = 退回整本（宁可多给，不能给空白页）。
+@visibleForTesting
+List<Map<String, dynamic>> scopeReaderChunks(
+    List<Map<String, dynamic>> chunks, List<String> chapters) {
+  if (chapters.isEmpty) return chunks;
+  final scoped = chunks.where((c) {
+    final loc = (c['source_location'] ?? '').toString();
+    return chapters.any(loc.startsWith);
+  }).toList();
+  return scoped.isEmpty ? chunks : scoped;
+}
+
 // ─────────────────────────── 屏幕 ───────────────────────────
 
 class WorkReaderScreen extends StatefulWidget {
@@ -118,13 +137,29 @@ class WorkReaderScreen extends StatefulWidget {
 
   /// 与 [askText] 配套的模式；为空时用释义。
   final String? askMode;
+
+  /// 本章对应的原文范围（原书章标题前缀，如 `['第一章']`）。
+  ///
+  /// 为空 = 读整本（原著浏览、溯源跳转都走这个）；非空 = 只渲染这几章的分片，
+  /// 用于「同一部著作被学习路线拆成两章、两章各读其中一部分」的情况。
+  final List<String> scopeChapters;
+
+  /// 范围名（如「第一章 绪论」），显示在标题下方；为空则不显示范围条。
+  final String scopeTitle;
+
+  /// 范围标识，用于把进度/书签/笔记按范围分开存（一般传本章 section id）。
+  /// 为空 = 与整本共用一套记录。
+  final String scopeKey;
   const WorkReaderScreen(
       {super.key,
       required this.work,
       required this.title,
       this.focusChunkId,
       this.askText,
-      this.askMode});
+      this.askMode,
+      this.scopeChapters = const <String>[],
+      this.scopeTitle = '',
+      this.scopeKey = ''});
 
   @override
   State<WorkReaderScreen> createState() => _WorkReaderScreenState();
@@ -266,7 +301,15 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
 
   // 键名取自登记处（local_store_keys.dart）：升级版本时键必须一字不变，
   // 否则老用户的书签/笔记/划线/阅读进度会「凭空消失」。
-  String _k(String suffix) => LocalStoreKeys.reader(widget.work, suffix);
+  String _k(String suffix) => widget.scopeKey.isEmpty
+      ? LocalStoreKeys.reader(widget.work, suffix)
+      : LocalStoreKeys.readerScoped(widget.work, widget.scopeKey, suffix);
+
+  /// 分页缓存键 / 阅读器实例标识：必须带范围，否则「整本」与「本章范围」
+  /// 共用同一份分页结果，页数对不上（同一份缓存的段落下标含义不同）。
+  String get _cacheKeyBase => widget.scopeKey.isEmpty
+      ? widget.work
+      : '${widget.work}@${widget.scopeKey}';
 
   @override
   void initState() {
@@ -328,7 +371,8 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
     });
     try {
       final chunks = await ContentApi().chunksByWork(widget.work);
-      final picked = readerChunksFrom(chunks);
+      final picked = scopeReaderChunks(
+          readerChunksFrom(chunks), widget.scopeChapters);
       final list = <String>[];
       final ids = <String>[];
       for (final c in picked) {
@@ -346,7 +390,7 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
         if (i >= 0) focusPara = i;
       }
       // 文本已重新加载，清掉该书的分页缓存，避免用旧文本的分页结果。
-      _pageCache.removeWhere((k, _) => k.startsWith('${widget.work}|'));
+      _pageCache.removeWhere((k, _) => k.startsWith('$_cacheKeyBase|'));
       setState(() {
         _paragraphs = list;
         _focusPara = focusPara;
@@ -449,7 +493,7 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
     final scaler = MediaQuery.textScalerOf(context);
     // 分页缓存：同一本书 + 字号 + 字距 + 视口 + 系统缩放的测量结果不变，
     // 命中缓存直接用，跳过 TextPainter 逐行测量（进入/返回卡顿主因）。
-    final cacheKey = '${widget.work}|$_fontSize|${style.letterSpacing}|${style.wordSpacing}|'
+    final cacheKey = '$_cacheKeyBase|$_fontSize|${style.letterSpacing}|${style.wordSpacing}|'
         '${style.leadingDistribution}|$width|$height|${scaler.scale}';
     final cached = _pageCache[cacheKey];
     final doc = cached ?? ReaderPaginator.paginate(
@@ -1136,7 +1180,23 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
       // 抬升，不依赖 Scaffold resize。
       resizeToAvoidBottomInset: false,
       appBar: AppBar(
-        title: Text(widget.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+        title: widget.scopeTitle.isEmpty
+            ? Text(widget.title, maxLines: 1, overflow: TextOverflow.ellipsis)
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(widget.title,
+                      maxLines: 1, overflow: TextOverflow.ellipsis),
+                  Text('本章原文 · ${widget.scopeTitle}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w400,
+                          color: AppColors.ink400)),
+                ],
+              ),
         actions: [
           if (_routeRows.isNotEmpty)
             IconButton(

@@ -128,7 +128,8 @@ JARGON = re.compile(
     r"|PDF|OCR|HTML|D 盘|TRIM|import_mirror|manifest|blacklist|TODO|占位)"
 )
 DATA_KEYS = {
-    "id", "chunk_id", "source_chunk_id", "first_chunk_id", "paragraph_id",
+    "id", "chunk_id", "source_chunk_id", "first_chunk_id", "last_chunk_id",
+    "paragraph_id",
     "local_work", "work_short", "section_id", "node_id", "route_id", "source",
     "dependents", "prerequisites", "foundation_ref", "source_id",
     "source_location", "work", "link", "kind",
@@ -167,8 +168,13 @@ def assert_reader_copy_clean(payloads) -> None:
 def build_section_payloads() -> tuple[dict, int]:
     from content.routes import SECTIONS, get_section
     from content.chapter_content import guide_for, nodes_for_section
-    from content.reading_extensions import extensions_for, blacklist
-    from content.source_links import chapter_source, node_links, block_links
+    from content.reading_extensions import blacklist
+    from content.source_links import (
+        block_links,
+        chapter_source,
+        extensions_payload,
+        node_links,
+    )
 
     total = 0
     _check = []
@@ -188,11 +194,11 @@ def build_section_payloads() -> tuple[dict, int]:
             "guide": guide,
             "nodes": nodes,
             "source_links": {
-                "chapter": chapter_source(cur),
+                "chapter": chapter_source(cur, sid),
                 "nodes": node_links(nodes, local_work),
                 "blocks": block_links(guide, local_work),
             },
-            "extensions": extensions_for(sid),
+            "extensions": extensions_payload(sid),
             "extensions_blacklist": blacklist(),
         }
         _check.append((f"sections/{sid}.json", payload))
