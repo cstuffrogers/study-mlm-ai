@@ -14,6 +14,8 @@ class BackupReminder {
   BackupReminder._();
 
   static const String _key = LocalStoreKeys.backupLastTs;
+  /// 「去备份」点过一次的时间戳（毫秒）。
+  static const String _ackKey = LocalStoreKeys.backupAckTs;
 
   /// 超过这个天数没导出，就在首页提示（与「每周备份一次」的直觉对齐）。
   static const int remindAfterDays = 7;
@@ -32,6 +34,21 @@ class BackupReminder {
     await sp.setString(_key, DateTime.now().millisecondsSinceEpoch.toString());
   }
 
+  /// 上次点「去备份」的时间戳（毫秒）；null = 从未点过。
+  static Future<int?> readAckTs() async {
+    final sp = await SharedPreferences.getInstance();
+    final raw = sp.getString(_ackKey);
+    if (raw == null || raw.trim().isEmpty) return null;
+    return int.tryParse(raw.trim());
+  }
+
+  /// 用户点了横幅上的「去备份」（真的进了备份页）：这一轮提醒算处理过。
+  static Future<void> markBannerHandled({DateTime? now}) async {
+    final sp = await SharedPreferences.getInstance();
+    await sp
+        .setString(_ackKey, (now ?? DateTime.now()).millisecondsSinceEpoch.toString());
+  }
+
   /// 纯函数：给定「上次备份时间戳（毫秒，null=从未备份）」与当前时刻，
   /// 判断是否该提醒。可注入 [now] 便于测试，默认取系统时间。
   static bool overdue(int? lastTsMs, {DateTime? now}) {
@@ -41,9 +58,26 @@ class BackupReminder {
         remindAfterDays * 24 * 60 * 60 * 1000;
   }
 
+  /// 首页要不要显示「该备份了」横幅 —— **唯一判据**。
+  ///
+  /// 首页只调这一个函数，不要在界面里另写一套条件（否则点了「去备份」
+  /// 关不掉、或关掉了就再也不提）。三条口径：
+  ///   · 距离上次导出超过一个周期（含「从未备份」）→ 该提醒；
+  ///   · 点过「去备份」→ 本轮不再打扰（不再重复弹）；
+  ///   · 但还是没导出的，过了下一个周期再提一次 —— 本机数据是唯一副本，
+  ///     静默放弃提醒等于放弃兜底。
+  static bool shouldShowBanner(int? lastTsMs, int? ackTsMs, {DateTime? now}) {
+    if (!overdue(lastTsMs, now: now)) return false;
+    if (ackTsMs == null) return true;
+    final t = now ?? DateTime.now();
+    return t.millisecondsSinceEpoch - ackTsMs >=
+        remindAfterDays * 24 * 60 * 60 * 1000;
+  }
+
   /// 供测试/调试：清掉登记（重置为「从未备份」）。
   static Future<void> clear() async {
     final sp = await SharedPreferences.getInstance();
     await sp.remove(_key);
+    await sp.remove(_ackKey);
   }
 }

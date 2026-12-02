@@ -42,6 +42,9 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _backupTsLoaded = false;
   /// 本机有没有值得备份的数据：一条都没有时不催备份（新装第一天不打扰）。
   bool _hasBackupWorthyData = false;
+  /// 点过「去备份」的时间戳（毫秒）；null = 没点过。
+  /// 点过就不再弹横幅（直到下一个提醒周期）——「点了去备份提醒还在」是用户实报。
+  int? _backupAckTs;
 
   @override
   void initState() {
@@ -59,6 +62,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _loadLastBackupTs() async {
     try {
       final ts = await BackupReminder.readLastTs();
+      final ack = await BackupReminder.readAckTs();
       var hasData = false;
       try {
         final s = await DataCompat.stats();
@@ -71,10 +75,24 @@ class _HomeScreenState extends State<HomeScreen> {
       if (!mounted) return;
       setState(() {
         _lastBackupTs = ts;
+        _backupAckTs = ack;
         _backupTsLoaded = true;
         _hasBackupWorthyData = hasData;
       });
     } catch (_) {} // 提醒失败不阻断首页
+  }
+
+  /// 点「去备份」：先把这一轮提醒静默掉，再进备份页；回来重读时间戳。
+  /// 回来重读是为了「在备份页真导出了」的情况 —— 那时横幅本来也不该再出现。
+  Future<void> _openBackupFromBanner() async {
+    try {
+      await BackupReminder.markBannerHandled();
+    } catch (_) {} // 标记失败不阻挡进页面（最多下次再提醒一次）
+    if (!mounted) return;
+    setState(() => _backupAckTs = DateTime.now().millisecondsSinceEpoch);
+    await _push(const DataBackupScreen());
+    if (!mounted) return;
+    await _loadLastBackupTs();
   }
 
   Future<void> _loadUnseenBadges() async {
@@ -114,10 +132,8 @@ class _HomeScreenState extends State<HomeScreen> {
             // 而他们手上恰好只有一份没备份的数据。
             if (_backupTsLoaded &&
                 _hasBackupWorthyData &&
-                BackupReminder.overdue(_lastBackupTs))
-              _BackupReminderBanner(
-                onTap: () => _push(const DataBackupScreen()),
-              ),
+                BackupReminder.shouldShowBanner(_lastBackupTs, _backupAckTs))
+              _BackupReminderBanner(onTap: _openBackupFromBanner),
             Expanded(
               child: AuroraBackground(
                 child: Column(
@@ -134,6 +150,8 @@ class _HomeScreenState extends State<HomeScreen> {
                       art: AuthorArt(asset: kHomeArt, height: _artHeight(context)),
                       artWidth: AuthorArt.widthFor(
                           asset: kHomeArt, height: _artHeight(context)),
+                      // 人物图往上提一点：贴底看着「压边」，用户要求不要太靠底。
+                      artBottomInset: 12,
                       // 入口放在头部而不是右下浮动按钮：浮动按钮会压住底部主操作。
                       actions: [
                         _HeaderAction(

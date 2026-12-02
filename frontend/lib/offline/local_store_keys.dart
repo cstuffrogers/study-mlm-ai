@@ -52,6 +52,11 @@ class LocalStoreKeys {
   /// 丢了就全没，所以要定期提示用户导出一份 JSON 落盘。
   static const String backupLastTs = 'off_backup_last_ts';
 
+  /// 上次点「去备份」的时间戳（毫秒，见 services/backup_reminder.dart）。
+  /// 首页提醒横幅点过就把这一轮静默掉，但要留痕才能在下一个提醒周期重新提醒：
+  /// 本机数据是唯一副本，用户没真导出就不能永久静默。
+  static const String backupAckTs = 'off_backup_ack_ts';
+
   /// LocalDb 全部文档键，按 flush 顺序
   static const List<String> docs = [
     mastery,

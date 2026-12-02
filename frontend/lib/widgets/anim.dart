@@ -325,6 +325,10 @@ class GradientHeader extends StatelessWidget {
   /// 必须由调用方给：`Widget` 本身在布局前拿不到尺寸，用常量猜就会把标题压在图上。
   final double? artWidth;
 
+  /// 装饰画距头部底边的距离（px）。默认 0 = 贴底。
+  /// 用户实报「人物图太靠底」，给 12 左右能在红底里留一条呼吸边。
+  final double artBottomInset;
+
   const GradientHeader({
     super.key,
     required this.title,
@@ -336,6 +340,7 @@ class GradientHeader extends StatelessWidget {
     this.height = 128,
     this.art,
     this.artWidth,
+    this.artBottomInset = 0,
   });
 
   @override
@@ -421,7 +426,8 @@ class GradientHeader extends StatelessWidget {
           ),
           // 人物图最后绘制，完整叠在红底上，不被文字层遮挡。
           if (art != null)
-            Positioned(right: 4, bottom: 0, child: IgnorePointer(child: art!)),
+            Positioned(
+                right: 4, bottom: artBottomInset, child: IgnorePointer(child: art!)),
         ],
       ),
     );
