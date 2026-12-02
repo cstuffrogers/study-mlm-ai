@@ -154,7 +154,12 @@ async def test_foundation_route_without_shares_flag_is_empty():
 
 
 def test_classic_alternative_path_for_foundation_chapters():
-    """地基两章各有一条「经典原文版」替代路径，且挂的是真实入库正文。"""
+    """地基两章各有一条经典原文替代路径，且挂的是真实入库正文。
+
+    D187：判据从「标题里必须有『经典原文版』」改成「标题或 intro 里点明这是经典读本」。
+    「经典原文版」是内部层级名（L1 原典 vs L2 统编教材），出现在读者可见的标题里
+    会被误读成某个版本名，所以标题一律不带它；与通俗版并列这层意思由 intro 说清。
+    """
     works = set(available_works())
     expect = {"sec_A_00": "马克思主义的三个来源和三个组成部分",
               "sec_A_01": "反杜林论（哲学篇）"}
@@ -162,7 +167,14 @@ def test_classic_alternative_path_for_foundation_chapters():
         rows = [r for r in extensions_for(sid) if r.get("local_work") == work]
         assert len(rows) == 1, f"{sid} 缺少指向《{work}》的经典替代路径条目"
         it = rows[0]
-        assert "经典原文版" in it["title"], "标题要写明这是「经典原文版」，与通俗版并列"
+        blob = (it["title"] + it.get("intro", "") + it.get("how_to_use", "")
+                + "".join(it.get("points") or []))
+        assert "通俗版" in blob or "《大众哲学》" in blob, (
+            "要能让读者看出这条与本章通俗读本并列（可以替代它）"
+        )
+        assert "经典原文版" not in it["title"], (
+            "「经典原文版」是内部层级名，不往读者可见的标题里放：" + it["title"]
+        )
         assert it["kind"] == "classic"
         assert work in works, f"《{work}》正文未入库，不能挂 local_work"
         assert it.get("how_to_use") and it.get("points"), "替代路径要写清怎么用、包含哪些板块"

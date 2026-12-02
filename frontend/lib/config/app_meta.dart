@@ -56,18 +56,27 @@ class AppMeta {
   static const appFilingNo = '';
 
   /// 内容数据版权与来源说明版本号（改内容库时同步递增，便于追溯）。
-  static const contentNoticeVersion = '2026-11-16';
+  static const contentNoticeVersion = '2026-12-02';
 
   /// 内置原著正文部数（= sources/texts/*.txt 书目数，改内容库时同步）。
   static const contentWorkCount = 229;
 
-  /// 作**仍处于著作权保护期内**的部数（截至 2026-11-16）。
+  /// 著作权保护期届满日：毛泽东（1976-09-09 逝世，48 部）+ 周恩来（1976-01-08 逝世，27 部）。
   ///
-  /// 口径：毛泽东（1976-09-09 逝世，48 部）+ 周恩来（1976-01-08 逝世，27 部）。
   /// 按《著作权法》一般作品「作者终生 + 死后 50 年、截止于第 50 年 12 月 31 日」，
   /// 两人作品均于 **2026-12-31 届满**，即 2027-01-01 起进入公有领域。
-  /// 到时把本常量改为 0，并同步更新「法律与隐私」页的表述。
+  static final DateTime copyrightExpiryDate = DateTime(2026, 12, 31);
+
+  /// 作**仍处于著作权保护期内**的部数（截至 2026-12-02）。
+  ///
+  /// 这是历史常量，不要直接拿来判断「现在还有多少部在保护期」——
+  /// 那要用 [copyrightPendingCountAt]，它按当天日期算，届满后自动归零，
+  /// 免得包装好了还要等下一次发版才能改掉一句错话。
   static const copyrightPendingCount = 75;
+
+  /// 截至 [now] 仍在著作权保护期内的部数（届满后为 0）。
+  static int copyrightPendingCountAt(DateTime now) =>
+      now.isAfter(copyrightExpiryDate) ? 0 : copyrightPendingCount;
 
   static const prefGithubKey = 'about_github_url';
   static const prefAuthorKey = 'about_author';

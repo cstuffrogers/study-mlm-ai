@@ -1,0 +1,75 @@
+// D187 —— 法务页与使用说明不许说和实现不符的话。
+//
+// 本轮实测到的四件事：
+//   1. 隐私政策写「唯一可能的外发请求」只有在线模型调用 —— 安卓冷启动还会去
+//      GitHub 查一次更新（main.dart `_checkUpdateAfterLaunch`）。
+//   2. 隐私政策写「只申请网络权限」—— merged manifest 里还有
+//      `REQUEST_INSTALL_PACKAGES`（应用内更新装包用）。
+//   3. 著作权保护期写死「至 2026-12-31」，2027-01-01 起这句话就成了错话，
+//      而发版不会跟着日期走 → 改为按当天日期算。
+//   4. 使用说明还留着 D176 之前的出题口径（「每个知识点配 3 道客观题…从中选题」），
+//      并且有一句「下完再单独问一句『现在装吗』」重复了两遍。
+
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:marxism_reader/config/app_meta.dart';
+
+String _src(String p) => File(p).readAsStringSync();
+
+void main() {
+  group('著作权保护期按日期算', () {
+    test('保护期内仍是 75 部', () {
+      expect(AppMeta.copyrightPendingCountAt(DateTime(2026, 12, 1)), 75);
+      expect(AppMeta.copyrightPendingCountAt(DateTime(2026, 12, 31)), 75);
+    });
+
+    test('届满后自动归零，不用改代码也不用发版', () {
+      expect(AppMeta.copyrightPendingCountAt(DateTime(2027, 1, 1)), 0);
+      expect(AppMeta.copyrightPendingCountAt(DateTime(2030, 6, 1)), 0);
+    });
+
+    test('法律页用的是按日期算的那一支，不是写死的常量', () {
+      final legal = _src('lib/screens/legal_screen.dart');
+      expect(legal, contains('AppMeta.copyrightPendingCountAt(DateTime.now())'));
+      expect(legal, contains('if (pending > 0)'));
+    });
+  });
+
+  group('隐私政策与实现对齐', () {
+    final legal = _src('lib/screens/legal_screen.dart');
+
+    test('外发请求要写明「检查更新」这一类，不再是「唯一」', () {
+      expect(legal, contains('会向外发出的请求（只有两类）'));
+      expect(legal, contains('安卓版启动时查一次更新'));
+      expect(legal, isNot(contains('唯一可能的外发请求')));
+    });
+
+    test('权限段落要如实列出安装未知应用', () {
+      expect(legal, contains('安装未知应用'));
+      expect(legal, isNot(contains('只申请网络权限')));
+      // 仍然要守住「不申请这些」的清单
+      expect(legal, contains('不申请相机、麦克风、通讯录、位置、存储、后台自启'));
+    });
+
+    test('备份是文件导出，不是「一段文本」', () {
+      expect(legal, contains('导出成备份文件'));
+      expect(legal, isNot(contains('备份成一段文本')));
+    });
+  });
+
+  group('使用说明与现行口径一致', () {
+    final guide = _src('lib/widgets/guide_dialog.dart');
+
+    test('出题口径是「每个知识点只出一道」，不是「3 道客观题里挑」', () {
+      expect(guide, contains('每个知识点只出一道题'));
+      expect(guide, isNot(contains('3 道客观题')));
+      expect(guide, isNot(contains('章节测试的出题口径：每个知识点配')));
+    });
+
+    test('「现在装吗」只出现一次（D187 前复制粘贴重复了一遍）', () {
+      final n = '现在装吗'.allMatches(guide).length;
+      expect(n, 1, reason: '同一句在更新说明里重复了，读者会以为要装两次');
+    });
+  });
+}
