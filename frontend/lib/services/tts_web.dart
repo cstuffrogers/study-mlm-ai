@@ -1,12 +1,17 @@
-// 语音朗读（TTS）—— 两级引擎，优先级从高到低：
+// 语音朗读（TTS）—— 两个引擎，但**用哪个由用户说了算，绝不在两者之间偷偷切换**：
 //
-//   1) 后端「微软神经语音」合成（真人级，如 zh-CN-Xiaoxiao「晓晓」/ Yunxi「云希」）。
-//   2) 浏览器原生 speechSynthesis（离线可用，但 Win10/夸克上只有老式「机器腔」语音）。
+//   1) 默认：后端「微软神经语音」合成（真人级，如 zh-CN-Xiaoxiao「晓晓」/ Yunxi「云希」）。
+//   2) 只在用户去「语音包设置」**手选**了某个本机语音时，才用浏览器原生
+//      speechSynthesis（Win10/夸克上只有老式「机器腔」语音）。
 //
 // 关键设计（避免「异步导致自动播放被拦 → 退回机器人声」）：
 //   把 <audio> 的 src 直接指向后端 URL 并**在当前点击手势内同步 play()**，
 //   浏览器不会因「用户手势失效」拦截播放；合成在后端边生成边下载（可能等 1~3 秒）。
-//   若后端不可用 / 加载失败 / 播放被拒 → 自动回退浏览器语音。
+//
+// 红线（用户实报「突然变声」后定的）：神经语音失败**不许**自动回退浏览器语音。
+// 两个引擎音色差得极远，回退在听感上就是「换了个陌生人在念」。
+// 现在的口径：失败原地重试，重试用尽就**停读 + 界面明确提示**（ttsNeuralFailed），
+// 由用户决定重试，还是自己去设置里手动选本机语音。
 //
 // 只在 conditionally import 的场景下被真正使用：
 //   services/tts.dart      —— 跨平台门面（永远可 import）
@@ -31,12 +36,12 @@ import 'tts_voice_pick.dart';
 /// 当前正在朗读的「条目 id」。null 表示空闲。全局同一时刻只朗读一段。
 final ValueNotifier<String?> ttsCurrent = ValueNotifier<String?>(null);
 
-/// 当前播放是否已从后端神经语音**回退**到浏览器原生语音（机器腔）。
+/// 神经语音合成失败（重试全部用尽）：朗读已停止，**没有**切到本机语音。
 ///
-/// 为什么会有它：神经语音偶发失败（微软侧/网络抖动）时，本文件会重试到全部失败
-/// 才回退浏览器语音。两种音色差异极大，回退在用户听感上就是「突然变声」；
-/// 连续朗读的状态条读这个值，明确显示「已切本机语音」，避免被当成故障。
-final ValueNotifier<bool> ttsNeuralFallback = ValueNotifier<bool>(false);
+/// 为什么不回退：浏览器 speechSynthesis 与微软神经语音差得极远，回退在用户听感
+/// 上就是「突然变声」。用户明确要求「不能退回浏览器声音、不能变声」，所以失败
+/// 一律走「停读 + 提示」：喇叭按钮与连续朗读状态条读这个值向用户交代。
+final ValueNotifier<bool> ttsNeuralFailed = ValueNotifier<bool>(false);
 
 /// 与原生实现保持 API 一致：Web 端不存在异步初始化，这里只在语音列表就绪时自增。
 final ValueNotifier<int> ttsReadyTick = ValueNotifier<int>(0);
@@ -249,12 +254,11 @@ void _browserSpeak(String text, String id, double rate) {
 
 // ------------------------- 神经语音（后端 URL，同步播放） -------------------------
 
-/// 每段神经语音最多尝试次数；全部失败才回退浏览器语音。
+/// 每段神经语音最多尝试次数；用完就停读并提示（**不回退浏览器语音**）。
 ///
 /// 为什么要重试：连续朗读中最常见的失败是微软侧/网络的**瞬时**抖动（连接重置、
-/// 限流、响应变慢），这类失败重试一次基本就能成功。直接回退成浏览器机器腔，
-/// 用户听到的就是「突然变声」。
-const int _neuralMaxAttempts = 2;
+/// 限流、响应变慢），这类失败重试一两次基本就能成功。3 次 = 首次 + 2 次重试。
+const int _neuralMaxAttempts = 3;
 
 /// 神经语音看门狗：这段时间内一个音频字节都没到（后端挂起/离线且未触发
 /// onError），才判定失败。
@@ -274,8 +278,9 @@ String _neuralUrl(String text, String rateStr) {
   // 不许再「超长就截断」（旧版在这里静默截到 1800 字）：截掉的部分用户永远
   // 听不到，而且没有任何提示 —— 看起来就是「朗读突然断了」。
   // 口径：两个调用点传进来的都是 `_splitForTts()` 分出的单段（≤ _segMaxLen）。
-  // 万一以后有人把整章直接丢进来，开发期 assert 就报，发布版让请求失败
-  // 回退浏览器语音（用户能听出来不对），而不是默默少念一半。
+  // 万一以后有人把整章直接丢进来，开发期 assert 就报；发布版不截断、也不借
+  // 「少念一点」蒙混：让这一段请求失败，走统一的失败口径（停读 + 提示），
+  // 用户至少知道「刚才那段没念完」，而不是听到一半没了声音还查不出原因。
   assert(text.length <= _segMaxLen,
       '朗读未分段：单段 ${text.length} 字，上限 $_segMaxLen');
   // 相对路径：由当前页面的静态服务（8080）反代到后端 8190 的 /api/tts。
@@ -323,16 +328,15 @@ void _stopAudio() {
   }
 }
 
-/// 用后端 URL 同步播放；失败**先重试**，全部失败才回退浏览器语音。
+/// 用后端 URL 同步播放；失败**先重试**，重试用尽就停读并提示（**不切本机语音**）。
 /// [onDone] 在本段播放自然结束时回调（用于「整页长文」分段续播与连续朗读换页）。
 void _playNeuralUrl(
   String url,
   String id,
-  String text,
   double rate, {
   void Function()? onDone,
 }) {
-  _playNeuralAttempt(url, id, text, rate, onDone, attempt: 0);
+  _playNeuralAttempt(url, id, rate, onDone, attempt: 0);
 }
 
 /// 单次尝试：[attempt] 从 0 开始，失败且还有余量时原地重试（同 URL 重新请求）。
@@ -342,38 +346,47 @@ void _playNeuralUrl(
 void _playNeuralAttempt(
   String url,
   String id,
-  String text,
   double rate,
   void Function()? onDone, {
   required int attempt,
 }) {
   _stopAudio();
-  ttsNeuralFallback.value = false;
+  ttsNeuralFailed.value = false;
   // 命中了「下一页预热」：这一段音频已经在下或在缓存里了，直接拿来播，换页没空档。
   final warm = _warm.remove(url);
   final audio = warm ?? html.AudioElement();
   audio.preload = 'auto';
   _audio = audio;
-  bool fellBack = false;
-  void fallback() {
-    if (fellBack) return;
-    fellBack = true;
+  bool settled = false;
+  /// 重试用尽：**不回退浏览器语音**（那是变声），直接收摊并把失败摆给界面。
+  ///
+  /// 顺序很关键：先把 ttsNeuralFailed 置位、再清 ttsCurrent —— 喇叭按钮靠
+  /// 「ttsCurrent 还是我」判断「刚才是本条在念、该由我提示」，反过来就抢不到了。
+  /// 连续朗读则靠 ttsCurrent 变空自己收摊（见 work_reader_screen）。
+  void giveUp() {
+    if (settled) return;
+    settled = true;
     _stopAudio();
-    // 重试全部失败：切浏览器语音，并明确置位供状态条提示。
-    ttsNeuralFallback.value = true;
-    if (ttsCurrent.value == id) {
-      _browserSpeak(text, id, rate);
+    // 预热元素一并放掉：它们还在后台拉音频，再留着就是白耗流量。
+    for (final a in _warm.values) {
+      _release(a);
     }
+    _warm.clear();
+    _segments = const <String>[];
+    _segIndex = 0;
+    _segOnDone = null;
+    ttsNeuralFailed.value = true;
+    ttsCurrent.value = null;
   }
 
-  /// 本次尝试失败：还有余量就重试，否则回退。
+  /// 本次尝试失败：还有余量就重试，否则按失败收摊。
   void fail() {
-    if (fellBack) return;
+    if (settled) return;
     if (attempt + 1 < _neuralMaxAttempts) {
-      _playNeuralAttempt(url, id, text, rate, onDone, attempt: attempt + 1);
+      _playNeuralAttempt(url, id, rate, onDone, attempt: attempt + 1);
       return;
     }
-    fallback();
+    giveUp();
   }
 
   audio.onEnded.listen((_) {
@@ -395,7 +408,7 @@ void _playNeuralAttempt(
   ttsCurrent.value = id;
 
   // 看门狗：若 _neuralWatchdog 内仍没有任何音频数据（后端挂起/离线且未触发
-  // onError），按失败处理（重试或回退）。
+  // onError），按失败处理（重试，再不行就停读）。
   _watchdog = Timer(_neuralWatchdog, () {
     if (ttsCurrent.value == id && audio.readyState == 0) {
       fail();
@@ -498,8 +511,6 @@ List<String> _splitForTts(String text, {int maxLen = _segMaxLen}) {
   return parts.isEmpty ? <String>[text] : parts;
 }
 
-String _remainingText() => _segments.skip(_segIndex).join();
-
 void _playSegment() {
   if (_segIndex >= _segments.length) {
     _finishChain();
@@ -509,7 +520,6 @@ void _playSegment() {
   _playNeuralUrl(
     _neuralUrl(seg, _rateToEdge(_segRate)),
     _segId,
-    _remainingText(),
     _segRate,
     onDone: () {
       _segIndex++;
@@ -520,7 +530,8 @@ void _playSegment() {
 
 // ------------------------- 对外接口 -------------------------
 
-/// 开始朗读；先试后端神经语音（同步播放），失败回退浏览器语音。
+/// 开始朗读。默认走后端神经语音（同步播放）；只有用户手选了本机语音才用浏览器
+/// speechSynthesis。神经语音失败**不切本机语音**，而是停读 + 提示。
 /// 长文本自动分段续播，可「一次点开、整页读完」。
 /// [onDone] 整段文本念完时回调一次（连续朗读靠它接下一页）。
 void ttsSpeak(
@@ -538,8 +549,8 @@ void ttsSpeak(
   _pending.clear();
   _stopAudio();
   _segOnDone = onDone;
-  // 新一轮朗读开始：回退标志复位（神经路径重新尝试，浏览器手选路径本就不是回退）。
-  ttsNeuralFallback.value = false;
+  // 新一轮朗读开始：失败标志复位（不代表上一次失败已不复存在，只是这笔新请求要试）。
+  ttsNeuralFailed.value = false;
   if (_neuralDisabled) {
     // 用户在设置页手选了浏览器语音：直接用它，不再先试神经语音
     _segments = const <String>[];
@@ -575,7 +586,7 @@ void ttsStop() {
   _segIndex = 0;
   _segOnDone = null;
   ttsCurrent.value = null;
-  ttsNeuralFallback.value = false;
+  ttsNeuralFailed.value = false;
 }
 
 /// 暂停朗读（保留当前进度，可继续）。只暂停，不释放音频缓冲。

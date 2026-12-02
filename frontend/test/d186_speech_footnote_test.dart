@@ -56,7 +56,8 @@ void main() {
     test('喇叭按钮先剥再念（否则 resolveText 拿到的完整分片照样带编号）', () {
       final btn = _src('lib/widgets/speak_button.dart');
       expect(btn.contains("import '../utils/speech_text.dart';"), isTrue);
-      expect(btn.contains('ttsSpeak(stripFootnoteMarkers(body), id: id);'), isTrue);
+      // D201 ????? StatefulWidget?????????????id ? widget.id?
+      expect(btn.contains('ttsSpeak(stripFootnoteMarkers(body), id: widget.id);'), isTrue);
     });
 
     test('连续朗读的取文本入口先剥再念', () {

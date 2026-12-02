@@ -385,8 +385,8 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
     super.initState();
     // 连续朗读要感知「朗读被停 / 被别的喇叭抢走」，只挂一个监听，别轮询。
     ttsCurrent.addListener(_onTtsChanged);
-    // 神经语音回退到本机语音时，状态条要立刻更新出提示（不靠别的重绘捎带）。
-    ttsNeuralFallback.addListener(_onTtsFallbackChanged);
+    // 神经语音合成失败（不切本机语音）时，连续朗读要立刻收摊并明确告知。
+    ttsNeuralFailed.addListener(_onTtsFailedChanged);
     _load();
     _loadRouteIndex();
   }
@@ -405,7 +405,7 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
       _chatSvc!.removeListener(_chatListener!);
     }
     ttsCurrent.removeListener(_onTtsChanged);
-    ttsNeuralFallback.removeListener(_onTtsFallbackChanged);
+    ttsNeuralFailed.removeListener(_onTtsFailedChanged);
     _autoWatchdog?.cancel();
     _autoWatchdog = null;
     // 离开原文页 = 连续朗读的终点：声音停、后台保活开关复位。
@@ -1489,15 +1489,10 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
           child: Text(
             _autoPaused
                 ? '已暂停 · ${_autoMode!.short}'
-                : (ttsNeuralFallback.value
-                    ? '已切本机语音 · ${_autoMode!.short}'
-                    : '连续朗读 · ${_autoMode!.short}'),
+                : '连续朗读 · ${_autoMode!.short}',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 11.5,
-              color: ttsNeuralFallback.value && !_autoPaused ? AppColors.danger : AppColors.ink700,
-            ),
+            style: const TextStyle(fontSize: 11.5, color: AppColors.ink700),
           ),
         ),
         TextButton(
@@ -1936,10 +1931,16 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
     }
   }
 
-  /// 神经语音回退到浏览器本机语音：状态条立刻刷新，明确提示，别让用户误以为出故障。
-  void _onTtsFallbackChanged() {
-    if (!mounted || _autoMode == null) return;
-    setState(() {});
+  /// 神经语音合成失败（重试用尽）：**不切本机语音**（那是变声），直接收摊并告知。
+  ///
+  /// 只管连续朗读：单段朗读的提示由喇叭按钮自己弹（一个页面可能挂好几个喇叭，
+  /// 在这里弹会叠出好几条）。
+  void _onTtsFailedChanged() {
+    if (!mounted || !ttsNeuralFailed.value) return;
+    if (_autoMode == null) return;
+    // 先收摊（内部会 ttsStop，把失败标志复位），再提示——顺序反了提示会被清掉。
+    _finishAuto();
+    _snack('语音合成失败，已停止朗读（不会改成本机机器语音）。网络恢复后再点一次，或到「语音包设置」里手选本机语音');
   }
 
   /// 朗读被停 / 被别的喇叭抢走 → 连续朗读跟着收摊，

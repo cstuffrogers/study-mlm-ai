@@ -1,15 +1,19 @@
-// 统一「小喇叭」朗读按钮 —— 点击把文字用浏览器 TTS 读出来，再点停止。
+// 统一「小喇叭」朗读按钮 —— 点击把文字读出来，再点停止。
 //
 // - 全局同一时刻只朗读一个条目：通过 services/tts.dart 的 ttsCurrent 跟踪。
-// - 只在 Web 端显示（非 Web 平台 ttsAvailable()==false → 自动隐藏）。
+// - 只在有朗读能力的平台显示（无朗读能力 → 自动隐藏）。
 // - 使用 ValueListenableBuilder 局部刷新：只有该按钮自己切换 图标/颜色，
 //   不做常驻动画（遵守性能红线，无 .repeat() / Timer）。
+//
+// 语音失败口径（D201）：神经语音合成失败**不许**悄悄换成本机机器语音（那是变声），
+// 重试用尽就停读；本按钮负责把这件事讲明白 —— 只有「刚才是本按钮在念」时才提示，
+// 免得一个页面几个喇叭一起弹。
 import 'package:flutter/material.dart';
 import '../services/tts.dart';
 import '../theme/app_theme.dart';
 import '../utils/speech_text.dart';
 
-class SpeakButton extends StatelessWidget {
+class SpeakButton extends StatefulWidget {
   /// 要朗读的纯文本（调用方负责去掉 Markdown 标记）。
   final String text;
 
@@ -39,6 +43,39 @@ class SpeakButton extends StatelessWidget {
   });
 
   @override
+  State<SpeakButton> createState() => _SpeakButtonState();
+}
+
+class _SpeakButtonState extends State<SpeakButton> {
+  @override
+  void initState() {
+    super.initState();
+    ttsNeuralFailed.addListener(_onTtsFailed);
+  }
+
+  @override
+  void dispose() {
+    ttsNeuralFailed.removeListener(_onTtsFailed);
+    super.dispose();
+  }
+
+  /// 语音合成失败：只有「刚才念的是本条」才提示，避免同页多个喇叭排队弹。
+  ///
+  /// 判定靠 ttsCurrent：tts_web 先置失败标志、后清 ttsCurrent，所以此刻
+  /// ttsCurrent 仍指向刚失败的那一条。
+  void _onTtsFailed() {
+    if (!ttsNeuralFailed.value) return;
+    if (ttsCurrent.value != widget.id) return;
+    if (!mounted) return;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    messenger?.showSnackBar(
+      const SnackBar(
+        content: Text('语音合成失败，已停止朗读（不会改成本机机器语音）。网络恢复后再点一次，或到「语音包设置」里手选本机语音'),
+      ),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
     // 引擎初始化是异步的（安卓要先探测系统语音包）：就绪后 tick 自增一次，
     // 这里重新求值，喇叭才不会「永远不出现」。
@@ -49,16 +86,19 @@ class SpeakButton extends StatelessWidget {
   }
 
   Widget _build(BuildContext context) {
-    if (!ttsAvailable() || text.trim().isEmpty) return const SizedBox.shrink();
-    final size = compact ? 15.0 : 17.0;
-    final box = compact ? 24.0 : 30.0;
-    final base = color ?? (onDark ? Colors.white : AppColors.brand);
+    if (!ttsAvailable() || widget.text.trim().isEmpty) {
+      return const SizedBox.shrink();
+    }
+    final size = widget.compact ? 15.0 : 17.0;
+    final box = widget.compact ? 24.0 : 30.0;
+    final base = widget.color ?? (widget.onDark ? Colors.white : AppColors.brand);
+    final onDark = widget.onDark;
 
     return ValueListenableBuilder<String?>(
       valueListenable: ttsCurrent,
       builder: (context, current, _) {
-        final playing = current == id;
-        final fg = playing ? (onDark ? AppColors.gold : AppColors.gold) : base;
+        final playing = current == widget.id;
+        final fg = playing ? AppColors.gold : base;
         return Material(
           color: Colors.transparent,
           child: InkWell(
@@ -67,15 +107,15 @@ class SpeakButton extends StatelessWidget {
               if (playing) {
                 ttsStop();
               } else {
-                var body = text;
-                if (resolveText != null) {
+                var body = widget.text;
+                if (widget.resolveText != null) {
                   try {
-                    final full = await resolveText!();
+                    final full = await widget.resolveText!();
                     if (full != null && full.trim().isNotEmpty) body = full;
                   } catch (_) {}
                 }
                 // 原著正文自带 `[1]` `［4］` 这类注释编号：显示要照录，念出来只是噪声。
-                ttsSpeak(stripFootnoteMarkers(body), id: id);
+                ttsSpeak(stripFootnoteMarkers(body), id: widget.id);
               }
             },
             child: Tooltip(
@@ -86,8 +126,12 @@ class SpeakButton extends StatelessWidget {
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: playing
-                      ? (onDark ? Colors.white.withValues(alpha: 0.22) : AppColors.gold.withValues(alpha: 0.14))
-                      : (onDark ? Colors.white.withValues(alpha: 0.14) : base.withValues(alpha: 0.08)),
+                      ? (onDark
+                          ? Colors.white.withValues(alpha: 0.22)
+                          : AppColors.gold.withValues(alpha: 0.14))
+                      : (onDark
+                          ? Colors.white.withValues(alpha: 0.14)
+                          : base.withValues(alpha: 0.08)),
                   border: Border.all(
                     color: playing
                         ? (onDark ? Colors.white.withValues(alpha: 0.9) : AppColors.gold)

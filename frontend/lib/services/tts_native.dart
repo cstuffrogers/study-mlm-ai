@@ -20,9 +20,9 @@ import 'tts_voice_slots.dart';
 /// 当前正在朗读的「条目 id」。null 表示空闲。全局同一时刻只朗读一段。
 final ValueNotifier<String?> ttsCurrent = ValueNotifier<String?>(null);
 
-/// 安卓走系统 TTS 单引擎，不存在「神经语音 → 浏览器语音」的回退，恒为 false。
-/// （与 Web 实现保持 API 一致，状态条可统一读取。）
-final ValueNotifier<bool> ttsNeuralFallback = ValueNotifier<bool>(false);
+/// 安卓走系统 TTS 单引擎，不存在「神经语音合成失败 → 切另一个引擎」这回事，
+/// 恒为 false。（与 Web 实现保持 API 一致，喇叭/状态条可统一读取。）
+final ValueNotifier<bool> ttsNeuralFailed = ValueNotifier<bool>(false);
 
 /// 引擎就绪状态：初始化是异步的，就绪后自增一次，让喇叭按钮重新求值。
 final ValueNotifier<int> ttsReadyTick = ValueNotifier<int>(0);
