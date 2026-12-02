@@ -56,7 +56,10 @@
 | 32 | 章节测试取消「易 / 中 / 难」分档，改为一个知识点只出一道（D176） | ✓（用户实报「所谓不同难度实际上就换了一种表述而已」） | D169 的分档名不副实：题库里 `_easy`/`_med`/`_hard` 共用同一张「概念—定义」对照表 —— 易档从四段定义里挑一条、中档给定义反查概念名、难档四条「定义—概念名」配对找张冠李戴，**同一句定义被问三遍**，88 个知识点连题干模板都一样；一章本来只有 3 个知识点，却被问成 12 道题。改法：① 删掉 `band_of`/`band_quota`/`_order_by_tier`/`_interleave_items` 与 `difficulty_band` 下发字段，`_select_items` 改按 `node_id` 分组**每知识点只出一道**（题量=知识点数、上限 `QUIZ_SIZE_MAX`），组内按「没做过的优先 → 客观题优先 → 题型优先」排序，`seed` 让同档变体轮换；② **费曼自述题每卷必出**（≥2 知识点时），知识点 ≥6 时再配一道应用题，客观题在前、拓展题排卷末；③ 摸底测 `start_diagnostic` 同样按节点去重（原来 `its[:3]` 会抽同节点 3 个变体）；④ 生成器 `expand_quiz_bank.py` 只产 `gen_easy`/`gen_feyn`/`gen_apply`（删 `gen_med`/`gen_hard`），`concept_pool` 按定义去重（「实践」与「革命的实践」定义完全相同会导致干扰项不足）；⑤ 题库 524 → **392 道**（删 139 道模板变体 + 补 7 道缺口），118 个知识点零裸奔；⑥ 单机侧 `local_quiz` 同口径复刻（删分档逻辑与 `interleaveItems`），`QuizItem.band` 字段移除，`chapter_test` 卷首改「本套 N 题 · 每个知识点一道」、每题难度徽标去除；⑦ 黄金样本重新生成（`difficulty_band` 与两条 error_breakdown 分类随题目减少而消失）。新增 `backend/tests/test_d176_quiz_one_per_node.py`（17 条）+ `frontend/test/d176_quiz_one_per_node_test.dart`（13 条），删 `test_d169_quiz_tiers.py` / `d169_quiz_tiers_test.dart`；后端 **927 passed + 2 xfailed**、前端 **679** 全绿、`flutter analyze lib` 零问题） |
 | 33 | 密钥不再有写死的默认值（D177，review 工作流 insecure-defaults 的整改） | ✓（`claude-scene start review` 扫出 16 处候选，逐条证伪后只有 1 处是真缺陷） | 真缺陷只有一条：`SECRET_KEY` 兜底值是公开串 `change-me-in-production` —— 等于没有密钥，谁都能照默认值伪造 JWT，服务一旦离开回环地址就是真漏洞。修法**不是**「未设就报错」（那会打断一键安装 / 本地开发 / 测试）：① 未设置或留空 → 每次启动 `secrets.token_urlsafe(32)` 随机生成（默认值不再是弱口令，代价只是重启后旧 token 失效 —— 本项目无登录页、固定 `demo_user`，用户侧无感）；② 显式设成弱值/短于 32 字节 → 仍只告警不阻断，告警文案给出两条改法；③ `CORS_ORIGINS=*` 时强制关闭 `allow_credentials`（浏览器规范本也不许并存），告警同步改写；④ `backend/.env` 与 `.env.example` 的 SECRET_KEY 改为留空并说明口径。其余候选判定为设计内或误报：数据库/Neo4j 默认口令（docker-compose 已绑 127.0.0.1，只告警）、`AUTO_CREATE_TABLES`/`ENABLE_SEMANTIC_CACHE`（功能开关）、`retriever` 的 md5（非密码学用途）、`serve_frontend` 绑 0.0.0.0（静态站，无凭证）。新增 `backend/tests/test_d177_secure_defaults.py`（8 条，含子进程探测「两个进程拿到的密钥不同」与源码层禁止字面量默认值）；后端 **935 passed + 2 xfailed**） |
 
-### 构建信息（v2 重打，合规加固后）
+### 构建信息（v1.4.28 重打，合规加固后）——**历史记录**
+
+> 当前版本、安装包与改动说明一律以 **[Releases](https://github.com/cstuffrogers/study-mlm-ai/releases/latest)** 为准。
+> 下面这一节保留的是 v1.4.28 那次重打的构建记录，用来说明签名与体积口径，**不是最新产物**。
 
 | 产物 | 路径 | 大小 |
 |---|---|---|
@@ -71,7 +74,7 @@
 - 权限仍只有 `INTERNET`（详细核对：无第三方 SDK、无埋点、无广告）。
 - 体积 74.4 MB（v1.4.28）。增量仍在 `assets/flutter_assets`（离线数据约 23.4 MB）与通用 ABI 的多架构原生库。
 
-- **229 部原著 / 22,330 分片**（含 D127 考茨基 4 篇、D128 硬换行还原、D131 提纲统一库内通行本、D140 章节正则收紧补回 9 段正文、D141 镜像同书重出去重 -47 段）。前端测试 **806** 项全绿；`flutter analyze lib test` 只剩 1 条 info；后端 **1987 passed + 2 xfailed**（0 skipped）。
+- **229 部原著 / 22,330 分片**（含 D127 考茨基 4 篇、D128 硬换行还原、D131 提纲统一库内通行本、D140 章节正则收紧补回 9 段正文、D141 镜像同书重出去重 -47 段）。前端测试 **819** 项全绿；`flutter analyze lib test` 只剩 1 条 info；后端 **2006 passed + 2 xfailed**（0 skipped）。
 - 三个分片数各自的口径（**都是预期，不是不一致**）：
   - **22,330** = `all_book_chunks()`：229 部本书的分片（书目与分片浏览用全量）。
   - **22,202** = `retrievable_chunks()`：再剔「选集目录序言」等导览专用条目，是 AI 对话实际建的索引。
@@ -357,7 +360,7 @@ Phase 6 核心套件（含在整个 925 passed 里）：
 ## 原著正文数据
 
 **正文随仓库分发**：`sources/texts/*.txt`（229 部，18 MB）与派生的
-`frontend/assets/offline/`（23.4 MB，含 22,415 段原文）都已入库，克隆即完整可用。
+`frontend/assets/offline/`（23.3 MB，含 22,374 个原文分片）都已入库，克隆即完整可用。
 
 权利状态与使用限制见 **[`CONTENT-NOTICE.md`](CONTENT-NOTICE.md)**。
 逐部的来源页面、字数、版本说明与取舍理由在
@@ -368,11 +371,13 @@ Phase 6 核心套件（含在整个 925 passed 里）：
 | 能力 | 无正文 | 有正文 |
 |---|---|---|
 | 后端启动 / 路由挂载 | ✓ 19 组路由 | ✓ |
-| 学习路线 / 章节导读 / 题库 | ✓ 32 节 / 119 题 | ✓ |
+| 学习路线 / 章节导读 / 题库 | ✓ 32 节导读 + 题库（题目不依赖正文） | ✓ |
 | 立场守门 / 离线学习闭环 | ✓ | ✓ |
-| 检索命中 | 0（书单空） | 22,371 分片 |
-| 后端 `pytest` | 184 passed / 517 skipped / **0 failed** | 735 passed / 0 skipped / 2 xfailed |
-| 前端 `flutter test` | 79 passed / 9 skipped / **0 failed** | 341 passed |
+| 检索命中 | 0（书单空） | 22,202 分片（`retrievable_chunks()`） |
+| 后端 `pytest` | 只跑不依赖正文的用例，其余自动 skip | 2006 passed + 2 xfailed / **0 failed** |
+| 前端 `flutter test` | 只跑不依赖离线资产的用例，其余自动 skip | 819 passed / **0 failed** |
+
+两列数字随用例增补而变，**以本地实跑为准**；上表有正文一列是 v1.5.10 实测。
 
 依赖正文的用例都打了 `needs_texts` 标记（后端 `backend/conftest.py`）或调用
 `skipWithoutOfflineAssets()`（前端 `frontend/test/helpers/`），缺数据时自动跳过并给出

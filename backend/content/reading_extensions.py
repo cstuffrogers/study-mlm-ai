@@ -596,6 +596,14 @@ for _sid, _items in _D152.items():
     READING_EXTENSIONS.setdefault(_sid, []).extend(_items)
 del _sid, _items, _D152
 
+# D190：按「实际情况」补三处真缺一环的延伸阅读（sec_A_02 / sec_C_00 / sec_C_05）。
+# 用户口径：条数本身没有强制要求，不为凑数补；详见 reading_extensions_d190.py 头注释。
+from content.reading_extensions_d190 import D190_EXTENSIONS as _D190
+
+for _sid, _items in _D190.items():
+    READING_EXTENSIONS.setdefault(_sid, []).extend(_items)
+del _sid, _items, _D190
+
 # 镜像补录：D98/D99 写作时此处无正文，故一律导读；现已从 D 盘镜像照录 22 部入库，
 # 对其中确有原文的条目挂 local_work 并更新 caution（其余仍保持导读）。
 # D100 的条目自带 local_work，apply_upgrades 只处理匹配到且尚无 local_work 的条目。
