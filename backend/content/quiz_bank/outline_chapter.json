@@ -106,7 +106,7 @@
       "id": "q_changeworld_text",
       "node_id": "kn_changeworld",
       "type": "text_location",
-      "stem": "『哲学家们只是用不同的方式解释世界，问题在于改变世界』出自：",
+      "stem": "『哲学家们只是用不同的方式解释世界，而问题在于改变世界』出自：",
       "options": [
         "《关于费尔巴哈的提纲》第十一条",
         "《实践论》",

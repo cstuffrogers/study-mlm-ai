@@ -65,14 +65,16 @@ void main() {
     test('没有范围时仍走原来的规模提示', () {
       final s = extensionSizeHint(1221, 359237);
       expect(s, contains('1221 段'));
-      expect(s, contains('搜索定位'));
+      expect(s, contains('按小标题往后翻'));
     });
 
-    test('原文没章标题可依时退成「搜哪个词」的定位提示', () {
+    test('原文没章标题可依时退成「只读哪一章」的定位提示', () {
       final s = extensionLocateHint(105, '第二章');
       expect(s, contains('105 段'));
       expect(s, contains('只读第二章'));
-      expect(s, contains('搜索「第二章」'));
+      // D185：阅读器没有全文搜索，提示不许承诺一个不存在的按钮。
+      expect(s, contains('逐段往后翻'));
+      expect(s, isNot(contains('搜索')));
     });
   });
 

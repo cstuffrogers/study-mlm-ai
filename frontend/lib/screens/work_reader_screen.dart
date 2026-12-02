@@ -169,6 +169,10 @@ class WorkReaderScreen extends StatefulWidget {
   /// 序言段没有章标题，只能按区间切。与 [scopeChapters] 同时给时优先用区间。
   final String scopeFirstId;
   final String scopeLastId;
+
+  /// 范围条的抬头（D185）：从导读正文进来是「本章原文」，从延伸阅读条目进来
+  /// 是「延伸阅读」—— 后者的范围并不是本章该读的原文，套「本章原文」会说谎。
+  final String scopeKind;
   const WorkReaderScreen(
       {super.key,
       required this.work,
@@ -180,7 +184,8 @@ class WorkReaderScreen extends StatefulWidget {
       this.scopeTitle = '',
       this.scopeKey = '',
       this.scopeFirstId = '',
-      this.scopeLastId = ''});
+      this.scopeLastId = '',
+      this.scopeKind = '本章原文'});
 
   @override
   State<WorkReaderScreen> createState() => _WorkReaderScreenState();
@@ -1210,7 +1215,7 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
                 children: [
                   Text(widget.title,
                       maxLines: 1, overflow: TextOverflow.ellipsis),
-                  Text('本章原文 · ${widget.scopeTitle}',
+                  Text('${widget.scopeKind} · ${widget.scopeTitle}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(

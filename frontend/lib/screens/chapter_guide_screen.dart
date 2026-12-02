@@ -1496,7 +1496,9 @@ fontFamily: 'Deng',
                             : (localWork == _localWork ? _scopeTitle : ''),
                         scopeKey: extScopeChunks > 0
                             ? 'ext:$localWork:$extFirst'
-                            : (localWork == _localWork ? _scopeKey : '')),
+                            : (localWork == _localWork ? _scopeKey : ''),
+                        // D185：条目自带范围时读的不是本章原文，抬头写「延伸阅读」。
+                        scopeKind: extScopeChunks > 0 ? '延伸阅读' : '本章原文'),
                   ),
                 ),
               ),

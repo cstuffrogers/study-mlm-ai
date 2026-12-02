@@ -22,7 +22,8 @@ void main() {
     test('一定说明「只需读其中一部分」和怎么定位', () {
       final s = extensionSizeHint(446, 120000);
       expect(s, contains('只需读其中一部分'));
-      expect(s, contains('搜索定位'));
+      expect(s, contains('按小标题往后翻'));
+      expect(s, isNot(contains('搜索')));
     });
 
     test('段落数与字数对不上时以传入值为准，不瞎算', () {

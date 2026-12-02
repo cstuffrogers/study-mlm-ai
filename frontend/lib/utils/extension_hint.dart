@@ -11,12 +11,15 @@ const int kBigWorkChunks = 60;
 const int kExtensionFoldLimit = 8;
 
 /// 「本馆原文共 1221 段（约 35.9 万字）；本条目只需读其中一部分…」
+///
+/// D185：原文阅读器没有全文搜索，所以这里不能写「打开后搜索定位」——
+/// 那是一个并不存在的按钮。只说“按小标题往后翻”。
 String extensionSizeHint(int chunks, int chars) {
   final size = chars >= 10000
       ? '${(chars / 10000).toStringAsFixed(1)} 万字'
       : '${(chars / 1000).round()} 千字';
   return '本馆原文共 $chunks 段（约 $size）；本条目只需读其中一部分，'
-      '打开后按小标题或搜索定位。';
+      '打开后按小标题往后翻到需要的地方即可。';
 }
 
 /// 当前该显示多少条（折叠时取前 limit 条）。
@@ -39,10 +42,11 @@ String extensionScopeHint(int chunks, int scopeChunks, String label) {
 
 /// 标题写了章号、但原文里没有可依的章标题（节选本）时的提示。
 ///
-/// 「本馆原文共 330 段；本条只读第六章、第九章，打开后可搜索「第六章」定位。」
+/// 「本馆原文共 330 段；本条只读第六章、第九章，打开后请逐段往后翻找。」
+/// D185：原文阅读器没有全文搜索，别把“搜索第X章”写进提示。
 String extensionLocateHint(int chunks, String chapters) {
   final list = chapters.trim();
-  final first = list.split('、').firstWhere((e) => e.isNotEmpty, orElse: () => '');
-  final at = first.isEmpty ? '' : '，打开后可搜索「$first」定位';
-  return '本馆原文共 $chunks 段；本条只读$list$at。';
+  final tail = list.isEmpty ? '' : '；本条只读$list';
+  return '本馆原文共 $chunks 段$tail——原文是不带章标题的节选本，'
+      '打开后请逐段往后翻找。';
 }
