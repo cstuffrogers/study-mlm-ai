@@ -24,6 +24,7 @@ import '../services/reader_autoplay.dart';
 import '../services/tts.dart';
 import '../services/tts_autostop.dart';
 import '../theme/app_theme.dart';
+import '../utils/speech_text.dart';
 import 'chapter_guide_screen.dart';
 import '../widgets/floating_chat.dart';
 import '../widgets/related_original_button.dart';
@@ -1601,10 +1602,12 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
 
 
   /// 指定页的纯文本（连续朗读要提前取下一页）。
+  ///
+  /// 顺带剥掉`[1]` `［4］` 这类行内注释编号：原文照录在屏幕上，念出来只是噪声。
   String _pageSpeechAt(int page) {
     final doc = _doc;
     if (doc == null || page < 0 || page >= doc.pages.length) return '';
-    return doc.pages[page].text.replaceAll(RegExp(r'\s+'), ' ').trim();
+    return stripFootnoteMarkers(doc.pages[page].text).replaceAll(RegExp(r'\s+'), ' ').trim();
   }
 
   // ─────────────────── 自动连续发声 ───────────────────

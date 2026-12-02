@@ -7,6 +7,7 @@
 import 'package:flutter/material.dart';
 import '../services/tts.dart';
 import '../theme/app_theme.dart';
+import '../utils/speech_text.dart';
 
 class SpeakButton extends StatelessWidget {
   /// 要朗读的纯文本（调用方负责去掉 Markdown 标记）。
@@ -73,7 +74,8 @@ class SpeakButton extends StatelessWidget {
                     if (full != null && full.trim().isNotEmpty) body = full;
                   } catch (_) {}
                 }
-                ttsSpeak(body, id: id);
+                // 原著正文自带 `[1]` `［4］` 这类注释编号：显示要照录，念出来只是噪声。
+                ttsSpeak(stripFootnoteMarkers(body), id: id);
               }
             },
             child: Tooltip(
