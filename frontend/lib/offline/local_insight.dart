@@ -146,7 +146,7 @@ class LocalInsight {
     // 与后端 motivation_service / calibration_service 略有出入；前端展示不依赖后端文案，
     // 后端文案对齐需单独改动与部署，此处保持前端措辞统一。
     final nextStep = reinforce.isEmpty
-        ? '进入下一章或更高阶内容'
+        ? '进入下一章，或复习已学内容'
         : '先补强《${reinforce.first}》';
     return {
       'route_id': routeId,
@@ -289,9 +289,11 @@ class LocalInsight {
     }
     return {
       'rec_type': 'done',
+      // 全部达标时没有「下一章」了：target 只为「回到当前章」保留，界面上
+      // 空 target 不显示「一键进入」按钮（D193：别给点了没反应的按钮）。
       'target_section_id': currentSectionId ?? '',
       'target_node_id': '',
-      'reason': '该路线已全部达标，可进入更高阶学习或复习巩固',
+      'reason': '该路线已全部达标，随时回看任意一章复习巩固',
     };
   }
 

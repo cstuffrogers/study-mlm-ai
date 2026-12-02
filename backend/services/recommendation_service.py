@@ -112,8 +112,12 @@ async def next_step(user_id: str, route_id: str, current_section_id: str | None)
             continue
         if prog["bank"]:
             # 检查有无强阻塞薄弱点
+            # 「没测过」不算薄弱：未评估节点在 m_map 里没有，若默认取 0.0 就永远 <0.45，
+            # 新用户会被推荐「掌握度低」（D193）。只有已评估才判薄弱，与
+            # mastery_service.compute_gating() 的 need_reinforce 同口径。
             nodes = [n for n in KNOWLEDGE_NODES if n["section_id"] == sec["id"]]
-            weak = [n for n in nodes if m_map.get(n["id"], {}).get("score", 0.0) < 0.45]
+            weak = [n for n in nodes
+                    if n["id"] in m_map and m_map[n["id"]].get("score", 0.0) < 0.45]
             if weak:
                 weak.sort(key=lambda n: kg.dependents_count(n["id"]), reverse=True)
                 w = weak[0]
@@ -128,7 +132,9 @@ async def next_step(user_id: str, route_id: str, current_section_id: str | None)
     # 全部达标
     last = secs[-1] if secs else None
     rec = {"rec_type": "next_section", "target_section_id": last["id"] if last else "",
-           "reason": "该路线已全部达标，可进入更高阶学习或复习巩固"}
+           # 全部达标后产品里没有「比本条路线更难的下一条路线」这个入口（只有三条可选），
+           # 推荐卡上的按钮指的也是本章，所以别承诺点不到的东西（D193）。
+           "reason": "该路线已全部达标，随时回看任意一章复习巩固"}
     return await _save(user_id, route_id, rec)
 
 

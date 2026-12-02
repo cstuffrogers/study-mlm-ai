@@ -164,9 +164,12 @@ class _RouteMapScreenState extends State<RouteMapScreen> {
                         child: RecommendationCard(
                           rec: _rec!,
                           compact: true,
-                          onEnter: () async {
+                          // 目标章为空（如「该路线已全部达标」）就不给按钮：
+                          // 以前传了回调但里面直接 return，用户看到「一键进入」点了没反应。
+                          onEnter: _rec!.targetSectionId.isEmpty
+                              ? null
+                              : () async {
                             final target = _rec!.targetSectionId;
-                            if (target.isEmpty) return;
                             final sec = secs.firstWhere((x) => x.id == target,
                                 orElse: () => RouteSection(
                                     id: target, orderIndex: 0, stageNo: 0, work: '', title: '推荐章节',

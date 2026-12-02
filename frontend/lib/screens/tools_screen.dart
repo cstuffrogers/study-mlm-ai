@@ -40,7 +40,7 @@ class ToolsScreen extends StatelessWidget {
       _ToolItem('语音包设置', '中文语音包 · 音调语速风格 · 试听',
           Icons.record_voice_over_outlined, AppColors.success,
           (_) => const TtsSettingsScreen()),
-      _ToolItem('本机数据', '升级不丢 · 备份恢复 · 数据体检',
+      _ToolItem('本机数据', '升级不丢 · 一键导出 · 合并恢复',
           Icons.backup_outlined, AppColors.info,
           (_) => const DataBackupScreen()),
       _ToolItem('关于', '软件版本 · 项目地址 · 作者 · 使用说明',

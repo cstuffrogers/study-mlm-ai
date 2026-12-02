@@ -19,6 +19,8 @@ class RecommendationCard extends StatelessWidget {
         return Icons.play_circle_outline;
       case 'review':
         return Icons.refresh;
+      case 'done':
+        return Icons.check_circle_outline;
       default:
         return Icons.lightbulb_outline;
     }
@@ -34,6 +36,8 @@ class RecommendationCard extends StatelessWidget {
         return '起步';
       case 'review':
         return '复习';
+      case 'done':
+        return '已达标';
       default:
         return '推荐';
     }

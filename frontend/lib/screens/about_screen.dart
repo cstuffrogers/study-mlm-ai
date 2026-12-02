@@ -317,7 +317,7 @@ class _AboutScreenState extends State<AboutScreen> {
               _row('内容数据版本', '${AppMeta.serverVersion}（构建期导出 assets/offline）'),
               _row('包名', AppMeta.packageName),
               _row('技术栈', AppMeta.stack),
-              _row('本地地址', AppMeta.localUrls),
+              _row('数据存放', AppMeta.localUrls),
               const Padding(
                 padding: EdgeInsets.only(top: 8),
                 child: Text(
@@ -403,15 +403,15 @@ class _AboutScreenState extends State<AboutScreen> {
               const Text(
                 '正统马哲深度学习系统：三条学习路线、逐章精读、章节测验与学情分析。'
                 '章节正文随安装包内置，按段落切分、可逐段对照原著；'
-                '延伸阅读按经典 / 历史文本 / 民间 / 批判对象分档，'
-                '未入正文库的条目只作导读，不冒充原文。',
+                '延伸阅读用不同颜色标注经典原文 / 历史文献 / 民间理论 / 争议版本，'
+                '红色争议版本仅供批判；未入正文库的条目只作导读，不冒充原文。',
                 style: TextStyle(fontSize: 12.5, height: 1.65, color: AppColors.ink500),
               ),
               const SizedBox(height: 8),
               const Text(
                 'Flutter 单机应用 · 无后端 / 无外部 CDN 与字体依赖；'
                 '默认离线可用：对话由本机检索式生成，不联网、不需要模型密钥。'
-                '如需更强生成能力，可在「功能 → AI 大模型 API 配置」里填入自己的'
+                '如需更强生成能力，可在「功能 → LLM 大模型 API 配置」里填入自己的'
                 ' API Key（只存本机，不上传），断网或调用失败自动回落本机引擎。',
                 style: TextStyle(fontSize: 12.5, height: 1.65, color: AppColors.ink500),
               ),
