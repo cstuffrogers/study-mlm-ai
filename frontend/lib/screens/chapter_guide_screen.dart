@@ -9,7 +9,7 @@ import 'package:provider/provider.dart';
 import '../services/content_service_api.dart';
 import '../services/mastery_service_api.dart';
 import '../services/chat_service.dart';
-import '../services/sync_service_api.dart';
+import '../services/sync_controller.dart';
 import '../models/message.dart';
 import '../widgets/chunk_tag.dart';
 import '../widgets/chat_markdown.dart';
@@ -1576,14 +1576,16 @@ fontFamily: 'Deng',
       );
       if (changed == true && mounted) Navigator.pop(context, true);
     } else {
-      try {
-        await SyncApi().saveProgress(
-          widget.sectionId,
-          1,
-          routeId: widget.routeId,
-          status: 'completed',
-        );
-      } catch (_) {}
+      // 与 `chapter_test.dart` 走同一条上报路径：直连 `SyncApi.saveProgress`
+      // 会旁路离线队列（网络失败就静默丢进度），也不会计入待同步条数。
+      if (mounted) {
+        context.read<SyncController>().reportProgress(
+              widget.sectionId,
+              1,
+              routeId: widget.routeId,
+              status: 'completed',
+            );
+      }
       if (mounted) Navigator.pop(context, true);
     }
   }

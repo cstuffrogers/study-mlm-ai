@@ -213,23 +213,45 @@ class LocalBadge {
   // ------------------------------------------------------------ 指标采集
 
   /// 采集 8 项勋章指标快照（与后端 `badge_service.collect_metrics` 同口径）。
-  static Map<String, double> collectMetrics(String routeId) {
-    final mastery = LocalMastery.masteryMap(routeId);
-    final attempts = LocalDb.attemptsForRoute(routeId);
+  ///
+  /// **全库口径**，不分路线：后端的掌握度、作答流水、连续天数、对话数都是跨
+  /// 路线累计的，勋章也是全局一份。原先这里按 `routeId` 取 `masteryMap` +
+  /// `attemptsForRoute`，换一条路线后「掌握 3 / 25」当场归零、同一天在两条路线
+  /// 学的也不算连续——已获得的勋章和进度条会自相矛盾。
+  static Map<String, double> collectMetrics() {
+    // 掌握度：跨全部路线扫一遍，按 canonical 节点去重后取「最高等级」那一条。
+    const rank = <String, int>{
+      'unseen': 0,
+      'beginner': 1,
+      'familiar': 2,
+      'proficient': 3,
+      'mastered': 4,
+    };
+    final best = <String, int>{};
+    for (final routeEntry in LocalDb.mastery.entries) {
+      final m = routeEntry.value;
+      if (m is! Map) continue;
+      m.forEach((k, v) {
+        if (v is! Map) return;
+        // D188：共享知识点（《哥达纲领批判》在两章各一个 id）只能算一个。
+        final cid = canonicalNodeId(k.toString());
+        final r = rank['${(v)['level'] ?? 'unseen'}'] ?? 0;
+        if (r > (best[cid] ?? -1)) best[cid] = r;
+      });
+    }
 
     var mastered = 0;
     var journey = 0;
-    // D188：共享知识点（《哥达纲领批判》在两章各一个 id）只能算一个，
-    // masteryMap 会把同一份记录补齐给组内每个 id，这里按 canonical id 去重。
-    final counted = <String>{};
-    for (final entry in mastery.entries) {
-      final cid = canonicalNodeId(entry.key);
-      if (!counted.add(cid)) continue;
-      final lv = entry.value['level'] as String? ?? 'unseen';
-      if (lv != 'unseen') journey++;
-      if (lv == 'mastered') mastered++;
+    for (final r in best.values) {
+      if (r > 0) journey++;
+      if (r >= 4) mastered++;
     }
 
+    // 作答：全库流水（后端 `collect_metrics` 同样不分路线）。
+    final attempts = <Map<String, dynamic>>[];
+    for (final a in LocalDb.attempts) {
+      if (a is Map) attempts.add(a.cast<String, dynamic>());
+    }
     var quizCorrect = 0;
     for (final a in attempts) {
       if (a['is_correct'] == true) quizCorrect++;
@@ -237,7 +259,7 @@ class LocalBadge {
 
     final streak = LocalInsight.streakOf(attempts);
     final routesCompleted = _routesCompleted();
-    final dialoguesCompleted = LocalDb.dialogues.values.whereType<Map>().length;
+    final dialoguesCompleted = _dialoguesCompleted();
 
     return <String, double>{
       'mastered_count': mastered.toDouble(),
@@ -249,6 +271,28 @@ class LocalBadge {
       'streak_days': streak.toDouble(),
       'dialogues_completed': dialoguesCompleted.toDouble(),
     };
+  }
+
+  /// 完成对话数：有用户提问**且**有 AI 回复的会话数（后端 `_dialogues_completed`
+  /// 同口径）。原先按 `dialogues` 文档个数算，点进对话页没提问的空会话也计数。
+  static int _dialoguesCompleted() {
+    var n = 0;
+    for (final d in LocalDb.dialogues.values) {
+      if (d is! Map) continue;
+      final msgs = d['messages'];
+      if (msgs is! List) continue;
+      var hasUser = false;
+      var hasAi = false;
+      for (final m in msgs) {
+        if (m is! Map) continue;
+        final role = '${m['role'] ?? ''}';
+        if (role == 'user') hasUser = true;
+        // 单机存的是 'ai' / 'blocked'（后端落库统一为 assistant）。
+        if (role == 'ai' || role == 'blocked') hasAi = true;
+      }
+      if (hasUser && hasAi) n++;
+    }
+    return n;
   }
 
   /// 已达成里程碑数（复用动机系统里程碑口径）。
@@ -366,10 +410,9 @@ class LocalBadge {
   /// 达成检测 + 幂等授予。返回新授予勋章列表（供事件响应携带 badges_awarded）。
   ///
   /// 任何异常均兜底返回 []，不阻断主流程（spec FR-03 约束）。
-  static List<Map<String, dynamic>> evaluate(String routeId,
-      {String sourceEvent = 'auto'}) {
+  static List<Map<String, dynamic>> evaluate({String sourceEvent = 'auto'}) {
     try {
-      final metrics = collectMetrics(routeId);
+      final metrics = collectMetrics();
       final granted = _grantedMap();
       final now = DateTime.now().toUtc().toIso8601String();
       final newly = <Map<String, dynamic>>[];
@@ -403,9 +446,9 @@ class LocalBadge {
   // ------------------------------------------------------------ 查询接口
 
   /// 「我的勋章」页数据：全部勋章 + 授予状态 + 进度 + 指标快照。
-  static Map<String, dynamic> mine(String routeId) {
-    evaluate(routeId); // 懒评估：确保授予记录已落盘
-    final metrics = collectMetrics(routeId);
+  static Map<String, dynamic> mine() {
+    evaluate(); // 懒评估：确保授予记录已落盘
+    final metrics = collectMetrics();
     final granted = _grantedMap();
     final badges = <Map<String, dynamic>>[];
     var earned = 0;
@@ -472,8 +515,8 @@ class LocalBadge {
   }
 
   /// 未查看的新勋章（首页提醒 / 开箱动画触发兜底）。
-  static Map<String, dynamic> unseen(String routeId) {
-    evaluate(routeId);
+  static Map<String, dynamic> unseen() {
+    evaluate();
     final awards = <Map<String, dynamic>>[];
     for (final e in LocalDb.badges.entries) {
       final rec = e.value;

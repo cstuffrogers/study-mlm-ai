@@ -119,11 +119,13 @@ class LocalRouter {
     Map<String, dynamic> body,
     String routeId,
   ) async {
+    // 勋章口径是**全库**的（见 LocalBadge.collectMetrics），这里不再按 routeId 过滤；
+    // 参数保留只是为了与其它 router 分支同一签名。
     if (rest.length > 1 && rest[1] == 'mine') {
-      return LocalBadge.mine(routeId);
+      return LocalBadge.mine();
     }
     if (rest.length > 1 && rest[1] == 'unseen') {
-      return LocalBadge.unseen(routeId);
+      return LocalBadge.unseen();
     }
     if (method == 'POST' && rest.length > 1 && rest[1] == 'read') {
       final ids = ((body['award_ids'] as List?) ?? const [])

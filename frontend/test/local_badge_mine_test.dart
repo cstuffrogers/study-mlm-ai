@@ -12,7 +12,7 @@ void main() {
     late Map<String, dynamic> mine;
 
     setUp(() {
-      mine = LocalBadge.mine('route_A');
+      mine = LocalBadge.mine();
     });
 
     test('顶层结构含 metrics / badges / summary', () {

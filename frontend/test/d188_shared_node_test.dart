@@ -143,7 +143,7 @@ void main() {
     test('同一个知识点在两条路线各出现一次，只算一个', () async {
       await LocalMastery.upsert('route_A', 'kn_a05_transition',
           {'accuracy': 1.0, 'difficulty': 1.0, 'feynman': 0.9}, 'quiz');
-      final m = LocalBadge.collectMetrics('route_A');
+      final m = LocalBadge.collectMetrics();
       expect(m['mastered_count'], 1.0);
       expect(m['journey_count'], 1.0);
     });

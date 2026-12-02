@@ -145,13 +145,13 @@ void main() {
     );
 
     // 评估并授予勋章。
-    final awards = LocalBadge.evaluate(route);
+    final awards = LocalBadge.evaluate();
     expect(awards.length, greaterThan(0));
 
-    final beforeMine = LocalBadge.mine(route);
+    final beforeMine = LocalBadge.mine();
     final beforeBadges = (beforeMine['badges'] as List).map((e) =>
         (e as Map).cast<String, dynamic>()).toList();
-    final beforeUnseen = LocalBadge.unseen(route);
+    final beforeUnseen = LocalBadge.unseen();
     final beforeUnseenCount = (beforeUnseen['count'] as num?)?.toInt() ?? 0;
 
     // 模拟分享数据准备流程（与 _handleShare 相同逻辑）。
@@ -172,7 +172,7 @@ void main() {
     expect(totalCount, 29);
 
     // 验证：授予记录、查看状态均不变。
-    final afterMine = LocalBadge.mine(route);
+    final afterMine = LocalBadge.mine();
     final afterBadges = (afterMine['badges'] as List).map((e) =>
         (e as Map).cast<String, dynamic>()).toList();
     expect(afterBadges.length, beforeBadges.length);
@@ -182,7 +182,7 @@ void main() {
             .toSet(),
         beforeBadges.map((b) => b['award_id']).toSet());
 
-    final afterUnseen = LocalBadge.unseen(route);
+    final afterUnseen = LocalBadge.unseen();
     final afterUnseenCount =
         (afterUnseen['count'] as num?)?.toInt() ?? 0;
     expect(afterUnseenCount, beforeUnseenCount);
