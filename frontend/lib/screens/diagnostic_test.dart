@@ -30,6 +30,10 @@ class _DiagnosticTestScreenState extends State<DiagnosticTestScreen> {
   int _index = 0;
   bool _loading = true;
   Map<String, dynamic>? _result;
+  /// 拉题失败的原文：不能一直转圈，也不能把「加载失败」说成「题库建设中」。
+  String? _error;
+  /// 提交中：摸底结果重复提交会覆盖第一次的成绩，必须挡住连点。
+  bool _submitting = false;
 
   /// section_id → 「阶段N · 标题」。结果里只有 id，直接显示就成了 `sec_A_03`。
   final Map<String, String> _secLabels = {};
@@ -41,6 +45,12 @@ class _DiagnosticTestScreenState extends State<DiagnosticTestScreen> {
   }
 
   Future<void> _start() async {
+    if (mounted && _error != null) {
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+    }
     // 标题表取不到也不影响做题：失败就退回显示 id（不编造标题）。
     try {
       for (final s in await _svc.sections(widget.routeId)) {
@@ -48,35 +58,58 @@ class _DiagnosticTestScreenState extends State<DiagnosticTestScreen> {
         _secLabels[s.id] = t.isEmpty ? s.id : '阶段 ${s.stageNo} · $t';
       }
     } catch (_) {}
-    final j = await _svc.startDiagnostic(widget.routeId);
-    final items = ((j['items'] as List?) ?? const [])
-        .map((e) => QuizItem.fromJson(e as Map<String, dynamic>))
-        .toList();
-    setState(() {
-      _diagId = j['diag_id'] as String?;
-      _items = items;
-      _optOrder.clear();
-      for (final it in _items) {
-        if (it.options.length > 1) {
-          _optOrder[it.id] = shuffledOptionOrder(it.options.length, _rng);
+    try {
+      final j = await _svc.startDiagnostic(widget.routeId);
+      final items = ((j['items'] as List?) ?? const [])
+          .map((e) => QuizItem.fromJson(e as Map<String, dynamic>))
+          .toList();
+      if (!mounted) return;
+      setState(() {
+        _diagId = j['diag_id'] as String?;
+        _items = items;
+        _optOrder.clear();
+        for (final it in _items) {
+          if (it.options.length > 1) {
+            _optOrder[it.id] = shuffledOptionOrder(it.options.length, _rng);
+          }
         }
-      }
-      _loading = false;
-    });
+        _loading = false;
+      });
+    } catch (e) {
+      // 没有这一步，拉题失败就永远转圈：界面既没有错误也没有出口。
+      if (!mounted) return;
+      setState(() {
+        _error = '$e';
+        _items = [];
+        _loading = false;
+      });
+    }
   }
 
   Future<void> _submit() async {
+    if (_submitting) return;
     if (_diagId == null) {
       setState(
         () => _result = {'recommended_start': null, 'note': '该路线题库建设中，可跳过摸底'},
       );
       return;
     }
-    final payload = _items
-        .map((it) => {'item_id': it.id, 'answer': _origAnswer(it)})
-        .toList();
-    final res = await _svc.submitDiagnostic(_diagId!, payload);
-    setState(() => _result = res);
+    _submitting = true;
+    try {
+      final payload = _items
+          .map((e) => {'item_id': e.id, 'answer': _origAnswer(e)})
+          .toList();
+      final res = await _svc.submitDiagnostic(_diagId!, payload);
+      if (!mounted) return;
+      setState(() => _result = res);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        SnackBar(content: Text('摸底结果提交失败：$e')),
+      );
+    } finally {
+      _submitting = false;
+    }
   }
 
   /// 把展示字母映回原始选项字母（后续判分/统计基于原始顺序）。
@@ -105,14 +138,26 @@ class _DiagnosticTestScreenState extends State<DiagnosticTestScreen> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(
-                  Icons.construction,
+                Icon(
+                  _error == null ? Icons.construction : Icons.cloud_off_rounded,
                   size: 54,
                   color: AppColors.ink400,
                 ),
                 const SizedBox(height: 12),
-                const Text('该路线题库建设中，可跳过摸底直接选起点。', textAlign: TextAlign.center),
+                Text(
+                  _error == null
+                      ? '该路线题库建设中，可跳过摸底直接选起点。'
+                      : '摸底测没加载出来：$_error',
+                  textAlign: TextAlign.center,
+                ),
                 const SizedBox(height: 16),
+                if (_error != null) ...[
+                  FilledButton(
+                    onPressed: _start,
+                    child: const Text('重试'),
+                  ),
+                  const SizedBox(height: 8),
+                ],
                 FilledButton(
                   onPressed: () => Navigator.pop(context),
                   child: const Text('跳过'),

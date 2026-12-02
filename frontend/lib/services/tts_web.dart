@@ -63,7 +63,7 @@ Timer? _watchdog;
 /// 绝不预生成整篇——那样会把后端语音合成排满，且用户明确要求「不要全文生成」。
 final Map<String, html.AudioElement> _warm = <String, html.AudioElement>{};
 
-// ---- 浏览器语音（兜底）相关状态 ----
+// ---- 浏览器语音（只在用户手选时使用）相关状态 ----
 List<web.SpeechSynthesisVoice> _voices = [];
 
 /// 「语音包设置」里手选的浏览器语音名（null = 自动优选 / 走神经语音）。
@@ -159,7 +159,7 @@ bool ttsAvailable() => true;
 /// 浏览器里的语音包（**只列中文，英文等非中文语音一律不出现**）。
 ///
 /// 用户要求「语音包不要英文的」：避免用户手选英文语音去读普通话，导致发音怪异。
-/// 后端神经语音（晓晓等）本就是高质量中文语音，浏览器语音仅作兜底，故这里只保留
+/// 后端神经语音（晓晓等）本就是高质量中文语音，浏览器语音只在用户手选时使用，故这里只保留
 /// voiceScore>0 的中文项；无任何中文语音时返回空表（朗读仍会走后端神经语音或
 /// 自动优选，不会因此静默）。
 Future<List<TtsVoiceOption>> ttsListVoices() async {
@@ -199,7 +199,7 @@ Future<bool> ttsSetVoice(String name) async {
   return true;
 }
 
-// ------------------------- 浏览器语音（兜底） -------------------------
+// ------------------- 浏览器语音（只在用户手选时使用） -------------------
 
 void _speakNowBrowser(String text, String id, double rate) {
   final synth = web.window.speechSynthesis;
@@ -456,7 +456,7 @@ String _segId = '__default__';
 void Function()? _segOnDone;
 const int _segMaxLen = 600;
 
-/// 一条「朗读任务」结束（念完 / 兜底浏览器语音念完）。
+/// 一条「朗读任务」结束（念完 / 手选的本机语音念完）。
 ///
 /// 顺序很关键：**先**清状态、**再**回调。回调里通常会立刻开始念下一段（连续朗读下一页），
 /// 它会把 ttsCurrent 设成新的 id，不能被这里的清理覆盖。
@@ -552,7 +552,12 @@ void ttsSpeak(
   // 新一轮朗读开始：失败标志复位（不代表上一次失败已不复存在，只是这笔新请求要试）。
   ttsNeuralFailed.value = false;
   if (_neuralDisabled) {
-    // 用户在设置页手选了浏览器语音：直接用它，不再先试神经语音
+    // 用户在设置页手选了浏览器语音：直接用它，不再先试神经语音。
+    // 同时把神经语音的预热放掉：已经切引擎了，再下载那几段音频纯属白耗流量。
+    for (final a in _warm.values) {
+      _release(a);
+    }
+    _warm.clear();
     _segments = const <String>[];
     _segIndex = 0;
     _segRate = rate;
@@ -593,7 +598,7 @@ void ttsStop() {
 ///
 /// 神经语音路径只 `pause()` 当前 `<audio>`，保留 src 与 currentTime，
 /// 继续时能从暂停处接上；同时取消看门狗，避免暂停期间误判读完。
-/// 浏览器语音兜底路径用原生 speechSynthesis.pause()。
+/// 手选本机语音时用原生 speechSynthesis.pause()。
 void ttsPause() {
   if (_audio != null && !_neuralDisabled) {
     _watchdog?.cancel();

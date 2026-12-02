@@ -181,7 +181,7 @@ class _RouteMapScreenState extends State<RouteMapScreen> {
                                     sectionId: target,
                                     sectionTitle: sec.title,
                                     hasBank: sec.hasBank)));
-                            if (changed == true) setState(_reload);
+                            if (changed == true && mounted) setState(_reload);
                           },
                         ),
                       ),
@@ -311,7 +311,7 @@ class _RouteMapScreenState extends State<RouteMapScreen> {
                 sectionId: s.id,
                 sectionTitle: s.title,
                 hasBank: s.hasBank)));
-        if (back == true) setState(_reload);
+        if (back == true && mounted) setState(_reload);
       },
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 7),
@@ -356,7 +356,7 @@ class _RouteMapScreenState extends State<RouteMapScreen> {
                     sectionId: s.id,
                     sectionTitle: s.title,
                     hasBank: s.hasBank)));
-            if (changed == true) setState(_reload);
+            if (changed == true && mounted) setState(_reload);
           },
           child: Container(
             padding: const EdgeInsets.all(14),

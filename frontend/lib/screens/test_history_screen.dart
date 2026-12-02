@@ -39,8 +39,12 @@ class _TestHistoryScreenState extends State<TestHistoryScreen> {
     setState(() { _loading = true; _error = null; });
     try {
       final j = await QuizHistoryApi().history(onlyWrong: _onlyWrong, limit: 200);
+      // 用户点进来又立刻返回时 State 已 dispose：await 回来必须先看 mounted，
+      // 否则 setState 直接抛「called after dispose」。
+      if (!mounted) return;
       setState(() { _data = j; _loading = false; });
     } catch (e) {
+      if (!mounted) return;
       setState(() { _error = '$e'; _loading = false; });
     }
   }
@@ -234,6 +238,7 @@ class _TestHistoryScreenState extends State<TestHistoryScreen> {
       ),
     );
     if (mastered != true) return;
+    if (!mounted) return;
     setState(() => _deleting.add(id));
     try {
       await QuizHistoryApi().deleteAttempt(id);

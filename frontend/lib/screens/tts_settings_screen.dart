@@ -212,11 +212,15 @@ class _TtsSettingsScreenState extends State<TtsSettingsScreen> {
 
   Widget _voiceCard() {
     final current = _s.voiceName;
-    return _card('语音包', '列出本机语音引擎已装的中文语音（不装就只有系统默认那个）', [
+    // 手选任一项 = 从此改用本机语音引擎（音色与神经语音差别明显），必须在卡描述里
+    // 讲清楚，否则用户手滑点一下，后面每一篇朗读都成了机器腔还不知道为什么。
+    return _card('语音包', '下面这些来自本机语音引擎；选中任一项就改用本机引擎'
+        '（音色与神经语音差别明显，且不会再自动换回神经语音）', [
       _row(
         selected: current.isEmpty,
         title: '自动优选（推荐）',
-        subtitle: '不指定语音包：Web 版用后端神经语音，安卓版用系统默认中文语音',
+        subtitle: '不指定语音包：Web 版用后端微软神经语音（真人音色），'
+            '安卓版用系统默认中文语音',
         onTap: () => _pickVoice(''),
       ),
       if (_loading)
@@ -267,7 +271,8 @@ class _TtsSettingsScreenState extends State<TtsSettingsScreen> {
       child: Text(
         '· Web 版：朗读优先走后端微软神经语音，「温柔女声 / 甜美女声 / 广播员男声 / '
         '高亢有力男声」分别对应晓晓 / 晓伊 / 云扬 / 云健，是真·不同音色。'
-        '后端不可达时会退回浏览器语音，这时只剩音调语速的差别。\n'
+        '合成失败会先原地重试，重试用尽就停下来并提示你，不会偷偷换成浏览器语音'
+        '（换引擎听起来就是「突然变声」）。\n'
         '· 安卓版：系统 TTS 只能用「手机里已安装的语音包」，App 不内置语音包、也不联网合成。'
         '选某一档时会按关键词去已装语音包里找最接近的那个；找不到就只做音调语速近似，'
         '所以本机只有男声包时，选「温柔女声」听起来仍是男声。\n'

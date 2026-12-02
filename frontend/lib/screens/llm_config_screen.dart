@@ -179,6 +179,7 @@ class _LlmConfigScreenState extends State<LlmConfigScreen> {
       ),
     );
     if (ok != true) return;
+    if (!mounted) return;
     setState(() => _saving = true);
     try {
       final data = await LlmConfigApi.clear();

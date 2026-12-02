@@ -151,6 +151,7 @@ class _ChapterGuideScreenState extends State<ChapterGuideScreen> {
     });
     try {
       final j = await ContentApi().guide(widget.routeId, widget.sectionId);
+      if (!mounted) return;
       setState(() {
         _guide = (j['guide'] as Map?)?.cast<String, dynamic>();
         _nodes = (j['nodes'] as List?) ?? const [];

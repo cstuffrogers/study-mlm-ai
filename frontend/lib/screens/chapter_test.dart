@@ -52,6 +52,7 @@ class _ChapterTestScreenState extends State<ChapterTestScreen> {
   Future<void> _start() async {
     try {
       final r = await _api.start(widget.sectionId, routeId: widget.routeId);
+      if (!mounted) return;
       setState(() {
         _testId = r.testId;
         _items = r.items;
@@ -65,6 +66,7 @@ class _ChapterTestScreenState extends State<ChapterTestScreen> {
         _loading = false;
       });
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _error = '$e';
         _loading = false;
@@ -83,6 +85,7 @@ class _ChapterTestScreenState extends State<ChapterTestScreen> {
         .toList();
     try {
       final res = await _api.submit(_testId, payload);
+      if (!mounted) return;
       setState(() => _result = res);
       // 章节完成 → 上报进度（服务端权威；离线自动暂存）
       final passed = (res['gating']?['next_section_unlocked'] ?? false) == true;

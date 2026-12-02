@@ -153,6 +153,8 @@ class _DataBackupScreenState extends State<DataBackupScreen> {
       ),
     );
     if (ok != true) return;
+    // 弹窗期间页面可能已经被 pop（用户从系统返回键退出）：await 回来先看 mounted。
+    if (!mounted) return;
     setState(() => _busy = true);
     try {
       final counts = await DataCompat.importJson(raw);

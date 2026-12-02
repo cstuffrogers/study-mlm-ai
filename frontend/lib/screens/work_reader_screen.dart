@@ -461,6 +461,8 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
       }
       // 文本已重新加载，清掉该书的分页缓存，避免用旧文本的分页结果。
       _pageCache.removeWhere((k, _) => k.startsWith('$_cacheKeyBase|'));
+      // 原文是从离线包/接口拉的，用户可能已经退出本页：await 回来先看 mounted。
+      if (!mounted) return;
       setState(() {
         _paragraphs = list;
         _focusPara = focusPara;
@@ -474,6 +476,7 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
       });
       _flushPendingAsk();
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _error = '$e';
         _loading = false;
@@ -901,6 +904,7 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
       ),
     );
     if (ok != true) return;
+    if (!mounted) return;
     setState(() {
       final lbl = labelCtl.text.trim();
       final nt = noteCtl.text.trim();

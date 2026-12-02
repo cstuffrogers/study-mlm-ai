@@ -51,6 +51,8 @@ class _BadgeScreenState extends State<BadgeScreen> {
           .whereType<Map>()
           .map((e) => e.cast<String, dynamic>())
           .toList();
+      // 两次 await 之后 State 可能已经 dispose（勋章页常是「点开看一眼就退」）。
+      if (!mounted) return;
       setState(() {
         _badges = badges;
         _metrics = (mine['metrics'] as Map?)?.cast<String, dynamic>() ?? const {};

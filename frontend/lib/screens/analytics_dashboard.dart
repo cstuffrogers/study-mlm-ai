@@ -292,6 +292,7 @@ class _AnalyticsDashboardScreenState extends State<AnalyticsDashboardScreen> {
       ),
     );
     if (ok != true) return;
+    if (!mounted) return;
     setState(() => _busyReset = true);
     try {
       await LocalDb.resetLearning();
