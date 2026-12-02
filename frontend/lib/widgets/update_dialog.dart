@@ -15,6 +15,7 @@ import 'package:flutter/material.dart';
 import '../services/app_update.dart';
 import '../services/update_download.dart';
 import '../theme/app_theme.dart';
+import 'rich_bold.dart';
 
 /// 显示「发现新版本」提示。返回的 Future 在框关闭后完成。
 Future<void> showUpdateDialog(BuildContext context, ReleaseInfo info) {
@@ -70,7 +71,7 @@ class _UpdateDialogState extends State<_UpdateDialog> {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(
+              RichBold(
                 // 说清「装的是什么」：用户有权知道这是从 GitHub 直接下的包
                 '从 GitHub 下载最新安装包$_sizeText。点「下载更新」会在**后台下载**，'
                 '期间可以继续用；下完再问你装不装。覆盖升级，学习记录不受影响。',

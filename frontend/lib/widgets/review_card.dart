@@ -20,7 +20,11 @@ class ReviewCard extends StatefulWidget {
   ///
   /// 返回值用于给用户一句明确反馈（`next_review_at` / `applied` / `reason`）；
   /// 抛异常即视为失败，卡片会提示「记录失败」而不是静默吞掉。
-  final Future<Map<String, dynamic>?> Function(String nodeId, double correctRatio)? onReview;
+  final Future<Map<String, dynamic>?> Function(
+    String nodeId,
+    double correctRatio,
+  )?
+  onReview;
 
   /// 「去做巩固题」：跳到该知识点所在章节的试题。为空则不显示该按钮。
   final void Function(ReviewItem item)? onPractice;
@@ -52,12 +56,16 @@ class _ReviewCardState extends State<ReviewCard> {
       .toList();
 
   String _whenText(dynamic raw) {
-    final t = raw is String && raw.isNotEmpty ? DateTime.tryParse(raw)?.toLocal() : null;
+    final t = raw is String && raw.isNotEmpty
+        ? DateTime.tryParse(raw)?.toLocal()
+        : null;
     if (t == null) return '';
     final now = DateTime.now();
-    final days = DateTime(t.year, t.month, t.day)
-        .difference(DateTime(now.year, now.month, now.day))
-        .inDays;
+    final days = DateTime(
+      t.year,
+      t.month,
+      t.day,
+    ).difference(DateTime(now.year, now.month, now.day)).inDays;
     if (days <= 0) return '今天稍后';
     if (days == 1) return '明天';
     if (days < 7) return '$days 天后';
@@ -70,12 +78,14 @@ class _ReviewCardState extends State<ReviewCard> {
     if (messenger == null) return;
     messenger
       ..clearSnackBars()
-      ..showSnackBar(SnackBar(
-        content: Text(text, style: const TextStyle(fontSize: 13)),
-        behavior: SnackBarBehavior.floating,
-        duration: const Duration(seconds: 3),
-        backgroundColor: error ? AppColors.danger : const Color(0xFFB45309),
-      ));
+      ..showSnackBar(
+        SnackBar(
+          content: Text(text, style: const TextStyle(fontSize: 13)),
+          behavior: SnackBarBehavior.floating,
+          duration: const Duration(seconds: 3),
+          backgroundColor: error ? AppColors.danger : const Color(0xFFB45309),
+        ),
+      );
   }
 
   /// 到期条目自评。成功 → 本地移出 + 告知下次复习时间；失败/未生效 → 原地保留并说明原因。
@@ -90,7 +100,9 @@ class _ReviewCardState extends State<ReviewCard> {
       if (applied) {
         setState(() => _done.add(it.nodeId));
         final when = _whenText(r?['next_review_at']);
-        _toast(when.isEmpty ? '已记录 · ${it.name}' : '已记录 · ${it.name} 下次复习：$when');
+        _toast(
+          when.isEmpty ? '已记录 · ${it.name}' : '已记录 · ${it.name} 下次复习：$when',
+        );
       } else {
         final why = '${r?['reason'] ?? ''}'.trim();
         _toast(why.isEmpty ? '这次自评没生效，请先完成一次章节测验' : why, error: true);
@@ -126,39 +138,59 @@ class _ReviewCardState extends State<ReviewCard> {
         border: Border.all(color: const Color(0xFFFDE68A)),
         boxShadow: [
           BoxShadow(
-              color: const Color(0xFFD97706).withValues(alpha: 0.08),
-              blurRadius: 16,
-              offset: const Offset(0, 6)),
+            color: const Color(0xFFD97706).withValues(alpha: 0.08),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
+          ),
         ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(children: [
-            Container(
-              width: 30,
-              height: 30,
-              decoration: BoxDecoration(
-                  color: const Color(0xFFD97706).withValues(alpha: 0.15), shape: BoxShape.circle),
-              child: const Icon(Icons.refresh, size: 18, color: Color(0xFFD97706)),
-            ),
-            const SizedBox(width: 8),
-            const Text('该复习了 · 抗遗忘',
-                style: TextStyle(fontWeight: FontWeight.w800, color: Color(0xFFB45309), fontSize: 14)),
-            const Spacer(),
-            // 「到期」只数真到期的条目（原先把交错巩固也算进去，数字对不上）
-            if (due.isNotEmpty) _badge('到期 ${due.length} 项', const Color(0xFFB45309)),
-            if (consol.isNotEmpty) ...[
-              const SizedBox(width: 6),
-              _badge('建议巩固 ${consol.length} 项', const Color(0xFF0369A1)),
+          Row(
+            children: [
+              Container(
+                width: 30,
+                height: 30,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFD97706).withValues(alpha: 0.15),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.refresh,
+                  size: 18,
+                  color: Color(0xFFD97706),
+                ),
+              ),
+              const SizedBox(width: 8),
+              const Text(
+                '该复习了 · 抗遗忘',
+                style: TextStyle(
+                  fontWeight: FontWeight.w800,
+                  color: Color(0xFFB45309),
+                  fontSize: 14,
+                ),
+              ),
+              const Spacer(),
+              // 「到期」只数真到期的条目（原先把交错巩固也算进去，数字对不上）
+              if (due.isNotEmpty)
+                _badge('到期 ${due.length} 项', const Color(0xFFB45309)),
+              if (consol.isNotEmpty) ...[
+                const SizedBox(width: 6),
+                _badge('建议巩固 ${consol.length} 项', const Color(0xFF0369A1)),
+              ],
             ],
-          ]),
+          ),
           const SizedBox(height: 6),
           Text(
             due.isNotEmpty
                 ? '到期 ${due.length} 个知识点：点「还记得 / 忘了」做一次自评，系统据此排下次复习时间。'
                 : '这些知识点已掌握，做几道跨章混合题能显著延长记忆。',
-            style: const TextStyle(fontSize: 12, color: Color(0xFF78350F), height: 1.5),
+            style: const TextStyle(
+              fontSize: 12,
+              color: Color(0xFF78350F),
+              height: 1.5,
+            ),
           ),
           if (due.isNotEmpty) ...[
             _groupTitle('到期复习 · 自评后立刻排下次时间'),
@@ -174,43 +206,58 @@ class _ReviewCardState extends State<ReviewCard> {
   }
 
   Widget _badge(String text, Color color) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-        decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.7),
-          borderRadius: BorderRadius.circular(20),
-        ),
-        child: Text(text,
-            style: TextStyle(fontSize: 11, color: color, fontWeight: FontWeight.w600)),
-      );
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+    decoration: BoxDecoration(
+      color: Colors.white.withValues(alpha: 0.7),
+      borderRadius: BorderRadius.circular(20),
+    ),
+    child: Text(
+      text,
+      style: TextStyle(fontSize: 11, color: color, fontWeight: FontWeight.w600),
+    ),
+  );
 
   Widget _groupTitle(String text) => Padding(
-        padding: const EdgeInsets.only(top: 10, bottom: 2),
-        child: Text(text,
-            style: const TextStyle(
-                fontSize: 11,
-                color: Color(0xFF92400E),
-                fontWeight: FontWeight.w700,
-                letterSpacing: 0.2)),
-      );
+    padding: const EdgeInsets.only(top: 10, bottom: 2),
+    child: Text(
+      text,
+      style: const TextStyle(
+        fontSize: 11,
+        color: Color(0xFF92400E),
+        fontWeight: FontWeight.w700,
+        letterSpacing: 0.2,
+      ),
+    ),
+  );
 
-  Widget _row(ReviewItem it, {required Widget trailing, Widget? tag}) => Container(
-        margin: const EdgeInsets.only(top: 8),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-        decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.72),
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Row(children: [
-          if (tag != null) ...[
-            tag,
-            const SizedBox(width: 8),
-          ],
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(it.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF7C2D12))),
+  Widget _row(
+    ReviewItem it, {
+    required Widget trailing,
+    Widget? tag,
+  }) => Container(
+    margin: const EdgeInsets.only(top: 8),
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+    decoration: BoxDecoration(
+      color: Colors.white.withValues(alpha: 0.72),
+      borderRadius: BorderRadius.circular(12),
+    ),
+    child: Row(
+      children: [
+        if (tag != null) ...[tag, const SizedBox(width: 8)],
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                it.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: Color(0xFF7C2D12),
+                ),
+              ),
               const SizedBox(height: 2),
               Text(
                 it.kind == 'interleave'
@@ -218,68 +265,93 @@ class _ReviewCardState extends State<ReviewCard> {
                     : '已隔 ${it.elapsedDays.toStringAsFixed(0)} 天 · 保持率 ${(it.retention * 100).toStringAsFixed(0)}%',
                 style: const TextStyle(fontSize: 11, color: Color(0xFF9A3412)),
               ),
-            ]),
+            ],
           ),
-          trailing,
-        ]),
-      );
+        ),
+        trailing,
+      ],
+    ),
+  );
 
   Widget _dueRow(ReviewItem it) {
     final busy = _pending.contains(it.nodeId);
     final disabled = widget.onReview == null || busy;
     return _row(
       it,
-      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-        if (busy)
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 10),
-            child: SizedBox(
-              width: 14,
-              height: 14,
-              child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFFB45309)),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (busy)
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 10),
+              child: SizedBox(
+                width: 14,
+                height: 14,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: Color(0xFFB45309),
+                ),
+              ),
+            ),
+          TextButton(
+            style: TextButton.styleFrom(
+              foregroundColor: AppColors.success,
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              minimumSize: Size.zero,
+            ),
+            onPressed: disabled ? null : () => _review(it, 1.0),
+            child: const Text(
+              '还记得',
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
             ),
           ),
-        TextButton(
-          style: TextButton.styleFrom(
-            foregroundColor: AppColors.success,
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            minimumSize: Size.zero,
+          TextButton(
+            style: TextButton.styleFrom(
+              foregroundColor: AppColors.danger,
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              minimumSize: Size.zero,
+            ),
+            onPressed: disabled ? null : () => _review(it, 0.2),
+            child: const Text('忘了', style: TextStyle(fontSize: 12)),
           ),
-          onPressed: disabled ? null : () => _review(it, 1.0),
-          child: const Text('还记得', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-        ),
-        TextButton(
-          style: TextButton.styleFrom(
-            foregroundColor: AppColors.danger,
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            minimumSize: Size.zero,
-          ),
-          onPressed: disabled ? null : () => _review(it, 0.2),
-          child: const Text('忘了', style: TextStyle(fontSize: 12)),
-        ),
-      ]),
+        ],
+      ),
     );
   }
 
-  Widget _consolRow(ReviewItem it) => _row(
-        it,
-        tag: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-          decoration: BoxDecoration(
-            color: const Color(0xFFE0F2FE),
-            borderRadius: BorderRadius.circular(6),
-          ),
-          child: const Text('交错巩固',
-              style: TextStyle(fontSize: 10, color: Color(0xFF0369A1), fontWeight: FontWeight.w600)),
+  Widget _consolRow(ReviewItem it) {
+    // D195：enabled 判据要与 `_practice()` 的早退条件同源 —— 条目缺 `section_id` 时
+    // `route_map._practice()` 会直接 return，按钮就成了「点了没反应」（D193 红线）。
+    final canPractice = widget.onPractice != null && it.sectionId.isNotEmpty;
+    return _row(
+      it,
+      tag: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+        decoration: BoxDecoration(
+          color: const Color(0xFFE0F2FE),
+          borderRadius: BorderRadius.circular(6),
         ),
-        trailing: TextButton(
-          style: TextButton.styleFrom(
-            foregroundColor: const Color(0xFF0369A1),
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            minimumSize: Size.zero,
+        child: const Text(
+          '交错巩固',
+          style: TextStyle(
+            fontSize: 10,
+            color: Color(0xFF0369A1),
+            fontWeight: FontWeight.w600,
           ),
-          onPressed: widget.onPractice == null ? null : () => _practice(it),
-          child: const Text('去做巩固题', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
         ),
-      );
+      ),
+      trailing: TextButton(
+        style: TextButton.styleFrom(
+          foregroundColor: const Color(0xFF0369A1),
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          minimumSize: Size.zero,
+        ),
+        onPressed: canPractice ? () => _practice(it) : null,
+        child: const Text(
+          '去做巩固题',
+          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+        ),
+      ),
+    );
+  }
 }

@@ -18,6 +18,7 @@ import '../services/open_url.dart';
 import '../theme/app_theme.dart';
 import '../widgets/anim.dart';
 import '../widgets/guide_dialog.dart';
+import '../widgets/rich_bold.dart';
 import '../widgets/update_dialog.dart';
 import '../widgets/whats_new_dialog.dart';
 import 'legal_screen.dart';
@@ -157,7 +158,7 @@ class _AboutScreenState extends State<AboutScreen> {
                       ),
                     ),
                     Expanded(
-                      child: Text(item,
+                      child: RichBold(item,
                           style: const TextStyle(
                               fontSize: 12.5,
                               height: 1.55,

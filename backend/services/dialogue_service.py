@@ -234,6 +234,27 @@ def _marker_fallback(flags: list) -> str:
     return ""
 
 
+def _route_of_node(node_id: str) -> str:
+    """知识点归属哪条路线（找不到就返回空串，**不猜**）。
+
+    用于把对话里的挣扎信号折算到掌握度时确定「用户 × 路线」键：猜错会凭空
+    在另一条路线下建一条已测评记录（D195）。
+    """
+    try:
+        from content.knowledge_graph import get_node
+        from content.routes import SECTIONS
+    except Exception:
+        return ""
+    node = get_node(node_id) or {}
+    sec_id = str(node.get("section_id") or "")
+    if not sec_id:
+        return ""
+    for sec in SECTIONS:
+        if sec.get("id") == sec_id:
+            return str(sec.get("route_id") or "")
+    return ""
+
+
 class DialogueService:
     """对话编排服务"""
 
@@ -498,14 +519,18 @@ class DialogueService:
         node_id = self._guess_node(u, KNOWLEDGE_NODES)
         if not node_id:
             return None
-        route_id = getattr(u, "route_id", "route_A") or "route_A"
+        # 路线归属：对话请求自带 route_id → 否则按知识点所在章节推。
+        # 两处都推不出时**只记信号、不折算掌握度** —— 原写 `or "route_A"` 会把
+        # 其他路线用户的对话信号写进 route_A 的掌握度（凭空多一条已测评记录）（D195）。
+        route_id = str(getattr(u, "route_id", "") or "") or _route_of_node(node_id)
         # 对话侧无显式 user_id 时以 dialogue_id 作为会话级学情键
         user_key = getattr(u, "user_id", None) or u.dialogue_id
         try:
             sig = await ms.add_struggle_signal(user_key, node_id,
                                                 signal_type, intensity=0.5, source="dialogue")
             # 同步到该用户掌握度的 dialogue 分量
-            await ms.sync_dialogue_mastery(user_key, node_id, route_id)
+            if route_id:
+                await ms.sync_dialogue_mastery(user_key, node_id, route_id)
         except Exception:
             return None
         return {"node_id": node_id, "signal_type": signal_type, **sig}

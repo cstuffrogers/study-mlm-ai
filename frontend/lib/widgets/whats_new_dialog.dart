@@ -12,6 +12,7 @@
 import 'package:flutter/material.dart';
 
 import '../config/changelog.dart';
+import 'rich_bold.dart';
 import '../services/changelog_seen.dart';
 import '../theme/app_theme.dart';
 
@@ -157,7 +158,7 @@ class _WhatsNewDialog extends StatelessWidget {
                   ),
                 ),
                 Expanded(
-                  child: Text(item,
+                  child: RichBold(item,
                       style: const TextStyle(
                           fontSize: 12.5, height: 1.55, color: AppColors.ink700)),
                 ),

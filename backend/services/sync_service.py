@@ -42,7 +42,9 @@ async def push(user_id: str, route_id: str, events: list[dict]) -> dict:
 
     **路线归属以事件自带的 `route_id` 为准**：离线队列可能混着用户切换路线前后的
     事件（route_B 的章节测在离线时入队），统一按请求体的 route_id 落库会把进度
-    写到错误的路线。请求体的 route_id 只在事件没带时兜底。
+    写到错误的路线。请求体的 route_id 只在事件没带时兜底；两处都没有时**不入库**
+    （`unknown_route:` 跳过并由客户端留在队列重试），不再静默塞进 route_A
+    —— 那会把 B 路线的进度写到 A 名下，比丢一条事件更糟（D195）。
     """
     from content.routes import ROUTES
 
@@ -53,7 +55,12 @@ async def push(user_id: str, route_id: str, events: list[dict]) -> dict:
         if et not in _APPROVED_EVENTS:
             skipped.append({"event": ev, "reason": "unknown_type"})
             continue
-        ev_route = str(ev.get("route_id") or route_id or "route_A")
+        ev_route = str(ev.get("route_id") or route_id or "")
+        if not ev_route:
+            # 事件和请求体都没说属于哪条路线：拒绝入库并让客户端留着重试，
+            # 不猜一条（猜错就是跨路线写脏）。
+            skipped.append({"event": ev, "reason": "no_route"})
+            continue
         if ev_route not in known_routes:
             skipped.append({"event": ev, "reason": f"unknown_route:{ev_route}"})
             continue

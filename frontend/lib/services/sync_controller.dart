@@ -4,7 +4,9 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'sync_service_api.dart';
+import '../offline/local_db.dart';
 import '../offline/local_store_keys.dart';
+import '../offline/offline_content.dart';
 
 class SyncController extends ChangeNotifier {
   // 键名登记在 local_store_keys.dart（升级不能改键，否则待同步队列丢失）
@@ -109,6 +111,34 @@ class SyncController extends ChangeNotifier {
           ? q
           : q.sublist(q.length - maxQueuedEvents);
 
+  /// 事件归属哪条路线：按「事件自带 → 测试归属 → 节点所在章节 → 当前路线」
+  /// 四级推（与 `LocalDb.attemptsForRoute()` 的解析阶梯同口径）。
+  ///
+  /// 原写 `ev['route_id'] ?? 'route_A'` —— 漏写 route_id 的事件会被静默推到
+  /// route_A，route_B 的进度就写到了 A 名下（D195，与后端 `sync_service.push()`
+  /// 的 no_route 拒绝上下对齐：能推就推，推不出才用当前路线）。
+  String _routeOfEvent(Map<String, dynamic> ev) {
+    final own = '${ev['route_id'] ?? ''}';
+    if (own.isNotEmpty) return own;
+    final testId = '${ev['test_id'] ?? ''}';
+    if (testId.isNotEmpty) {
+      final t = LocalDb.tests[testId];
+      if (t is Map) {
+        final r = '${t['route_id'] ?? ''}';
+        if (r.isNotEmpty) return r;
+      }
+    }
+    final nodeId = '${ev['node_id'] ?? ''}';
+    if (nodeId.isNotEmpty) {
+      final secId = '${OfflineContent.node(nodeId)?['section_id'] ?? ''}';
+      if (secId.isNotEmpty) {
+        final r = '${OfflineContent.sectionMeta(secId)?['route_id'] ?? ''}';
+        if (r.isNotEmpty) return r;
+      }
+    }
+    return LocalDb.routeId;
+  }
+
   /// 将暂存事件批量合并到服务端（进入页面/恢复连接时调用）。
   ///
   /// 两条口径（原先都错）：
@@ -121,7 +151,7 @@ class SyncController extends ChangeNotifier {
     if (q.isEmpty) return;
     final byRoute = <String, List<Map<String, dynamic>>>{};
     for (final ev in q) {
-      final r = '${ev['route_id'] ?? 'route_A'}';
+      final r = _routeOfEvent(ev);
       byRoute.putIfAbsent(r, () => []).add(ev);
     }
     var appliedCount = 0;

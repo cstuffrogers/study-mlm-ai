@@ -15,6 +15,7 @@ import 'package:path_provider/path_provider.dart';
 import '../offline/data_compat.dart';
 import '../services/backup_reminder.dart';
 import '../theme/app_theme.dart';
+import '../widgets/rich_bold.dart';
 
 class DataBackupScreen extends StatefulWidget {
   const DataBackupScreen({super.key});
@@ -138,11 +139,12 @@ class _DataBackupScreenState extends State<DataBackupScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('从备份恢复？'),
-        content: const Text(
+        content: const RichBold(
           '会把备份里的对话、学习记录、学情、勋章、笔记、书签、阅读进度合并进来。\n\n'
           '· 同名记录以备份为准；\n'
           '· 本机有、备份里没有的数据**不会被删除**；\n'
-          '· 大模型 API Key 保留本机现值。',
+          '· 大模型 API Key：本机已配就保留本机现值；本机没配时才用备份里的。',
+          style: TextStyle(fontSize: 14, height: 1.6),
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('取消')),

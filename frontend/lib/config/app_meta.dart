@@ -5,7 +5,7 @@
 // · clientVersion 取自 pubspec.yaml，**改版本号时两处必须同步**（有测试盯着，见 version_sync_test.dart）；
 //   serverVersion 取自离线内容资源导出版本（沿用 0.1.0-mvp）。二者是两套编号体系，页面分别标注。
 // · githubUrl / releasesUrl / author：仓库已上线，地址**固定**在这里（2026-11-16 建库）。
-//   用户仍可在「关于」页点「编辑项目信息」做本机覆盖（用于 fork 后指向自己的仓库）。
+//   客户端不提供修改入口（D193/D194）：地址就是来源凭据，fork 者请改这里后重新构建。
 // · 仓库：https://github.com/cstuffrogers/study-mlm-ai （public，默认分支 main）
 class AppMeta {
   static const appName = '唯物 · 马哲精读';

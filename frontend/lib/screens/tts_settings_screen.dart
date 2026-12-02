@@ -14,6 +14,7 @@ import '../services/tts_settings.dart';
 import '../services/tts_voice_slots.dart';
 import '../theme/app_theme.dart';
 import '../widgets/anim.dart';
+import '../widgets/rich_bold.dart';
 
 class TtsSettingsScreen extends StatefulWidget {
   const TtsSettingsScreen({super.key});
@@ -281,7 +282,7 @@ class _TtsSettingsScreenState extends State<TtsSettingsScreen> {
 
   /// 朗读不留垃圾：iOS 式的「音频文件攒着」在这里不存在，但字段要说清楚。
   Widget _cacheCard() => _card('朗读缓存', '合成出来的音频是临时产物，不该长期占存储', [
-        const Text(
+        const RichBold(
           '· 安卓版：系统语音引擎直接出声，App 不把音频写成文件（没有落盘，也就没有累积）。\n'
           '· Web 版：后端流式合成、响应标记为不缓存，浏览器不会把音频存到磁盘；'
           '停止朗读时内存里的那一小段也会立即释放。\n'

@@ -15,6 +15,7 @@ import 'package:flutter/material.dart';
 
 import '../config/app_meta.dart';
 import '../theme/app_theme.dart';
+import '../widgets/rich_bold.dart';
 
 class LegalScreen extends StatelessWidget {
   const LegalScreen({super.key});
@@ -203,28 +204,15 @@ class LegalScreen extends StatelessWidget {
 }
 
 /// 极简粗体标记：`**xxx**` 渲染为加粗。避免为几条法务文案额外引依赖。
+/// 法律页正文：走 [RichBold]，`**xxx**` 渲染为加粗（与 D195 统一一个实现）。
 class _Rich extends StatelessWidget {
   final String text;
   const _Rich(this.text);
 
   @override
-  Widget build(BuildContext context) {
-    const base = TextStyle(fontSize: 12.5, height: 1.7, color: AppColors.ink500);
-    final parts = text.split('**');
-    if (parts.length == 1) return Text(text, style: base);
-    return RichText(
-      text: TextSpan(
-        style: base,
-        children: [
-          for (var i = 0; i < parts.length; i++)
-            TextSpan(
-              text: parts[i],
-              style: i.isOdd
-                  ? const TextStyle(fontWeight: FontWeight.w800, color: AppColors.ink700)
-                  : null,
-            ),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => RichBold(
+        text,
+        style: const TextStyle(fontSize: 12.5, height: 1.7, color: AppColors.ink500),
+        boldStyle: const TextStyle(fontWeight: FontWeight.w800, color: AppColors.ink700),
+      );
 }

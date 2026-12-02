@@ -1,5 +1,7 @@
 // 学习分析看板（P3）— 学习健康度 + 掌握分布 + 保持率 + 校准 + 错因 + 短板 + 动机 + FSRS 拟合
 import 'package:flutter/material.dart';
+
+import '../widgets/rich_bold.dart';
 import '../offline/local_db.dart';
 import '../offline/local_quiz.dart';
 import '../services/analytics_service_api.dart';
@@ -274,9 +276,10 @@ class _AnalyticsDashboardScreenState extends State<AnalyticsDashboardScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('重置学习进度？'),
-        content: const Text(
+        content: const RichBold(
           '将清除：掌握度、章节进度、作答记录、测验记录、复习计划与学情信号。\n\n'
-          '阅读笔记、划线与书签**不会**被清除。此操作不可恢复，建议先到「本机数据」页复制一份备份。',
+          '阅读笔记、划线与书签**不会**被清除。此操作不可恢复，建议先到「本机数据」页导出一份备份。',
+          style: TextStyle(fontSize: 14, height: 1.6),
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('取消')),
