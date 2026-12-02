@@ -1,6 +1,7 @@
 // 学情档案/仪表盘（T040）— 渐变头图 + 雷达 + 薄弱点TOP-N + 总结卡 + 时间筛选 + 空态
 import 'package:flutter/material.dart';
 import '../models/learning_models.dart';
+import '../offline/offline_content.dart';
 import '../services/mastery_service_api.dart';
 import '../widgets/radar_chart.dart';
 import '../widgets/weak_point_card.dart';
@@ -68,6 +69,31 @@ class _ProfileDashboardScreenState extends State<ProfileDashboardScreen> {
         _loadingDone = true;
       });
     }
+  }
+
+  /// 薄弱点所属章节：先用后端/单机回传的 section_id，没有就从知识点反查。
+  ///
+  /// 以前这里写的是 `sectionId.isNotEmpty ? sectionId : 'sec_A_02'` —— 没有章节的
+  /// 知识点会被静默导航到《提纲》那一章，用户点「补学测验」做题却做到另一章（D193）。
+  /// 推不出章节就明确说一声，不把人塞到别的章。（D192 同类地雷：写死的默认 id）
+  void _openWeak(WeakPoint w, {required bool test}) {
+    var sid = w.sectionId;
+    if (sid.isEmpty) sid = '${OfflineContent.node(w.nodeId)?['section_id'] ?? ''}';
+    if (sid.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('这个知识点暂时没有对应的章节，请到章节地图里进入')));
+      return;
+    }
+    Navigator.push(context, MaterialPageRoute(
+        builder: (_) => test
+            ? ChapterTestScreen(
+                routeId: widget.routeId,
+                sectionId: sid,
+                sectionTitle: '${w.name} · 补学测验')
+            : ChapterGuideScreen(
+                routeId: widget.routeId,
+                sectionId: sid,
+                sectionTitle: '${w.name} · 深入学习')));
   }
 
   @override
@@ -197,16 +223,8 @@ class _ProfileDashboardScreenState extends State<ProfileDashboardScreen> {
                 delayMs: 120 + e.key * 55,
                 child: WeakPointCard(
                   item: e.value,
-                  onReinforce: () => Navigator.push(context, MaterialPageRoute(
-                      builder: (_) => ChapterTestScreen(
-                          routeId: widget.routeId,
-                          sectionId: e.value.sectionId.isNotEmpty ? e.value.sectionId : 'sec_A_02',
-                          sectionTitle: '${e.value.name} · 补学测验'))),
-                  onDeepLearn: () => Navigator.push(context, MaterialPageRoute(
-                      builder: (_) => ChapterGuideScreen(
-                          routeId: widget.routeId,
-                          sectionId: e.value.sectionId.isNotEmpty ? e.value.sectionId : 'sec_A_02',
-                          sectionTitle: '${e.value.name} · 深入学习'))),
+                  onReinforce: () => _openWeak(e.value, test: true),
+                  onDeepLearn: () => _openWeak(e.value, test: false),
                 ),
               )),
         ],

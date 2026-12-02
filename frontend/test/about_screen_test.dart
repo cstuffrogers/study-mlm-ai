@@ -52,7 +52,7 @@ void main() {
     expect(find.text('项目地址与作者'), findsOneWidget);
     expect(find.text('唯物 · 马哲精读'), findsWidgets); // Hero 卡 + 软件信息行
     expect(find.textContaining(AppMeta.clientVersion.split('+').first), findsWidgets);
-    expect(find.text('0.1.0-mvp（构建期导出 assets/offline）'), findsOneWidget);
+    expect(find.text('0.1.0-mvp（随安装包内置）'), findsOneWidget);
     // 地址已固定：直接展示真实仓库、可复制、可跳转、可下载
     expect(find.textContaining('github.com/cstuffrogers/study-mlm-ai'),
         findsWidgets);

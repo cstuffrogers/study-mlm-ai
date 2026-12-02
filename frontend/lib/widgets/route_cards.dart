@@ -68,7 +68,7 @@ class _RouteCardsViewState extends State<RouteCardsView> {
           return Center(
               child: Padding(
             padding: const EdgeInsets.all(24),
-            child: Text('加载失败：${snap.error}\n本地数据可能未随安装包打包（assets/offline）',
+            child: Text('加载失败：${snap.error}\n安装包可能不完整（学习资料未随包内置），建议重新安装应用。',
                 textAlign: TextAlign.center),
           ));
         }

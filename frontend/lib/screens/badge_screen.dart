@@ -92,7 +92,9 @@ class _BadgeScreenState extends State<BadgeScreen> {
         actions: [
           IconButton(
             icon: const Icon(Icons.share_rounded),
-            onPressed: _badges.isEmpty ? null : _handleShare,
+            // 一枚都还没拿到时分享卡是空的：_handleShare 会静默 return，
+            // 按钮看着能点、点了没反应。这里直接置灰（D193：不许有死按钮）。
+            onPressed: _badges.any((b) => b['earned'] == true) ? _handleShare : null,
             tooltip: '分享勋章收藏卡',
           ),
         ],

@@ -51,4 +51,73 @@ void main() {
       }
     }
   });
+
+  test('整个 lib 里引用配置入口时都用菜单真名', () {
+    // 菜单项叫「LLM 大模型 API 配置」；写成「AI 大模型 API 配置」用户按字去找找不到。
+    final files = Directory('lib')
+        .listSync(recursive: true)
+        .whereType<File>()
+        .where((f) => f.path.endsWith('.dart'))
+        .toList();
+    final bad = <String>[];
+    for (final f in files) {
+      final src = f.readAsStringSync();
+      for (final m in RegExp(r'AI\s*大模型').allMatches(src)) {
+        final line = '\n'.allMatches(src.substring(0, m.start)).length + 1;
+        bad.add('${f.path}:$line');
+      }
+    }
+    expect(bad, isEmpty,
+        reason: '这些地方把入口写成了「AI 大模型 …」，菜单真名是「LLM 大模型 API 配置」：$bad');
+  });
+
+  test('使用说明里「首页右上 N 个图标」的 N 必须等于实际图标数', () {
+    final home = _read('lib/screens/home_screen.dart');
+    // actions 列表里每个入口都带 tooltip:（构造函数 _HeaderAction({ 不算）
+    final real = RegExp(r'_HeaderAction\(\s*tooltip:').allMatches(home).length;
+    expect(real, greaterThan(1), reason: '没抓到首页头部图标');
+    final usage = _read('lib/widgets/guide_dialog.dart');
+    final m = RegExp('首页右上(\\S+?)个图标').firstMatch(usage);
+    expect(m, isNotNull, reason: '使用说明里没写图标个数');
+    const cn = {
+      '一': 1, '两': 2, '二': 2, '三': 3, '四': 4, '五': 5,
+      '六': 6, '七': 7, '八': 8, '九': 9, '十': 10,
+    };
+    final raw = m!.group(1)!;
+    final n = cn[raw] ?? int.tryParse(raw);
+    expect(n, real, reason: '使用说明写「$raw 个图标」，首页实际 $real 个');
+  });
+
+  test('界面文案里不出现内部路径，也不写死章节 id', () {
+    // 两条都是踩过的真坑：
+    //  · `assets/offline` / `pubspec.yaml` 出现在给用户看的句子里（应为「随安装包内置」）；
+    //  · `?? 'sec_A_02'` 这种兑底会把用户静默送进《提纲》那一章（D192/D193）。
+    final sectionId = RegExp(r'''['"]sec_[A-Z]_[0-9]{2}['"]''');
+    const paths = ['assets/offline', 'pubspec.yaml', 'lib/config/', 'lib/screens/'];
+    final bad = <String>[];
+    for (final f in Directory('lib')
+        .listSync(recursive: true)
+        .whereType<File>()
+        .where((f) => f.path.endsWith('.dart'))) {
+      // 路径只查读者可见层；offline/ 里持有真实资产路径是应该的。
+      final visible = f.path.contains('lib${Platform.pathSeparator}screens') ||
+          f.path.contains('lib${Platform.pathSeparator}widgets');
+      final lines = f.readAsStringSync().split('\n');
+      for (var i = 0; i < lines.length; i++) {
+        final trimmed = lines[i].trimLeft();
+        if (trimmed.startsWith('//') ||
+            trimmed.startsWith('import ') ||
+            trimmed.startsWith('export ')) {
+          continue;
+        }
+        final code = lines[i].split('//').first;
+        if (sectionId.hasMatch(code)) bad.add('${f.path}:${i + 1} 写死了章节 id');
+        if (!visible) continue;
+        for (final p in paths) {
+          if (code.contains(p)) bad.add('${f.path}:${i + 1} 内部路径 $p');
+        }
+      }
+    }
+    expect(bad, isEmpty, reason: '这些位置有问题：$bad');
+  });
 }

@@ -47,17 +47,34 @@ async def test_untested_section_is_not_reported_as_weak() -> None:
     assert r["target_section_id"], r
 
 
+def _strip_comments(src: str) -> str:
+    """去掉行内注释。注释里写「更高阶」这种反面描述不该被门禁当成违规。"""
+    out = []
+    for ln in src.splitlines():
+        cut = len(ln)
+        for mark in ("//", "#"):
+            i = ln.find(mark)
+            if i >= 0:
+                cut = min(cut, i)
+        out.append(ln[:cut])
+    return "\n".join(out)
+
+
 def test_all_done_copy_does_not_promise_a_higher_route() -> None:
     """「更高阶学习」在本馆不存在（只有三条路线），两端都不许这么写。"""
     for p in (BACKEND_REC, LOCAL_INSIGHT):
-        src = _read(p)
+        src = _strip_comments(_read(p))
         assert "更高阶" not in src, f"{p.name} 里还有「更高阶」这种点不到的空承诺"
+        assert "高阶" not in src, f"{p.name} 里还有「高阶」这种点不到的空承诺"
 
 
 def test_frontend_handles_every_rec_type() -> None:
     """后端 4 种 + 单机 1 种（done）都要在卡片上有自己的标签与图标。"""
     backend_types = set(re.findall(r'"rec_type":\s*"(\w+)"', _read(BACKEND_REC)))
     local_types = set(re.findall(r"'rec_type':\s*'(\w+)'", _read(LOCAL_INSIGHT)))
+    # 正则先抓不到就显式报错，否则空集会让下面两条子集断言白过。
+    assert backend_types, "没能从后端提取 rec_type（正则失效？）"
+    assert local_types, "没能从单机引擎提取 rec_type（正则失效？）"
     assert backend_types <= {"review", "reinforce", "start", "next_section"}
     assert local_types <= {"review", "reinforce", "start", "next_section", "done"}
 

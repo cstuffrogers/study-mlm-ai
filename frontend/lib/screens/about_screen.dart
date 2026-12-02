@@ -314,14 +314,14 @@ class _AboutScreenState extends State<AboutScreen> {
               _row('应用名称', AppMeta.appName),
               _row('产品全名', AppMeta.productName),
               _row('客户端版本', AppMeta.clientVersionLabel),
-              _row('内容数据版本', '${AppMeta.serverVersion}（构建期导出 assets/offline）'),
+              _row('内容数据版本', '${AppMeta.serverVersion}（随安装包内置）'),
               _row('包名', AppMeta.packageName),
               _row('技术栈', AppMeta.stack),
               _row('数据存放', AppMeta.localUrls),
               const Padding(
                 padding: EdgeInsets.only(top: 8),
                 child: Text(
-                  '客户端版本取自 pubspec.yaml；内容数据版本是离线资源的导出版本，两者编号体系不同。',
+                  '客户端版本随安装包发布；内容数据版本是安装包内置资料的版本号，两者编号体系不同。',
                   style: TextStyle(fontSize: 11.5, height: 1.6, color: AppColors.ink400),
                 ),
               ),
@@ -437,7 +437,7 @@ class _AboutScreenState extends State<AboutScreen> {
             const SizedBox(height: 8),
             const Text(
               '项目地址与署名来自代码内置常量，客户端不提供修改入口；'
-              '若需指向其他仓库，请修改 lib/config/app_meta.dart 后重新构建。',
+              '需要换仓库地址只能改源码后重新构建。',
               style: TextStyle(fontSize: 11.5, height: 1.6, color: AppColors.ink400),
             ),
           ],
