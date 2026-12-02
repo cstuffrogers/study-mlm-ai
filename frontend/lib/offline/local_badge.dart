@@ -219,8 +219,13 @@ class LocalBadge {
 
     var mastered = 0;
     var journey = 0;
-    for (final rec in mastery.values) {
-      final lv = rec['level'] as String? ?? 'unseen';
+    // D188：共享知识点（《哥达纲领批判》在两章各一个 id）只能算一个，
+    // masteryMap 会把同一份记录补齐给组内每个 id，这里按 canonical id 去重。
+    final counted = <String>{};
+    for (final entry in mastery.entries) {
+      final cid = canonicalNodeId(entry.key);
+      if (!counted.add(cid)) continue;
+      final lv = entry.value['level'] as String? ?? 'unseen';
       if (lv != 'unseen') journey++;
       if (lv == 'mastered') mastered++;
     }

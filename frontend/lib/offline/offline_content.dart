@@ -197,6 +197,18 @@ class OfflineContent {
 
   static Map<String, dynamic> get knowledge => _knowledge;
 
+  /// 跨章共享知识点分组（D188）：每组内是同一个知识点的不同 id：
+  /// 《哥达纲领批判》在 A、C 两条路线各一章，两章的节点名称/定义/原文锚点完全相同。
+  /// 掌握度、复习、徽章都按「一份」算，靠这张表把别名并到组内第一个 id。
+  static List<List<String>> get sharedNodeGroups {
+    final raw = _knowledge['shared_nodes'];
+    if (raw is! List) return const [];
+    return [
+      for (final g in raw)
+        if (g is List) [for (final n in g) n.toString()],
+    ];
+  }
+
   static Map<String, dynamic> get config =>
       (_knowledge['config'] as Map?)?.cast<String, dynamic>() ?? const {};
 

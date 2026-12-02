@@ -19,6 +19,7 @@ from datetime import datetime, timedelta
 from sqlalchemy import select
 
 from services.learning_db import session_scope
+from content.chapter_content import canonical_node_id, normalize_node_scope
 from model.models_learning import EvidenceEvent, MasteryRecord
 
 # 来源权重（spec 003 FR-114）
@@ -91,6 +92,9 @@ async def add_evidence(user_id: str, route_id: str, node_id: str,
     if confidence < MIN_EVIDENCE_CONFIDENCE:
         return {"written": False, "reason": "low_confidence"}
 
+    # D188：共享知识点（《哥达纲领批判》在 A/C 两章各有一份节点）的证据归一到 canonical，
+    # 否则同一个知识点会有两条证据流，重算时互相覆盖。
+    node_id, route_id = normalize_node_scope(node_id, route_id)
     key = dedupe_key(user_id, node_id, source, ref or _uuid())
     now = datetime.utcnow()
 
@@ -152,6 +156,7 @@ async def revoke(evidence_id: str, user_id: str) -> dict:
 
 
 async def list_evidence(user_id: str, node_id: str, include_revoked: bool = False) -> list[dict]:
+    node_id = canonical_node_id(node_id)  # D188
     stmt = select(EvidenceEvent).where(
         EvidenceEvent.user_id == user_id, EvidenceEvent.node_id == node_id)
     if not include_revoked:
@@ -218,6 +223,7 @@ async def recompute(user_id: str, route_id: str, node_id: str) -> dict:
     """按剩余有效证据重放，写回 MasteryRecord（不变量 6：顺序无关）。"""
     from services import mastery_service as ms
 
+    node_id, route_id = normalize_node_scope(node_id, route_id)  # D188
     async with session_scope() as s:
         res = await _exec(s, select(EvidenceEvent).where(
             EvidenceEvent.user_id == user_id,

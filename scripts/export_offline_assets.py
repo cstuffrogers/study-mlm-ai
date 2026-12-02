@@ -319,6 +319,7 @@ def build_knowledge() -> int:
     from content.theses_questions import SOCRATIC_QUESTIONS
     from content.theses_raw import all_paragraphs
     from content.concept_keywords import CONCEPT_KEYWORDS
+    from content.chapter_content import shared_node_groups
     from core.guard.orthodoxy import CRITICAL_OBJECTS, STANCE_PATTERNS
     from core.config import (MASTERY_THRESHOLDS, MASTERY_WEIGHTS, UNLOCK_THRESHOLD,
                              QUIZ_SIZE_MIN, QUIZ_SIZE_MAX, REVIEW_BASE_INTERVAL_DAYS,
@@ -332,6 +333,9 @@ def build_knowledge() -> int:
         "concepts": CONCEPTS,
         "node_terms": CONCEPT_KEYWORDS,
         "questions": SOCRATIC_QUESTIONS,
+        # D188：跨章共享知识点（同一个知识点在两章各有一个 id）的等价分组，
+        # 前端掌握度/复习/徽章要按它合并，否则同一个知识点会被算成两个。
+        "shared_nodes": shared_node_groups(),
         "theses": all_paragraphs(),
         "guard": {
             "critical_objects": CRITICAL_OBJECTS,

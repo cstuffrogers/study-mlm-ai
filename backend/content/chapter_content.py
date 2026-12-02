@@ -1063,6 +1063,63 @@ _d155_fix_dim_quotes2()
 del _d155_fix_dim_quotes, _d155_fix_dim_quotes2
 
 
+# ---------------------------------------------------------------------------
+# 跨章共享知识点（D188）
+#
+# 《哥达纲领批判》同一部原文被两章用（`sec_A_05` 政治经济学批判 / `sec_C_01` 哥达纲领批判），
+# 两章各自建了三个**名称、定义、原文锚点完全相同**的节点，只是 id 前缀不同。
+# 结果是：在 A 线把「过渡时期」学透，切到 C 线同一条知识点又是 0 分，徽章也把它算成
+# 两个知识点。掌握度本来就是「你会不会这个知识点」，跟从哪条路线进来无关，
+# 所以这三个知识点按**同一份掌握度**处理。
+#
+# 每组第一项是 canonical（掌握度实际存放的 id），其余是等价别名。
+# 规则：写库前把 id/路线归一到 canonical，读库时再把结果补齐给组内每个 id，
+# 这样前端、门控、完成度按各自章节里的节点 id 查都查得到。
+SHARED_NODE_GROUPS: tuple[tuple[str, ...], ...] = (
+    ("kn_a05_transition", "kn_c01_transition"),
+    ("kn_a05_twostage", "kn_c01_twostage"),
+    ("kn_a05_distribution", "kn_c01_distribution"),
+)
+
+_NODE_CANON: dict[str, str] = {
+    nid: group[0] for group in SHARED_NODE_GROUPS for nid in group
+}
+_NODE_GROUP: dict[str, tuple[str, ...]] = {
+    nid: group for group in SHARED_NODE_GROUPS for nid in group
+}
+
+
+def canonical_node_id(node_id: str) -> str:
+    """共享知识点的等价 id → canonical id（非共享节点原样返回）。"""
+    return _NODE_CANON.get(node_id, node_id)
+
+
+def node_family(node_id: str) -> tuple[str, ...]:
+    """同一知识点的全部等价 id（含自身）；非共享节点返回单元素元组。"""
+    return _NODE_GROUP.get(node_id, (node_id,))
+
+
+def node_route(node_id: str) -> str:
+    """节点所属路线：节点 id 形如 `kn_a05_xxx` → `route_A`。"""
+    parts = node_id.split("_")
+    if len(parts) >= 2 and parts[1]:
+        return "route_" + parts[1][0].upper()
+    return ""
+
+
+def normalize_node_scope(node_id: str, route_id: str) -> tuple[str, str]:
+    """写库前归一：共享知识点一律记在 canonical 节点 + canonical 所属路线下。"""
+    canon = canonical_node_id(node_id)
+    if canon == node_id:
+        return node_id, route_id
+    return canon, node_route(canon) or route_id
+
+
+def shared_node_groups() -> list[list[str]]:
+    """献给离线导出：前端要按同一份映射做归并与补齐。"""
+    return [list(group) for group in SHARED_NODE_GROUPS]
+
+
 def build_route_nodes() -> tuple[list[dict], list[tuple[str, str]]]:
     """把 ROUTE_NODES 展开为完整节点列表 + 依赖边（章内顺序链 + 跨章衔接），构成 DAG。
 

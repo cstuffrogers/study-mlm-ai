@@ -36,6 +36,102 @@ String nowIso() => DateTime.now().toUtc().toIso8601String();
 DateTime? parseTime(dynamic v) =>
     v is String && v.isNotEmpty ? DateTime.tryParse(v)?.toUtc() : null;
 
+// --------------------------------------------------------------- D188 共享知识点
+// 《哥达纲领批判》被两章共用（sec_A_05 / sec_C_01），两章各建了一份名称、定义、
+// 原文锚点完全相同的节点（kn_a05_* / kn_c01_*）。掌握度是「你会不会这个知识点」，
+// 跟从哪条路线进来无关：写库前归一到组内第一个 id，读库时再补齐给组内每个 id，
+// 否则在 A 线学透、切到 C 线又是 0 分，徽章也会数成两个。
+// 映射由离线资产 `knowledge.json.shared_nodes` 下发，与后端同一份。
+
+List<List<String>> _sharedGroupsCache = const [];
+bool _sharedGroupsLoaded = false;
+
+List<List<String>> get sharedNodeGroups {
+  if (!_sharedGroupsLoaded) {
+    _sharedGroupsCache = OfflineContent.sharedNodeGroups;
+    _sharedGroupsLoaded = true;
+  }
+  return _sharedGroupsCache;
+}
+
+/// 测试用：重置共享映射缓存（离线资产换了一份时）。
+void resetSharedNodeGroupsForTest() => _sharedGroupsLoaded = false;
+
+/// 测试用：直接注入共享映射（单元测试里读不到 assets）。
+void setSharedNodeGroupsForTest(List<List<String>> groups) {
+  _sharedGroupsCache = groups;
+  _sharedGroupsLoaded = true;
+}
+
+/// 测试用：清掉「迁移已跑过」标志。
+void resetSharedNodeMigrationForTest() => _sharedMigrated = false;
+
+String canonicalNodeId(String nodeId) {
+  for (final g in sharedNodeGroups) {
+    if (g.length > 1 && g.contains(nodeId)) return g.first;
+  }
+  return nodeId;
+}
+
+List<String> nodeFamily(String nodeId) {
+  for (final g in sharedNodeGroups) {
+    if (g.contains(nodeId)) return g;
+  }
+  return [nodeId];
+}
+
+/// 把 canonical 节点换成本路线自己那一章里的等价 id（界面按它跳章节）。
+String routeLocalNodeId(String nodeId, String routeId) {
+  for (final nid in nodeFamily(nodeId)) {
+    if (nodeRoute(nid) == routeId) return nid;
+  }
+  return nodeId;
+}
+
+/// 节点 id → 所属路线（`kn_a05_x` → `route_A`）
+String nodeRoute(String nodeId) {
+  final parts = nodeId.split('_');
+  if (parts.length >= 2 && parts[1].isNotEmpty) {
+    return 'route_${parts[1][0].toUpperCase()}';
+  }
+  return '';
+}
+
+/// 写库前归一：共享知识点一律记在 canonical 节点 + canonical 所属路线下。
+(String, String) normalizeNodeScope(String routeId, String nodeId) {
+  final canon = canonicalNodeId(nodeId);
+  if (canon == nodeId) return (routeId, nodeId);
+  final route = nodeRoute(canon);
+  return (route.isEmpty ? routeId : route, canon);
+}
+
+/// 把共享知识点的掌握度补齐给组内每个 id（已存在的优先，不覆盖）。
+Map<String, dynamic> expandSharedNodes(Map<String, dynamic> mastery) {
+  for (final group in sharedNodeGroups) {
+    if (group.length < 2) continue;
+    Map<String, dynamic>? best;
+    String bestAt = '';
+    for (final nid in group) {
+      final rec = mastery[nid];
+      if (rec is! Map) continue;
+      final at = rec['updated_at']?.toString() ?? '';
+      if (best == null || at.compareTo(bestAt) > 0) {
+        best = rec.cast<String, dynamic>();
+        bestAt = at;
+      }
+    }
+    if (best == null) continue;
+    for (final nid in group) {
+      if (mastery[nid] is! Map) {
+        mastery[nid] = {...best, 'node_id': nid};
+      }
+    }
+  }
+  return mastery;
+}
+
+bool _sharedMigrated = false;
+
 class LocalMastery {
   LocalMastery._();
 
@@ -101,12 +197,80 @@ class LocalMastery {
     LocalDb.masteryFor(routeId).forEach((k, v) {
       if (v is Map) out[k] = v.cast<String, dynamic>();
     });
-    return out;
+    // D188：共享知识点的记录只存 canonical 一条，可能挂在另一条路线名下；
+    // 按本章自己那个 id 来查也得查得到，否则学过的章节会显示 0 分。
+    final groups = sharedNodeGroups;
+    if (groups.isNotEmpty) {
+      final sharedIds = <String>{for (final g in groups) ...g};
+      for (final routeEntry in LocalDb.mastery.entries) {
+        final m = routeEntry.value;
+        if (m is! Map) continue;
+        m.forEach((k, v) {
+          if (v is! Map || !sharedIds.contains(k.toString())) return;
+          final rec = v.cast<String, dynamic>();
+          for (final nid in nodeFamily(k.toString())) {
+            out.putIfAbsent(nid, () => {...rec, 'node_id': nid});
+          }
+        });
+      }
+    }
+    return expandSharedNodes(out);
   }
 
   static Map<String, dynamic> record(String routeId, String nodeId) {
-    final cur = LocalDb.masteryFor(routeId)[nodeId];
-    return cur is Map ? cur.cast<String, dynamic>() : _newRecord(nodeId);
+    final (normRoute, canon) = normalizeNodeScope(routeId, nodeId);
+    final cur = LocalDb.masteryFor(normRoute)[canon];
+    return cur is Map ? cur.cast<String, dynamic>() : _newRecord(canon);
+  }
+
+  /// D188：把历史上记在别名节点下的掌握度并到 canonical 节点（幂等）。
+  ///
+  /// 读路径（[masteryMap]）已经按共享组补齐，所以不迁移也不会显示 0 分；
+  /// 这里做的是**收拾存储**：两条记录（A 线一条、C 线一条）并成一条，
+  /// 分项后写者覆盖、复习次数相加、时间取较晚，避免两份分数长期分叉。
+  static Future<void> migrateSharedNodes() async {
+    if (_sharedMigrated) return;
+    _sharedMigrated = true;
+    await LocalDb.ensure();
+    final groups = sharedNodeGroups;
+    if (groups.isEmpty) return;
+    var changed = false;
+    for (final group in groups) {
+      if (group.length < 2) continue;
+      final canon = group.first;
+      final route = nodeRoute(canon);
+      for (final alias in group.skip(1)) {
+        for (final routeKey in LocalDb.mastery.keys.toList()) {
+          final m = LocalDb.mastery[routeKey];
+          if (m is! Map || !m.containsKey(alias)) continue;
+          final legacy = (m[alias] as Map).cast<String, dynamic>();
+          final cur = LocalDb.masteryFor(route)[canon];
+          final base = cur is Map ? cur.cast<String, dynamic>() : _newRecord(canon);
+          final basis = <String, dynamic>{
+            ...(base['basis'] as Map?)?.cast<String, dynamic>() ?? const {},
+            ...(legacy['basis'] as Map?)?.cast<String, dynamic>() ?? const {},
+          };
+          final at = parseTime(legacy['updated_at']);
+          final baseAt = parseTime(base['updated_at']);
+          final newer = at != null && (baseAt == null || at.isAfter(baseAt));
+          final merged = <String, dynamic>{
+            ...base,
+            ...(newer ? legacy : const <String, dynamic>{}),
+            'node_id': canon,
+            'basis': basis,
+            'review_count':
+                inum(base['review_count']) + inum(legacy['review_count']),
+          };
+          final score = computeScore(basis);
+          merged['score'] = score;
+          merged['level'] = levelFromScore(score, basis);
+          LocalDb.putMastery(route, canon, merged);
+          m.remove(alias);
+          changed = true;
+        }
+      }
+    }
+    if (changed) await LocalDb.flushKey('mastery');
   }
 
   static Future<Map<String, dynamic>> upsert(
@@ -117,6 +281,9 @@ class LocalMastery {
     bool scheduleReview = false,
   }) async {
     await LocalDb.ensure();
+    await migrateSharedNodes();
+    // D188：共享知识点一律落到 canonical 节点 + canonical 路线
+    final (normRoute, canon) = normalizeNodeScope(routeId, nodeId);
     final rec = record(routeId, nodeId);
     final basis =
         (rec['basis'] as Map?)?.cast<String, dynamic>() ?? <String, dynamic>{};
@@ -139,7 +306,8 @@ class LocalMastery {
       rec['next_review_at'] = scheduleNext(dnum(basis['stability']), now: now);
       rec['review_count'] = inum(rec['review_count']) + 1;
     }
-    LocalDb.putMastery(routeId, nodeId, rec);
+    rec['node_id'] = canon;
+    LocalDb.putMastery(normRoute, canon, rec);
     await LocalDb.flushKey('mastery');
     return rec;
   }
@@ -314,7 +482,11 @@ class LocalMastery {
     final at = now ?? DateTime.now().toUtc();
     final dueRetention = dnum(_cfg['due_retention'], 0.9);
     final scored = <Map<String, dynamic>>[];
-    masteryMap(routeId).forEach((nodeId, value) {
+    masteryMap(routeId).forEach((nodeKey, value) {
+      // D188：共享知识点补齐后组内每个 id 都有值，只按 canonical 处理一次，
+      // 再换成本路线自己那一章里的 id（否则同一条复习任务会出现两遍）。
+      if (canonicalNodeId(nodeKey) != nodeKey) return;
+      final nodeId = routeLocalNodeId(nodeKey, routeId);
       final rec = value as Map<String, dynamic>;
       final score = dnum(rec['score']);
       if (score < 0.2) return;
@@ -373,7 +545,10 @@ class LocalMastery {
   static Map<String, dynamic> reviewStatus(String routeId) {
     final now = DateTime.now().toUtc();
     final items = <Map<String, dynamic>>[];
-    masteryMap(routeId).forEach((nodeId, value) {
+    masteryMap(routeId).forEach((nodeKey, value) {
+      // D188：共享知识点只列一次，id 换成本路线自己那一章的（同 dueReviews）
+      if (canonicalNodeId(nodeKey) != nodeKey) return;
+      final nodeId = routeLocalNodeId(nodeKey, routeId);
       final rec = value as Map<String, dynamic>;
       final basis =
           (rec['basis'] as Map?)?.cast<String, dynamic>() ?? const <String, dynamic>{};
@@ -420,7 +595,9 @@ class LocalMastery {
     // 复习可能都通过检查、或互相覆盖稳定性增量。整段进 LocalDb.write 串行队列。
     return LocalDb.write(() async {
       await LocalDb.ensure();
-      final existing = LocalDb.masteryFor(routeId)[nodeId];
+      // D188：共享知识点只存 canonical 一条（可能在另一条路线名下）
+      final (normRoute, canonNode) = normalizeNodeScope(routeId, nodeId);
+      final existing = LocalDb.masteryFor(normRoute)[canonNode];
       if (existing is! Map) {
         return {
           'node_id': nodeId,
@@ -479,7 +656,10 @@ class LocalMastery {
     }
     if (picked.length < lim) {
       final extra = <Map<String, dynamic>>[];
-      masteryMap(routeId).forEach((nodeId, value) {
+      masteryMap(routeId).forEach((nodeKey, value) {
+        // D188：共享知识点只取一次，id 换成本路线自己那一章里的
+        if (canonicalNodeId(nodeKey) != nodeKey) return;
+        final nodeId = routeLocalNodeId(nodeKey, routeId);
         final rec = value as Map<String, dynamic>;
         if (dnum(rec['score']) < 0.6) return;
         if (picked.any((p) => p['node_id'] == nodeId)) return;

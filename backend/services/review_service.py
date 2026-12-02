@@ -24,8 +24,27 @@ from services import mastery_service as ms
 from services.learning_db import session_scope
 from services.knowledge_graph_service import get_kg
 from content.knowledge_graph import get_node
+from content.chapter_content import (
+    SHARED_NODE_GROUPS,
+    node_family,
+    node_route,
+    normalize_node_scope,
+)
 from model.models_learning import MasteryRecord, ReviewLog
 from sqlalchemy import select
+
+# 跨章共享知识点的全部 id（D188）：掌握度只落 canonical 一条，复习队列也要认得。
+_SHARED_IDS: tuple[str, ...] = tuple(
+    dict.fromkeys(nid for group in SHARED_NODE_GROUPS for nid in group)
+)
+
+
+def _local_node_id(node_id: str, route_id: str) -> str:
+    """把 canonical 节点换成本路线自己那一章里的等价 id（界面按它跳章节）。"""
+    for nid in node_family(node_id):
+        if node_route(nid) == route_id:
+            return nid
+    return node_id
 
 
 def _half_life(stability: float) -> float:
@@ -71,10 +90,25 @@ async def _flush(s):
 
 
 async def _load_records(user_id: str, route_id: str) -> list[MasteryRecord]:
+    """本路线已掌握的知识点记录。
+
+    D188：共享知识点只存 canonical 一条（列表在 `route_A` 下），若只按本路线查，
+    从 C 线进来就看不到《哥达纲领批判》那三个知识点的复习任务 —— 学都学过了。
+    所以额外把共享节点的记录（不限路线）一并带回来。
+    """
     async with session_scope() as s:
         res = await _exec(s, select(MasteryRecord).where(
             MasteryRecord.user_id == user_id, MasteryRecord.route_id == route_id))
-        return list(res.scalars().all())
+        rows = list(res.scalars().all())
+        if _SHARED_IDS:
+            sres = await _exec(s, select(MasteryRecord).where(
+                MasteryRecord.user_id == user_id,
+                MasteryRecord.node_id.in_(_SHARED_IDS)))
+            seen = {r.node_id for r in rows}
+            for r in sres.scalars().all():
+                if r.node_id not in seen:
+                    rows.append(r)
+        return rows
 
 
 async def due_reviews(user_id: str, route_id: str, now: datetime | None = None) -> list[dict]:
@@ -95,8 +129,9 @@ async def due_reviews(user_id: str, route_id: str, now: datetime | None = None) 
             continue
         node = get_node(r.node_id)
         risk = (1.0 - ret) * (1 + kg.dependents_count(r.node_id))
+        local = _local_node_id(r.node_id, route_id)
         out.append({
-            "node_id": r.node_id,
+            "node_id": local,
             "name": node["name"] if node else r.node_id,
             "section_id": node["section_id"] if node else "",
             "score": round(r.score, 4),
@@ -130,13 +165,16 @@ async def apply_review(user_id: str, route_id: str, node_id: str, correct_ratio:
                        now: datetime | None = None) -> dict:
     """复习结果回写：调整 stability 并重排下一次复习时间；同步刷新掌握分里的 stability 分量。"""
     now = now or datetime.utcnow()
+    req_node = node_id  # 回给调用方的仍是它自己那一章里的 id
+    # D188：按 canonical 节点 + canonical 路线去找记录（共享知识点只有那一条）
+    node_id, route_id = normalize_node_scope(node_id, route_id)
     async with session_scope() as s:
         res = await _exec(s, select(MasteryRecord).where(
             MasteryRecord.user_id == user_id, MasteryRecord.node_id == node_id,
             MasteryRecord.route_id == route_id))
         r = res.scalars().first()
         if r is None:
-            return {"node_id": node_id, "applied": False, "reason": "尚无掌握记录"}
+            return {"node_id": req_node, "applied": False, "reason": "尚无掌握记录"}
         stability = float((r.basis or {}).get("stability", 0.0) or 0.0)
         stability_before = stability
         last = r.last_reviewed_at or r.updated_at
@@ -160,7 +198,7 @@ async def apply_review(user_id: str, route_id: str, node_id: str, correct_ratio:
     # 刷新掌握度（写回 stability 分量，会改变 score/level）
     await ms.upsert_mastery(user_id, node_id, route_id, {"stability": round(stability, 4)}, source="review")
     return {
-        "node_id": node_id, "applied": True,
+        "node_id": req_node, "applied": True,
         "stability": round(stability, 4),
         "retention_now": retention(0.0, stability),
         "next_review_at": next_at.isoformat(),
@@ -180,7 +218,8 @@ async def review_status(user_id: str, route_id: str) -> dict:
         elapsed = (now - last).total_seconds() / 86400.0 if last else 0.0
         node = get_node(r.node_id)
         items.append({
-            "node_id": r.node_id, "name": node["name"] if node else r.node_id,
+            "node_id": _local_node_id(r.node_id, route_id),
+            "name": node["name"] if node else r.node_id,
             "score": round(r.score, 4), "stability": round(stability, 4),
             "retention": retention(elapsed, stability),
             "review_count": r.review_count or 0,
@@ -222,7 +261,7 @@ async def interleaved_reviews(user_id: str, route_id: str, n: int = 8,
         stability = float((r.basis or {}).get("stability", 0.0) or 0.0)
         node = get_node(r.node_id)
         pool.append({
-            "node_id": r.node_id,
+            "node_id": _local_node_id(r.node_id, route_id),
             "name": node["name"] if node else r.node_id,
             "section_id": node["section_id"] if node else "",
             "score": round(r.score, 4),

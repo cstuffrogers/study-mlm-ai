@@ -11,9 +11,11 @@ import logging
 
 from core.db_learning import init_learning_db
 from services.learning_bootstrap import seed_all
+from services.shared_node_migration import migrate_shared_nodes
 
 logger = logging.getLogger(__name__)
 _ready = False
+_migrated = False
 _lock: asyncio.Lock | None = None
 
 
@@ -48,16 +50,20 @@ async def _tables_exist() -> bool:
 
 
 async def ensure_learning_ready() -> None:
-    global _ready
-    if _ready:
+    global _ready, _migrated
+    if _ready and _migrated:
         # 连接可能已失效（aiosqlite 连接被替换→空库→表缺失）；轻量探测
         if await _tables_exist():
             return
         logger.warning("学习库表缺失（连接失效），重新初始化")
     async with _get_lock():
-        if _ready and await _tables_exist():  # 双检：等锁期间别人已重建
+        if _ready and _migrated and await _tables_exist():  # 双检：等锁期间别人已重建
             return
         await init_learning_db()
         await seed_all()
+        # D188：把历史上记在别名节点下的掌握度/证据并到 canonical（幂等，只跑一次）
+        if not _migrated:
+            await migrate_shared_nodes()
+            _migrated = True
         _ready = True
         logger.info("学习闭环引擎就绪（建表+种子）")

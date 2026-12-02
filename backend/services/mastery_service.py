@@ -17,8 +17,37 @@ from core.config import MASTERY_WEIGHTS, MASTERY_THRESHOLDS
 from services.learning_db import session_scope
 from model.models_learning import MasteryRecord, StruggleSignal
 from content.knowledge_graph import nodes_by_section
+from content.chapter_content import (
+    SHARED_NODE_GROUPS,
+    canonical_node_id,
+    node_family,
+    normalize_node_scope,
+)
 
 _WEIGHT_KEYS = ("accuracy", "difficulty", "stability", "dialogue", "feynman")
+
+# 跨章共享知识点的全部 id（D188）：库里只落 canonical 一条，读取时补齐给每个别名。
+_SHARED_IDS: tuple[str, ...] = tuple(
+    dict.fromkeys(nid for group in SHARED_NODE_GROUPS for nid in group)
+)
+
+
+def expand_shared(mastery: dict[str, dict]) -> dict[str, dict]:
+    """把共享知识点的掌握度补齐给组内每个 id（已存在的优先，不覆盖）。
+
+    `《哥达纲领批判》` 一章在 A、C 两条路线各出现一次，节点 id 不同但是同一个知识点。
+    掌握度只存 canonical 那一份，前端/门控/完成度按自己章节里的 id 查，
+    所以读的时候得把一份结果发给组内所有 id。
+    """
+    for group in SHARED_NODE_GROUPS:
+        have = [mastery[nid] for nid in group if nid in mastery]
+        if not have:
+            continue
+        best = max(have, key=lambda r: str(r.get("updated_at") or ""))
+        for nid in group:
+            if nid not in mastery:
+                mastery[nid] = {**best, "node_id": nid}
+    return mastery
 
 
 def compute_score(basis: dict) -> float:
@@ -68,7 +97,11 @@ async def upsert_mastery(user_id: str, node_id: str, route_id: str,
 
     schedule_review=True 时（测试/复习产生 accuracy/stability），
     同步设置 last_reviewed_at 并按 stability 排下一次复习（D8 间隔复习）。
+
+    D188：共享知识点写库前先归一到 canonical 节点 + canonical 路线，
+    否则在 A 线学完、切到 C 线又是 0 分，徽章也会把同一个知识点数成两个。
     """
+    node_id, route_id = normalize_node_scope(node_id, route_id)
     async with session_scope() as s:
         rec = await _get_record(s, user_id, node_id, route_id)
         if rec is None:
@@ -101,6 +134,7 @@ async def upsert_mastery(user_id: str, node_id: str, route_id: str,
 async def add_struggle_signal(user_id: str, node_id: str, signal_type: str,
                               intensity: float = 0.3, source: str = "dialogue") -> dict:
     """记录学情信号，并把 dialogue 分量拉低（信号越多 → dialogue 分越低）"""
+    node_id = canonical_node_id(node_id)  # D188：共享知识点信号记在同一节点下
     async with session_scope() as s:
         s.add(StruggleSignal(user_id=user_id, node_id=node_id, signal_type=signal_type,
                              intensity=intensity, source=source))
@@ -117,6 +151,7 @@ async def add_struggle_signal(user_id: str, node_id: str, signal_type: str,
 
 async def sync_dialogue_mastery(user_id: str, node_id: str, route_id: str) -> dict:
     """把当前累计对话信号折算为 dialogue 分量并写回掌握度"""
+    node_id = canonical_node_id(node_id)
     async with session_scope() as s:
         res = await _execute(s, select(StruggleSignal).where(
             StruggleSignal.user_id == user_id, StruggleSignal.node_id == node_id))
@@ -127,17 +162,33 @@ async def sync_dialogue_mastery(user_id: str, node_id: str, route_id: str) -> di
                                 {"dialogue": dialogue_score}, source="dialogue")
 
 
+def _as_map(rec: MasteryRecord) -> dict:
+    return {"node_id": rec.node_id, "score": rec.score, "level": rec.level,
+            "basis": rec.basis, "source_flags": rec.source_flags,
+            "review_count": rec.review_count or 0,
+            "last_reviewed_at": rec.last_reviewed_at.isoformat() if rec.last_reviewed_at else None,
+            "next_review_at": rec.next_review_at.isoformat() if rec.next_review_at else None,
+            "updated_at": rec.updated_at.isoformat() if rec.updated_at else None}
+
+
 async def get_mastery_map(user_id: str, route_id: str) -> dict[str, dict]:
     async with session_scope() as s:
         res = await _execute(s, select(MasteryRecord).where(
             MasteryRecord.user_id == user_id, MasteryRecord.route_id == route_id))
         rows = res.scalars().all()
-    return {r.node_id: {"node_id": r.node_id, "score": r.score, "level": r.level,
-                        "basis": r.basis, "source_flags": r.source_flags,
-                        "review_count": r.review_count or 0,
-                        "last_reviewed_at": r.last_reviewed_at.isoformat() if r.last_reviewed_at else None,
-                        "next_review_at": r.next_review_at.isoformat() if r.next_review_at else None}
-            for r in rows}
+        # D188：共享知识点只存 canonical 一条（可能挂在另一条路线名下），要单独捞出来
+        shared_rows = []
+        if _SHARED_IDS:
+            sres = await _execute(s, select(MasteryRecord).where(
+                MasteryRecord.user_id == user_id,
+                MasteryRecord.node_id.in_(_SHARED_IDS)))
+            shared_rows = sres.scalars().all()
+    out = {r.node_id: _as_map(r) for r in rows}
+    for r in shared_rows:
+        entry = _as_map(r)
+        for nid in node_family(r.node_id):
+            out.setdefault(nid, {**entry, "node_id": nid})
+    return expand_shared(out)
 
 
 def section_mastery_score(mastery_map: dict[str, dict], section_id: str) -> float:

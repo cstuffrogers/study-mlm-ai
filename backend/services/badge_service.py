@@ -18,6 +18,7 @@ from datetime import datetime
 from sqlalchemy import select, update
 
 from content import badges as badge_catalog
+from content.chapter_content import SHARED_NODE_GROUPS, canonical_node_id, node_family
 from content.routes import ROUTES, sections_for_route, get_section
 from model.models_learning import (
     UserBadge, MasteryRecord, QuizAttempt, ReviewLog, LearningProgress,
@@ -113,13 +114,19 @@ async def collect_metrics(user_id: str) -> dict:
     nodes_mastered: set[str] = set()
     nodes_touched: set[str] = set()
     mastery_by_route: dict[str, dict[str, dict]] = {}
+    shared_ids = {nid for group in SHARED_NODE_GROUPS for nid in group}
+    shared_view: dict[str, dict] = {}
     for node_id, level, route_id, score in m_rows:
-        nodes_touched.add(node_id)
+        # D188：同一个知识点在两条路线各有一章（《哥达纲领批判》），掌握度只算一次
+        cid = canonical_node_id(node_id)
+        nodes_touched.add(cid)
         if level == "mastered":
-            nodes_mastered.add(node_id)
-        mastery_by_route.setdefault(route_id, {})[node_id] = {
-            "node_id": node_id, "level": level, "score": score,
-        }
+            nodes_mastered.add(cid)
+        entry = {"node_id": node_id, "level": level, "score": score}
+        mastery_by_route.setdefault(route_id, {})[node_id] = entry
+        if node_id in shared_ids:
+            for nid in node_family(node_id):
+                shared_view[nid] = {**entry, "node_id": nid}
     mastered_count = len(nodes_mastered)
     journey_count = len(nodes_touched)
 
@@ -141,7 +148,7 @@ async def collect_metrics(user_id: str) -> dict:
     milestones_achieved = sum(1 for m in milestones if m["achieved"])
 
     # 路线完成数：内存复算（单会话内已取回 mastery + learning progress）
-    routes_completed = _routes_completed_in_memory(mastery_by_route, lp_rows)
+    routes_completed = _routes_completed_in_memory(mastery_by_route, lp_rows, shared_view)
 
     # 对话完成数：进程内对话历史中「有用户提问且有 AI 回复」的会话数
     dialogues_completed = await _dialogues_completed(user_id)
@@ -169,6 +176,7 @@ class _RowDate:
 def _routes_completed_in_memory(
     mastery_by_route: dict[str, dict[str, dict]],
     lp_rows,
+    shared_view: dict[str, dict] | None = None,
 ) -> int:
     """完成路线数：路线内全部章节均 completed（内存复算，复用 mastery_service 口径）。
 
@@ -195,6 +203,9 @@ def _routes_completed_in_memory(
         if not secs:
             continue
         m_map = mastery_by_route.get(rid, {})
+        if shared_view:
+            # D188：共享知识点跨路线共用一份掌握度，路线完成度也算它已学
+            m_map = {**shared_view, **m_map}
         p_map = progress_by_route.get(rid, {})
         all_done = True
         for s in secs:

@@ -3463,3 +3463,79 @@ D184 把裁不了范围的条目降级成一句小字提示：
   与「内部术语不进读者可见文案」冲突 → 改成看 `how_to_use`/`points` 里有没有点到通俗读本）。
 - 全量：后端 **1987 passed + 2 xfailed**、前端 **806 passed**、`flutter analyze lib test` 仍只剩 1 条既有 info。
 - `export_offline_assets.py` 已重跑（受影响 6 章的 `sections/*.json` + `manifest.json`）。
+
+## 附录四十二：D188 — 同一个知识点在两条路线各一章，只算一份
+
+### 一、问题
+
+《哥达纲领批判》被 A、C 两条路线共用（`sec_A_05` 与 `sec_C_01`），两章各自建了一套
+知识点，三对**名称、定义、原文锚点完全相同**：
+
+| A 线 | C 线 | 知识点 | 原文锚点 |
+|---|---|---|---|
+| `kn_a05_transition` | `kn_c01_transition` | 过渡时期 | `CH-GDGB-085` |
+| `kn_a05_twostage` | `kn_c01_twostage` | 共产主义两个阶段 | `CH-GDGB-049` |
+| `kn_a05_distribution` | `kn_c01_distribution` | 按劳与按需分配 | `CH-GDGB-050` |
+
+全库 106 个知识点，三要素完全相同的只有这 3 组。后果：在 A 线学透一个知识点，
+切到 C 线同一章又是 0 分（`MasteryRecord` 按 `node_id` 建记录）；复习队列里同一条任务
+出现两遍；勋章的「掌握知识点 / 贯通知识点」把同一个知识点数成两个。
+
+**判据**：掌握度问的是「你会不会这个知识点」，与从哪条路线进来无关 → 只该有一份。
+
+### 二、修法：只落 canonical 一条，读的时候补齐
+
+`backend/content/chapter_content.py` 新增：
+
+```python
+SHARED_NODE_GROUPS = (
+    ("kn_a05_transition",   "kn_c01_transition"),
+    ("kn_a05_twostage",     "kn_c01_twostage"),
+    ("kn_a05_distribution", "kn_c01_distribution"),
+)
+canonical_node_id(node_id)           # 别名 → 组内第一个
+node_family(node_id)                  # 组内全部 id
+node_route(node_id)                   # kn_a05_x → route_A
+normalize_node_scope(node_id, route_id) -> (canonical_id, canonical_route)
+shared_node_groups()                  # 给离线导出
+```
+
+| 服务 | 改法 |
+|---|---|
+| `mastery_service` | 写库前 `normalize_node_scope()`；`get_mastery_map()` 额外按 `node_id.in_(_SHARED_IDS)` 把挂在别的路线名下的共享记录捞回来，再 `node_family()` 补齐给每个别名 id |
+| `review_service` | `_load_records()` 追加共享记录（按 `node_id` 去重）；对外输出用 `_local_node_id()` 换回**本路线自己那一章的 id**，否则 C 线复习完跳回 A 线章节 |
+| `badge_service` | `mastered_count` / `journey_count` 按 canonical id 去重 |
+| `evidence_service` | 写/查/重算证据一律先归一 |
+| 新增 `shared_node_migration.py` | 历史数据收拾：按 `user_id` 分组合并别名行（pass 各自合并、`review_count` 相加、时间取较晚、score/level 重算），一条 `update()` 把 `StruggleSignal` / `EvidenceEvent` 的 `node_id` 搬过去，再删别名行；幂等，异常只记日志不阻断启动 |
+
+**回包口径**：`apply_review()` 的 `node_id` 仍返回调用方自己那一章的 id（`req_node`），
+只把查库/写库归一 —— 否则 C 线复习完界面拿到 A 线 id 会跳错章节。
+
+### 三、两个真 bug（迁移第一版跑出来的）
+
+1. `StruggleSignal` 表**没有 `route_id` 列**（只有 `EvidenceEvent` 有），
+   `update(StruggleSignal).values(node_id=..., route_id=...)` 直接抛
+   `Unconsumed column names: route_id`，整个迁移被异常吞掉、返回 `groups: 0`。
+   → 按 model 有没有该列决定是否带 `route_id`。
+2. `normalize_node_scope(canon, "")` 当 `canon` 已经是 canonical 时**原样返回空 `route_id`**，
+   迁移后记录变成 `('kn_a05_twostage', '')`。
+   → 改用 `node_route(canon)` 取 canonical 路线。
+
+### 四、单机版同步
+
+- `export_offline_assets.py` 的 `knowledge.json` 新增 `shared_nodes`（与后端同一份）；
+- `offline_content.dart` 暴露 `sharedNodeGroups`；
+- `local_mastery.dart`：`canonicalNodeId` / `nodeFamily` / `nodeRoute` / `normalizeNodeScope` /
+  `expandSharedNodes` / `routeLocalNodeId` / `migrateSharedNodes`；
+  `upsert` 归一写入、`masteryMap` 补齐、`dueReviews` 与 `reviewStatus` 按 canonical 去重并换回本路线 id、
+  `applyReview` 按 canonical 记录判「有无掌握记录」（否则 C 线复习会报「尚无掌握记录」）；
+- `local_badge.dart` 指标按 canonical 去重。
+
+### 五、门禁
+
+- 后端 `tests/test_d188_shared_nodes.py`（11 条）：分组等价性、`normalize` 连路线归一、
+  写库落 canonical、两路线同分、复习队列互达且不重复、跨线 `apply_review` 命中、
+  徽章只数一次、迁移合并别名行、迁移搬证据与信号、迁移幂等。
+- 前端 `test/d188_shared_node_test.dart`（13 条）：同一套断言的单机镜像。
+- 全量：后端 **1998 passed + 2 xfailed**、前端 **819 passed**。
+- `export_offline_assets.py` 已重跑（`knowledge.json` 新增 `shared_nodes`）。
