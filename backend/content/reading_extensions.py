@@ -626,6 +626,37 @@ _ensure_verbatim_note()
 del _ensure_verbatim_note
 
 
+_QUOTE_PAIRS_ALL = [('「', '」'), ('『', '』'), ('“', '”'), ('‘', '’')]
+_TRIM_PUNCT = '。？！，；：、　 '
+
+
+def _strip_quotes_of(text: str, label: str) -> str:
+    """把 text 里「引号包着 label」的那一对引号去掉，其余一字不动。
+
+    label 与被引内容允许末尾标点差异（源数据常把句号写在引号外）。
+    找不到就原样返回 —— 宁可不改，也不把整段换成标签。
+    """
+    if not text or not label:
+        return text
+    target = label.strip(_TRIM_PUNCT)
+    for open_q, close_q in _QUOTE_PAIRS_ALL:
+        start = 0
+        while True:
+            i = text.find(open_q, start)
+            if i < 0:
+                break
+            j = text.find(close_q, i + 1)
+            if j < 0:
+                break
+            inner = text[i + 1:j]
+            if inner.strip(_TRIM_PUNCT) == target:
+                text = text[:i] + inner + text[j + 1:]
+                start = i + len(inner)
+            else:
+                start = j + 1
+    return text
+
+
 def _d155_fix_quotes() -> None:
     """D155: 修复延伸阅读中两类引号误用。
 
@@ -861,13 +892,20 @@ def _d155_fix_quotes() -> None:
                     continue
 
                 # 再尝试概括标签去引号
-                for (fsid, ftitle_prefix, ffield), new_text in LABEL_FIXES.items():
+                # D189：这里**只去掉那对引号**，绝不把整段换成标签。
+                # 原实现是 `ext[field] = new_text`，等于把一整段说明砍成一个三五个字的
+                # 词（「坐标系」「三大规律」「见好就收」…），读者在延伸阅读卡片上看到的
+                # 就是一行莫名其妙的词。源数据里这些字段本来是可读的长句，只是其中的
+                # 概括性说法被加了引号。
+                for (fsid, ftitle_prefix, ffield), label in LABEL_FIXES.items():
                     if fsid == sid and title.startswith(ftitle_prefix) and ffield == field:
                         if field == 'intro':
-                            ext['intro'] = new_text
+                            ext['intro'] = _strip_quotes_of(ext.get('intro', ''), label)
                         else:
                             idx = int(field[len('points['):-1])
-                            ext['points'][idx] = new_text
+                            pts = ext.get('points') or []
+                            if idx < len(pts):
+                                pts[idx] = _strip_quotes_of(pts[idx], label)
                         break
 
 
@@ -1048,6 +1086,140 @@ _d155_fix_quotes2()
 _d155_fix_quotes3()
 _d160_fix_language()
 del _d155_fix_quotes, _d155_fix_quotes2, _d155_fix_quotes3, _d160_fix_language
+
+_D189_QUOTE_STRIP: dict[tuple[str, str, str], tuple[str, ...]] = {
+    ('sec_C_01', '《论粮食税》（1921）', 'intro'): ('建设社会主义国家', '一国如何建设社会主义'),
+    ('sec_C_01', '《论合作社》（1923）', 'intro'): ('建设社会主义国家',),
+    ('sec_C_01', '《宁肯少些，但要好些》＋《我们怎样改组工农检查院》（1923）', 'intro'): ('建设社会主义国家',),
+    ('sec_C_02', '《在中国共产党第七届中央委员会第二次全体会议上的报告》（1949）', 'intro'): ('建设社会主义国家',),
+    ('sec_C_02', '《中国民族革命运动史》（节选，1926）', 'points[2]'): ('势力浩大',),
+    ('sec_C_03', '《论联合政府》（1945）', 'points[3]'): ('谁领导、对谁专政',),
+    ('sec_A_06', '《哲学的贫困》（1847）', 'intro'): ('用形而上学改造政治经济学',),
+    ('sec_A_06', '《庶民的胜利》（1918.10.15）', 'intro'): ('谁胜利了', '胜利的是什么主义'),
+    ('sec_A_07', '《神圣家族》（序言·第六章·第九章 节选）', 'intro'): ('对法国唯物主义的批判的战斗',),
+    ('sec_A_07', '《由经济上解释中国近代思想变动的原因》（1920.1.1）', 'intro'): ('中国自己的思想史', '唯物史观是什么'),
+    ('sec_A_07', '《唯物史观在现代史学上的价值》（1920.12.1）', 'intro'): ('用唯物史观看中国', '经济决定论'),
+    ('sec_A_07', '《唯物史观在现代史学上的价值》（1920.12.1）', 'points[0]'): ('历史的唯物主义',),
+    ('sec_A_08', '《评经济浪漫主义》第二章（1897）', 'points[1]'): ('浪漫主义的小资产阶级性',),
+    ('sec_B_08', '《目前形势和我们的任务》（1947）', 'points[1]'): ('以一当十',),
+    ('sec_B_08', '《论政策》（1940）', 'points[0]'): ('当时能够行的',),
+    ('sec_B_09', '《怎样分析农村阶级》（1933）', 'points[2]'): ('是否出卖劳动力',),
+    ('sec_B_09', '《土地问题》（1898·节选）', 'intro'): ('研究土地问题的巨著',),
+    ('sec_C_06', '《女子解放与改造的商榷》（1920.5.26）', 'intro'): ('工读互助团',),
+    ('sec_C_06', '《女子解放与改造的商榷》（1920.5.26）', 'points[3]'): ('组织工读互助团', '组织合作社会'),
+    ('sec_C_07', '《应当重视电影〈武训传〉的讨论》（1951）', 'intro'): ('他是不是好人',),
+    ('sec_A_13', '《卡尔·马克思（传略和马克思主义概述）》（1914，节选）', 'points[1]'): ('哲学唯物主义',),
+    ('sec_A_14', '《基督教之基础》（1908·节选）', 'intro'): ('关于基督教起源的研究',),
+    ('sec_B_04', '《关于党的“六大”的研究》', 'points[1]'): ('路线基本正确',),
+    ('sec_B_01', '《进一步，退两步》（1904）', 'intro'): ('要不要建党、建什么样的党',),
+    ('sec_B_01', '《论列宁主义的几个问题》（1926）', 'intro'): ('建设社会主义国家',),
+    ('sec_B_01', '《论列宁主义的几个问题》（1926）', 'points[1]'): ('社会主义最终胜利',),
+    ('sec_B_01', '《中国共产党第一个纲领》（1921.7）', 'intro'): ('先锋队应当怎样组织',),
+    ('sec_B_01', '《中国共产党第一个纲领》（1921.7）', 'points[0]'): ('联合第三国际',),
+    ('sec_B_01', '《中国共产党第一个纲领》（1921.7）', 'points[4]'): ('同一份文件的两个版本',),
+    ('sec_B_01', '《中国共产党宣言》（1920.11）', 'points[2]'): ('最近状态',),
+    ('sec_B_01', '《革命之障碍》（1926.4，黄埔军校讲演）', 'intro'): ('革命之障碍',),
+    ('sec_B_05', '《党委会的工作方法》', 'intro'): ('党怎么领导',),
+    ('sec_B_02', '《论策略书》（1917.4）', 'intro'): ('资产阶级民主革命还没完成，怎么就谈第二步',),
+    ('sec_B_02', '《布尔什维克能保持国家政权吗？》（1917.10）', 'intro'): ('该不该夺',),
+    ('sec_B_03', '《中国革命和中国共产党》（1939）', 'intro'): ('国情—革命对象/任务/动力/性质/前途',),
+    ('sec_B_03', '《〈共产党人〉发刊词》（1939）', 'intro'): ('三大法宝',),
+    ('sec_B_03', '《关于纠正党内的错误思想》（1929）', 'intro'): ('思想上建党',),
+}
+
+
+def _d189_strip_nonverbatim_quotes() -> None:
+    """D189：恢复被 LABEL_FIXES 砍掉的段落之后，露出来的一批「假引号」逐一去引号。
+
+    `_d155_fix_quotes()` 原先把这些字段整段换成了标签，藏在标签背后的引号问题
+    就没人看得见。段落恢复后，`test_d184_extension_scope_and_quotes.py` 的
+    「引号里的话必须能在本馆原文里搜到」立刻报出 42 处 —— 全部是**概括、术语、
+    章节名、他人观点的转述**被加了引号，不是伪造引文。按既定口径去引号即可，
+    内容一字不改。
+    """
+    for (sid, prefix, field), quotes in _D189_QUOTE_STRIP.items():
+        for ext in READING_EXTENSIONS.get(sid, []):
+            if not ext.get('title', '').startswith(prefix):
+                continue
+            if field == 'intro':
+                for q in quotes:
+                    ext['intro'] = _strip_quotes_of(ext.get('intro', ''), q)
+            else:
+                idx = int(field[len('points['):-1])
+                pts = ext.get('points') or []
+                if idx < len(pts):
+                    for q in quotes:
+                        pts[idx] = _strip_quotes_of(pts[idx], q)
+            break
+
+
+_d189_strip_nonverbatim_quotes()
+del _d189_strip_nonverbatim_quotes, _D189_QUOTE_STRIP
+
+_D189_ENUM_FIXES: list[tuple[str, str]] = [
+    # 去掉引号后四个并列项粘连在一起，补回顿号（只动标点，不动字）
+    ('纲领前四条直接是目标与手段', '纲领前三条直接是目标与手段'),
+    ('其中第六章（ｄ）对法国唯物主义的批判的战斗是', '其中第六章（ｄ）讲对法国唯物主义的批判的战斗，是'),
+    ('归社会公有」联合第三国际——四条连读，是暴力革命 + 专政 + 公有制 + 国际联合的完整骨架。',
+     '归社会公有」——三条连读，是暴力革命 + 专政 + 公有制的完整骨架。'),
+    ('提工读互助团合作社会「新村」这些', '提工读互助团、合作社会、新村这些'),
+    ('后三项组织工读互助团组织合作社会组织新村，', '后三项组织工读互助团、组织合作社会、组织新村，'),
+    ('四个名称是「历史之唯物的概念」历史的唯物主义「历史之经济的解释」经济的决定论。',
+     '四个名称是历史之唯物的概念、历史的唯物主义、历史之经济的解释、经济的决定论。'),
+]
+
+
+def _d189_fix_enumerations() -> None:
+    """D189：并列术语去掉引号后粘成一串，补回顿号。
+
+    「…归社会公有」联合第三国际」这类四个并列引号项，逐项去引号后会连读成
+    「归社会公有联合第三国际」，读者读不出这是四项。这里只补标点。
+    """
+    for items in READING_EXTENSIONS.values():
+        for ext in items:
+            for field in ('intro',):
+                text = ext.get(field) or ''
+                for old, new in _D189_ENUM_FIXES:
+                    text = text.replace(old, new)
+                ext[field] = text
+            pts = ext.get('points') or []
+            for i, text in enumerate(pts):
+                for old, new in _D189_ENUM_FIXES:
+                    text = text.replace(old, new)
+                pts[i] = text
+
+
+_d189_fix_enumerations()
+del _d189_fix_enumerations, _D189_ENUM_FIXES
+
+_JOINT_CAUTION = (
+    "本库收的是《论联合政府》的节选（43 段、约一万字，据《毛泽东选集》第三卷版）："
+    "保留中国人民的基本要求、党在八年抗战中的工作、抗日民族统一战线政策、"
+    "新民主主义的一般纲领（政治·经济·文化）与具体纲领，以及党的三大作风与结尾号召；"
+    "未收两条路线论战的详细部分、国际国内形势的完整章节、逐条具体政策与卷末尾注，"
+    "原文一字未改。**版本红线**：该文另有一种未删改的原始版（编者在按语中自述收入选集时"
+    "曾作较大修改），两版文本不同；本库只收毛选版，不收、不引用该原始版。"
+    "**读法**：1945 年的联合政府主张是特定历史条件下的统一战线方案，"
+    "不能直接等同 1949 年的人民民主专政，也不作现实政治类比。"
+)
+
+
+def _d189_unify_joint_government_caution() -> None:
+    """D189：《论联合政府》在 sec_C_02 与 sec_C_03 各推荐一次，两条 caution 却互相矛盾。
+
+    同一份节选（本库只有一种收录范围）在两章里被写成两套不同的「删了什么」，
+    读者对照着看会以为读到的是两份不同的文本。实测：43 段、约一万字，
+    含一般纲领／具体纲领／废止一党专政，未收两条路线论战的详细部分与尾注。
+    两处统一为同一段事实描述。
+    """
+    for sid in ('sec_C_02', 'sec_C_03'):
+        for ext in READING_EXTENSIONS.get(sid, []):
+            if ext.get('title', '').startswith('《论联合政府》'):
+                ext['caution'] = _JOINT_CAUTION
+
+
+_d189_unify_joint_government_caution()
+del _d189_unify_joint_government_caution
 
 
 def extensions_for(section_id: str) -> list[dict]:
