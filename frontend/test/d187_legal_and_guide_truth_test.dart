@@ -41,7 +41,9 @@ void main() {
 
     test('外发请求要写明「检查更新」这一类，不再是「唯一」', () {
       expect(legal, contains('会向外发出的请求（只有两类）'));
-      expect(legal, contains('安卓版启动时查一次更新'));
+      // D196：下载安装包也是向 GitHub 发的请求，要一并写明
+      expect(legal, contains('安卓版查更新'));
+      expect(legal, contains('下载安装包'));
       expect(legal, isNot(contains('唯一可能的外发请求')));
     });
 

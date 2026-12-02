@@ -351,6 +351,26 @@ class LocalDb {
     await flush();
   }
 
+  /// 「重置学习进度」：只清**学习域**，不动设置类数据。
+  ///
+  /// 与 [resetAll] 的区别（用户感受上的区别）：
+  ///  · 保留 `settings`：学习路线、字号与朗读设置、**大模型 API 配置**都还在。
+  ///    从前这里调的是 [resetAll]，结果是用户“重置进度”后 AI 也哑了，
+  ///    还得重新填一遍 API Key（D174 同一类痛点）。
+  ///  · 勋章一并清空：勋章条件挂在掌握度/进度上，掌握了归零而勋章还在
+  ///    就会显示成“早已达成”而实际未达标。
+  static Future<void> resetLearning() async {
+    mastery = {};
+    progress = {};
+    attempts = [];
+    tests = {};
+    dialogues = {};
+    signals = [];
+    badges = {};
+    corruptedOnLoad.clear();
+    await flush();
+  }
+
   /// 仅供测试：丢掉内存缓存并重新从本机读取（模拟「升级后重启应用」）。
   /// 不会删除任何已存数据。
   @visibleForTesting

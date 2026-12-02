@@ -9,6 +9,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../offline/data_compat.dart';
 import '../services/sync_controller.dart';
 import '../services/badge_service_api.dart';
 import '../services/backup_reminder.dart';
@@ -34,8 +35,13 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   int _unseenBadges = 0;
-  /// 上次备份时间戳（毫秒）；null = 从未备份或尚未读出。
+  /// 上次备份时间戳（毫秒）；null = 从未备份。
   int? _lastBackupTs;
+  /// 时间戳是否已经读出来了 —— 必须与「读出来是 null（从未备份）」分开，
+  /// 否则初始的 null 会被当成「从未备份」而误报／或像以前那样把真·未备份也一并排除。
+  bool _backupTsLoaded = false;
+  /// 本机有没有值得备份的数据：一条都没有时不催备份（新装第一天不打扰）。
+  bool _hasBackupWorthyData = false;
 
   @override
   void initState() {
@@ -49,11 +55,25 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   /// 读上次备份时间：决定首页要不要弹「该备份了」提醒。
-  /// 读取失败不阻断首页（最坏情况 = 一直提醒，用户点一下就消失）。
+  /// 读取失败不阻断首页（最坏情况 = 不提醒）。
   Future<void> _loadLastBackupTs() async {
     try {
       final ts = await BackupReminder.readLastTs();
-      if (mounted) setState(() => _lastBackupTs = ts);
+      var hasData = false;
+      try {
+        final s = await DataCompat.stats();
+        hasData = s.entries
+            .where((e) => e.key != 'llm_configured')
+            .any((e) => e.value > 0);
+      } catch (_) {
+        hasData = true; // 统计不出来就按「有数据」算：宁可多提醒，不能漏提醒
+      }
+      if (!mounted) return;
+      setState(() {
+        _lastBackupTs = ts;
+        _backupTsLoaded = true;
+        _hasBackupWorthyData = hasData;
+      });
     } catch (_) {} // 提醒失败不阻断首页
   }
 
@@ -89,8 +109,11 @@ class _HomeScreenState extends State<HomeScreen> {
                 offline: !sync.online,
                 onRetry: () => context.read<SyncController>().flush(),
               ),
-            // 本机数据是唯一副本（allowBackup=false），N 天没导出就提示备份
-            if (_lastBackupTs != null &&
+            // 本机数据是唯一副本（allowBackup=false），N 天没导出就提示备份。
+            // 从未备份过（ts == null）也算过期 —— 否则新用户永远看不到提醒，
+            // 而他们手上恰好只有一份没备份的数据。
+            if (_backupTsLoaded &&
+                _hasBackupWorthyData &&
                 BackupReminder.overdue(_lastBackupTs))
               _BackupReminderBanner(
                 onTap: () => _push(const DataBackupScreen()),

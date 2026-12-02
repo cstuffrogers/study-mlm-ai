@@ -86,7 +86,9 @@ class DataCompat {
     var notes = 0;
     var bookmarks = 0;
     var highlights = 0;
-    var readWorks = 0;
+    // 按**著作名**去重：同一部书可能同时有「整本」与多个「本章范围」的阅读记录键
+    // （`reader_书_last`、`reader_书@sec_X_last`…），按键计数会把一本书记成两三四本。
+    final readWorks = <String>{};
     for (final e in reader.entries) {
       final key = e.key;
       final value = e.value;
@@ -106,7 +108,10 @@ class DataCompat {
       highlights += countOf(LocalStoreKeys.readerHighlights);
       if (key.endsWith('_${LocalStoreKeys.readerLastPage}')) {
         final page = value is int ? value : int.tryParse('$value');
-        if (page != null && page > 0) readWorks++;
+        if (page != null && page > 0) {
+          final work = LocalStoreKeys.readerWorkOf(key);
+          if (work != null) readWorks.add(work);
+        }
       }
     }
     return {
@@ -119,7 +124,7 @@ class DataCompat {
       'notes': notes,
       'bookmarks': bookmarks,
       'highlights': highlights,
-      'read_works': readWorks,
+      'read_works': readWorks.length,
       'llm_configured':
           (LocalDb.settings['llm_config'] is Map) && _hasApiKey() ? 1 : 0,
     };

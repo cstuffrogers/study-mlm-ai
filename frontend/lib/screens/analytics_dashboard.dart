@@ -259,7 +259,8 @@ class _AnalyticsDashboardScreenState extends State<AnalyticsDashboardScreen> {
     return _sectionCard('数据管理', [
       const Text(
         '学习进度、作答记录、掌握度、复习计划与学情信号都存于本机。'
-        '如需清空重来，可重置学习进度（阅读笔记与原文标注不受影响，操作不可恢复）。',
+        '如需清空重来，可重置学习进度（阅读笔记与原文标注不受影响，'
+        '学习路线、字号与朗读设置、大模型 API 配置也会保留；操作不可恢复）。',
         style: TextStyle(fontSize: 12, height: 1.6, color: AppColors.ink500),
       ),
       const SizedBox(height: 10),
@@ -277,8 +278,9 @@ class _AnalyticsDashboardScreenState extends State<AnalyticsDashboardScreen> {
       builder: (ctx) => AlertDialog(
         title: const Text('重置学习进度？'),
         content: const RichBold(
-          '将清除：掌握度、章节进度、作答记录、测验记录、复习计划与学情信号。\n\n'
-          '阅读笔记、划线与书签**不会**被清除。此操作不可恢复，建议先到「本机数据」页导出一份备份。',
+          '将清除：掌握度、章节进度、作答记录、测验记录、复习计划、学情信号与勋章记录。\n\n'
+          '阅读笔记、划线与书签**不会**被清除；学习路线、字号与朗读设置、'
+          '大模型 API 配置也**不会**动。此操作不可恢复，建议先到「本机数据」页导出一份备份。',
           style: TextStyle(fontSize: 14, height: 1.6),
         ),
         actions: [
@@ -292,7 +294,7 @@ class _AnalyticsDashboardScreenState extends State<AnalyticsDashboardScreen> {
     if (ok != true) return;
     setState(() => _busyReset = true);
     try {
-      await LocalDb.resetAll();
+      await LocalDb.resetLearning();
       // 清掉离线待同步队列：重置前的事件若回灌会把旧进度又写回来。
       await SyncController.clearQueue();
       // 清缓存：重置后各接口要立刻返回空数据，而不是命中重置前的缓存。
