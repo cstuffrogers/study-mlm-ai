@@ -1155,11 +1155,12 @@ fontWeight: FontWeight.w800,
             ],
           ),
           const SizedBox(height: 4),
-          const Padding(
-            padding: EdgeInsets.only(left: 26, bottom: 6),
+          Padding(
+            padding: const EdgeInsets.only(left: 26, bottom: 6),
             child: Text(
-              '主线之外的可选读物，按正统性与敏感性分档标注；绿色可正面学、红色仅供批判。',
-              style: TextStyle(
+              '主线之外的可选读物，按正统性与敏感性分档标注；绿色可正面学、红色仅供批判。'
+              '条目多时默认只摆前 $kExtensionFoldLimit 条，其余为备选。',
+              style: const TextStyle(
                 fontSize: 12.5,
                 height: 1.5,
                 color: AppColors.ink400,
@@ -1194,7 +1195,9 @@ fontWeight: FontWeight.w800,
                 icon: const Icon(Icons.expand_more_rounded,
                     size: 16, color: AppColors.ink500),
                 label: Text(
-                  '展开其余 ${total - visible} 条',
+                  // D184：本章条目最多 21 条（指引 7770 字 + 指向原文 1103 片），
+                  // 默认只摆前 8 条，其余明说是「备选」，避免读成必读清单。
+                  '展开其余 ${total - visible} 条（备选阅读，按需再看）',
                   style: const TextStyle(
                       fontSize: 12.5, color: AppColors.ink500),
                 ),
@@ -1242,6 +1245,18 @@ color: color,
     final caution = (m['caution'] ?? '').toString();
     final link = (m['link'] ?? '').toString();
     final localWork = (m['local_work'] ?? '').toString();
+    // D184：条目自己指定的原文范围（「《国家与革命》第五章」→ 只翻那 76 段）。
+    // 由后端从标题里的章号解析而来，解析不出就没有这个键。
+    final extScope = (m['scope'] is Map)
+        ? (m['scope'] as Map).cast<String, dynamic>()
+        : const <String, dynamic>{};
+    final extScopeChunks = int.tryParse('${extScope['chunk_count']}') ?? 0;
+    final extChapters = ((extScope['chapters'] as List?) ?? const [])
+        .map((e) => '$e')
+        .toList();
+    final extFirst = '${extScope['first_chunk_id'] ?? ''}';
+    final extLast = '${extScope['last_chunk_id'] ?? ''}';
+    final extLabel = '${extScope['label'] ?? ''}';
 
     // 供朗读/渲染：争议版本用【批判对象·非借鉴】包裹，让 ChatMarkdown 渲染成红框
     final pointMd = points.map((p) => '- ${p.toString()}').join('\n');
@@ -1377,7 +1392,40 @@ fontFamily: 'Deng',
             ),
           // 原文规模提示（D180）：不少条目指向几百段的大书（《资本论》第一卷 1221 段），
           // 不说尺寸，读者会以为「阅读原文」= 从头读完。
-          if (localWork.isNotEmpty &&
+          // D184：能定位到具体章节的，直接说「只取第 X 章」，不再让人自己找。
+          if (localWork.isNotEmpty && extScopeChunks > 0)
+            Padding(
+              padding: const EdgeInsets.only(left: 2, bottom: 2),
+              child: Text(
+                extensionScopeHint(
+                  int.tryParse('${m['local_work_chunks']}') ?? 0,
+                  extScopeChunks,
+                  extLabel,
+                ),
+                style: const TextStyle(
+                  fontSize: 12,
+                  height: 1.45,
+                  color: AppColors.ink400,
+                ),
+              ),
+            )
+          else if (localWork.isNotEmpty &&
+              '${m['locate_hint'] ?? ''}'.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(left: 2, bottom: 2),
+              child: Text(
+                extensionLocateHint(
+                  int.tryParse('${m['local_work_chunks']}') ?? 0,
+                  '${m['locate_hint']}',
+                ),
+                style: const TextStyle(
+                  fontSize: 12,
+                  height: 1.45,
+                  color: AppColors.ink400,
+                ),
+              ),
+            )
+          else if (localWork.isNotEmpty &&
               (int.tryParse('${m['local_work_chunks']}') ?? 0) >= kBigWorkChunks)
             Padding(
               padding: const EdgeInsets.only(left: 2, bottom: 2),
@@ -1429,19 +1477,26 @@ fontFamily: 'Deng',
                 ),
                 onPressed: () => Navigator.of(context).push(
                   MaterialPageRoute(
-                    builder: (_) =>
-                        WorkReaderScreen(
-                            work: localWork,
-                            title: title,
-                            // 本章范围只对「本章主著作」成立；延伸阅读指向别的书
-                            // （如《矛盾论》）时套用本章章名会裁错书。
-                            scopeChapters: localWork == _localWork
+                    builder: (_) => WorkReaderScreen(
+                        work: localWork,
+                        title: title,
+                        // D184：条目自己定位到哪几章就读哪几章（首尾 id 一并给，
+                        // 序言段没有章标题，只能按区间切）。
+                        // 没定位时：本章范围只对「本章主著作」成立；延伸阅读指向
+                        // 别的书（如《矛盾论》）时套用本章章名会裁错书。
+                        scopeChapters: extChapters.isNotEmpty
+                            ? extChapters
+                            : (localWork == _localWork
                                 ? _scopeChapters
-                                : const <String>[],
-                            scopeTitle:
-                                localWork == _localWork ? _scopeTitle : '',
-                            scopeKey:
-                                localWork == _localWork ? _scopeKey : ''),
+                                : const <String>[]),
+                        scopeFirstId: extFirst,
+                        scopeLastId: extLast,
+                        scopeTitle: extScopeChunks > 0
+                            ? extLabel
+                            : (localWork == _localWork ? _scopeTitle : ''),
+                        scopeKey: extScopeChunks > 0
+                            ? 'ext:$localWork:$extFirst'
+                            : (localWork == _localWork ? _scopeKey : '')),
                   ),
                 ),
               ),

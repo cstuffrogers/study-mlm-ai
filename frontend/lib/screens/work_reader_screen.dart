@@ -110,9 +110,23 @@ List<Map<String, dynamic>> readerChunksFrom(List<dynamic> chunks) {
 ///
 /// [chapters] 是原书自带的章标题前缀（如 `['第一章']`），按分片 `source_location`
 /// 前缀匹配；为空 = 读整本；一个都没对上 = 退回整本（宁可多给，不能给空白页）。
+///
+/// D184：延伸阅读条目可能从「序言」读到第一章——序言那些分片没有章标题，
+/// 光靠前缀会把它们切掉，所以还可以直接给首尾分片 id（[firstId]/[lastId]），
+/// 有 id 区间就按区间切（同一份分片清单里 id 严格递增）。
 @visibleForTesting
 List<Map<String, dynamic>> scopeReaderChunks(
-    List<Map<String, dynamic>> chunks, List<String> chapters) {
+    List<Map<String, dynamic>> chunks, List<String> chapters,
+    {String firstId = '', String lastId = ''}) {
+  if (firstId.isNotEmpty && lastId.isNotEmpty) {
+    final a = chunks.indexWhere((c) => '${c['id'] ?? ''}' == firstId);
+    if (a >= 0) {
+      var b = chunks.indexWhere((c) => '${c['id'] ?? ''}' == lastId);
+      if (b < a) b = chunks.length - 1;
+      final scoped = chunks.sublist(a, b + 1);
+      if (scoped.isNotEmpty) return scoped;
+    }
+  }
   if (chapters.isEmpty) return chunks;
   final scoped = chunks.where((c) {
     final loc = (c['source_location'] ?? '').toString();
@@ -150,6 +164,11 @@ class WorkReaderScreen extends StatefulWidget {
   /// 范围标识，用于把进度/书签/笔记按范围分开存（一般传本章 section id）。
   /// 为空 = 与整本共用一套记录。
   final String scopeKey;
+
+  /// 范围的首尾分片 id（D184）：延伸阅读条目可能从序言读到第一章，
+  /// 序言段没有章标题，只能按区间切。与 [scopeChapters] 同时给时优先用区间。
+  final String scopeFirstId;
+  final String scopeLastId;
   const WorkReaderScreen(
       {super.key,
       required this.work,
@@ -159,7 +178,9 @@ class WorkReaderScreen extends StatefulWidget {
       this.askMode,
       this.scopeChapters = const <String>[],
       this.scopeTitle = '',
-      this.scopeKey = ''});
+      this.scopeKey = '',
+      this.scopeFirstId = '',
+      this.scopeLastId = ''});
 
   @override
   State<WorkReaderScreen> createState() => _WorkReaderScreenState();
@@ -372,7 +393,8 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
     try {
       final chunks = await ContentApi().chunksByWork(widget.work);
       final picked = scopeReaderChunks(
-          readerChunksFrom(chunks), widget.scopeChapters);
+          readerChunksFrom(chunks), widget.scopeChapters,
+          firstId: widget.scopeFirstId, lastId: widget.scopeLastId);
       final list = <String>[];
       final ids = <String>[];
       for (final c in picked) {

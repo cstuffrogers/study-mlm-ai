@@ -1,0 +1,150 @@
+// D184 —— 「条目标明读第几章，点开却是整本书」的前端一侧。
+//
+// 后端把标题里的章号解析成真实分片区间（`extensions[].scope`）下发；前端要做两件事：
+//   1. 阅读器按区间只渲染那几章（序言段没有章标题，所以按首尾 id 切，不按前缀）；
+//   2. 卡片上直说「只取第 X 章（N 段）」，别再让人自己找。
+//
+// 这里同时守住入口：延伸阅读的「阅读原文」必须把 scope 传下去，不然数据修了也没用
+// （D183 的教训：数据 — 传输 — 入口 — 渲染，四段缺一不可）。
+
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:marxism_reader/screens/work_reader_screen.dart';
+import 'package:marxism_reader/utils/extension_hint.dart';
+
+Map<String, dynamic> _chunk(String id, String loc, [String text = '正文']) =>
+    <String, dynamic>{'id': id, 'source_location': loc, 'text': text};
+
+void main() {
+  group('按首尾 id 裁范围（序言段也能算进来）', () {
+    final chunks = <Map<String, dynamic>>[
+      _chunk('CH-001', '第1段'),
+      _chunk('CH-002', '第2段'),
+      _chunk('CH-003', '第一章 阶级社会和国家'),
+      _chunk('CH-004', '第一章 阶级社会和国家'),
+      _chunk('CH-005', '第二章 国家与革命'),
+      _chunk('CH-006', '第五章 国家消亡的经济基础'),
+    ];
+
+    test('给了首尾 id 就按区间切，包含没有章标题的序言段', () {
+      final got = scopeReaderChunks(chunks, const <String>[],
+          firstId: 'CH-001', lastId: 'CH-004');
+      expect(got.map((c) => c['id']).toList(),
+          <String>['CH-001', 'CH-002', 'CH-003', 'CH-004']);
+    });
+
+    test('只切一章时区间就是那几段', () {
+      final got = scopeReaderChunks(chunks, const <String>[],
+          firstId: 'CH-006', lastId: 'CH-006');
+      expect(got.length, 1);
+      expect(got.single['id'], 'CH-006');
+    });
+
+    test('id 在清单里找不到 → 退回章标题前缀', () {
+      final got = scopeReaderChunks(chunks, const <String>['第二章'],
+          firstId: 'CH-999', lastId: 'CH-999');
+      expect(got.single['id'], 'CH-005');
+    });
+
+    test('都没给 = 整本（原有行为不能变）', () {
+      expect(scopeReaderChunks(chunks, const <String>[]).length, chunks.length);
+    });
+  });
+
+  group('卡片文案', () {
+    test('定位到章节时说清「只取哪几章、多少段」', () {
+      final s = extensionScopeHint(446, 76, '第五章 国家消亡的经济基础');
+      expect(s, contains('446 段'));
+      expect(s, contains('第五章 国家消亡的经济基础'));
+      expect(s, contains('76 段'));
+      expect(s, contains('打开即从那里开始'));
+    });
+
+    test('没有范围时仍走原来的规模提示', () {
+      final s = extensionSizeHint(1221, 359237);
+      expect(s, contains('1221 段'));
+      expect(s, contains('搜索定位'));
+    });
+
+    test('原文没章标题可依时退成「搜哪个词」的定位提示', () {
+      final s = extensionLocateHint(105, '第二章');
+      expect(s, contains('105 段'));
+      expect(s, contains('只读第二章'));
+      expect(s, contains('搜索「第二章」'));
+    });
+  });
+
+  group('离线包里的范围字段', () {
+    test('sec_C_01《国家与革命》第五章 = 76 段，且首尾 id 都在该书分片里', () {
+      final dir = Directory('assets/offline/sections');
+      final sec = jsonDecode(
+              File('${dir.path}/sec_C_01.json').readAsStringSync())
+          .cast<String, dynamic>();
+      final exts = (sec['extensions'] as List).cast<Map>();
+      final hit = exts
+          .map((e) => e.cast<String, dynamic>())
+          .firstWhere((e) => '${e['title']}'.contains('国家与革命》第五章'));
+      final scope = (hit['scope'] as Map).cast<String, dynamic>();
+      expect(scope['chunk_count'], 76);
+      expect(scope['first_chunk_id'], 'CH-GJGM-294');
+      expect(scope['last_chunk_id'], 'CH-GJGM-369');
+      expect((scope['chapters'] as List), <String>['第五章']);
+      expect('${scope['label']}', contains('第五章'));
+    });
+
+    test('《资本论》第十一至十三章只取 391 段（全书 1221 段）', () {
+      final sec = jsonDecode(
+              File('assets/offline/sections/sec_A_08.json').readAsStringSync())
+          .cast<String, dynamic>();
+      final exts = (sec['extensions'] as List)
+          .map((e) => (e as Map).cast<String, dynamic>());
+      final hit = exts.firstWhere((e) => '${e['title']}'.contains('第十一至十三章'));
+      final scope = (hit['scope'] as Map).cast<String, dynamic>();
+      expect(scope['chunk_count'], 391);
+      expect(hit['local_work_chunks'], greaterThan(391));
+    });
+
+    test('裁不了的（节选本没有章标题）带定位提示，不是乾净整本', () {
+      final sec = jsonDecode(
+              File('assets/offline/sections/sec_A_00.json').readAsStringSync())
+          .cast<String, dynamic>();
+      final exts = (sec['extensions'] as List)
+          .map((e) => (e as Map).cast<String, dynamic>());
+      final hit = exts.firstWhere(
+          (e) => '${e['title']}'.contains('费尔巴哈和德国古典哲学的终结'));
+      expect(hit['scope'], isNull);
+      expect('${hit['locate_hint']}', contains('第二章'));
+    });
+  });
+
+  group('入口不许退回整本（源码防回退）', () {
+    test('延伸阅读「阅读原文」把 scope 的三个字段都传下去', () {
+      final src = File('lib/screens/chapter_guide_screen.dart').readAsStringSync();
+      expect(src, contains("m['scope']"));
+      expect(src, contains('scopeFirstId: extFirst'));
+      expect(src, contains('scopeLastId: extLast'));
+      expect(src, contains("scopeKey: extScopeChunks > 0"));
+      // 折叠区要明说是备选，不能让人读成必读清单
+      expect(src, contains('备选阅读，按需再看'));
+    });
+
+    test('阅读器支持 id 区间（否则序言段会被章标题切掉）', () {
+      final src = File('lib/screens/work_reader_screen.dart').readAsStringSync();
+      expect(src, contains('this.scopeFirstId'));
+      expect(src, contains('this.scopeLastId'));
+      expect(src, contains('firstId: widget.scopeFirstId'));
+    });
+
+    test('卡片三种提示有优先级：范围 > 定位词 > 规模', () {
+      final src = File('lib/screens/chapter_guide_screen.dart').readAsStringSync();
+      final iScope = src.indexOf('extensionScopeHint(');
+      final iLocate = src.indexOf('extensionLocateHint(');
+      final iSize = src.indexOf('extensionSizeHint(');
+      expect(iScope, greaterThan(0));
+      expect(iLocate, greaterThan(iScope));
+      expect(iSize, greaterThan(iLocate));
+    });
+  });
+}

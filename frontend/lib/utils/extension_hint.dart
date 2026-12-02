@@ -24,3 +24,25 @@ int extensionVisibleCount(int total, bool showAll, {int limit = kExtensionFoldLi
   if (showAll || total <= limit) return total;
   return limit;
 }
+
+/// 条目已经定位到具体章节时的提示（D184）：不再说「自己找」，直接说读到哪。
+///
+/// 「本馆原文共 1221 段；本条目只取第十一至十三章（391 段），打开即从那里开始。」
+String extensionScopeHint(int chunks, int scopeChunks, String label) {
+  final name = label.trim();
+  final head = chunks > scopeChunks
+      ? '本馆原文共 $chunks 段；本条目只取'
+      : '本条目只取';
+  final tail = name.isEmpty ? '' : '「$name」';
+  return '$head$tail${scopeChunks > 0 ? '（$scopeChunks 段）' : ''}，打开即从那里开始。';
+}
+
+/// 标题写了章号、但原文里没有可依的章标题（节选本）时的提示。
+///
+/// 「本馆原文共 330 段；本条只读第六章、第九章，打开后可搜索「第六章」定位。」
+String extensionLocateHint(int chunks, String chapters) {
+  final list = chapters.trim();
+  final first = list.split('、').firstWhere((e) => e.isNotEmpty, orElse: () => '');
+  final at = first.isEmpty ? '' : '，打开后可搜索「$first」定位';
+  return '本馆原文共 $chunks 段；本条只读$list$at。';
+}

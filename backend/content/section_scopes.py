@@ -19,6 +19,8 @@
 """
 from __future__ import annotations
 
+import re
+
 # section_id -> {work: 必须与 local_work 一致, chapters: [章标题前缀], label: 给读者看的范围名}
 #
 # 《大众哲学》的边界不是「一章一切」：sec_A_00「建坐标系」的知识点
@@ -43,6 +45,105 @@ SECTION_SCOPES: dict[str, dict] = {
 #     （引用区间 0–9 / 0–4 / 1–4 互相重叠），按章切会把它切成碎片；
 #   · 《哥达纲领批判》：sec_A_05 与 sec_C_01 的知识点、题库出处完全相同
 #     （CH-GDGB-044/049/050/052/085），两章是「同一块原文的两种讲法」，不拆。
+
+
+# ── D184：延伸阅读条目「只读第 X 章」──────────────────────────────────
+#
+# 条目名里常常直接写着读哪几章（「《国家与革命》第五章」「《资本论》第一卷
+# 第十一至十三章」），但点「阅读原文」打开的是整本（446 / 1221 片），读者要自己
+# 在几十万字里找。这里把条目标题里的章号解析成原书章标题前缀，再按分片
+# `source_location` 裁出区间——不动正文，解析不出就退回整本。
+
+_CN_NUM = "零〇一二三四五六七八九十百两"
+_DIGIT = {"零": 0, "〇": 0, "一": 1, "二": 2, "两": 2, "三": 3, "四": 4,
+          "五": 5, "六": 6, "七": 7, "八": 8, "九": 9}
+_INTRO_HINTS = ("序言", "序", "导言", "跋", "前言")
+_RANGE = re.compile(rf"第([{_CN_NUM}0-9]+)\s*[至到—－-]\s*第?([{_CN_NUM}0-9]+)\s*章")
+_LIST = re.compile(rf"第([{_CN_NUM}0-9]+)\s*[、，,]\s*([{_CN_NUM}0-9]+)\s*章")
+_SINGLE = re.compile(rf"第([{_CN_NUM}0-9]+)\s*章")
+# 命中区间超过全书的这个比例就不算「范围」（等于整本，白折腾还多一个分支）。
+_SCOPE_MAX_RATIO = 0.9
+
+
+def _cn_to_int(s: str) -> int | None:
+    if s.isdigit():
+        return int(s)
+    if "十" not in s:
+        return _DIGIT.get(s)
+    a, _, b = s.partition("十")
+    tens = _DIGIT.get(a, 1) if a else 1
+    ones = _DIGIT.get(b, 0) if b else 0
+    return tens * 10 + ones
+
+
+def _int_to_cn(n: int) -> str:
+    names = "零一二三四五六七八九"
+    if n < 10:
+        return names[n]
+    if n < 20:
+        return "十" + (names[n % 10] if n % 10 else "")
+    return names[n // 10] + "十" + (names[n % 10] if n % 10 else "")
+
+
+def title_chapters(title: str) -> list[str]:
+    """从条目标题里抠出章标题前缀（`第十一至十三章` → 第十一章/第十二章/第十三章）。"""
+    t = title or ""
+    out: list[str] = []
+    for m in _RANGE.finditer(t):
+        a, b = _cn_to_int(m.group(1)), _cn_to_int(m.group(2))
+        if a is None or b is None or b < a or b - a > 30:
+            continue
+        out += [f"第{_int_to_cn(i)}章" for i in range(a, b + 1)]
+    for m in _LIST.finditer(t):
+        out += [f"第{m.group(1)}章", f"第{m.group(2)}章"]
+    for m in _SINGLE.finditer(t):
+        out.append(f"第{m.group(1)}章")
+    if any(h in t for h in _INTRO_HINTS):
+        out.append("__intro__")  # 序言/导言/跋：范围从第一片起
+    return list(dict.fromkeys(out))
+
+
+def resolve_title_scope(title: str, work: str, index) -> dict | None:
+    """条目标题 → 真实分片区间；解析不出/等于整本返回 None。
+
+    index 同 `resolve_scope`：`_work_index(work)`，第 0 位分片 id、第 2 位出处。
+    """
+    chapters = title_chapters(title)
+    if not chapters or not index:
+        return None
+    want_intro = "__intro__" in chapters
+    prefixes = [c for c in chapters if c != "__intro__"]
+    pos = [i for i, r in enumerate(index)
+           if any((r[2] or "").startswith(p) for p in prefixes)]
+    if not pos:
+        return None
+    # 同名章标题出现两次（如「第七章 京汉路大罢工」与后面附录的「第七章 附则」）：
+    # 不猜。裁错了比不裁更糟，退回整本 + 定位提示。
+    runs: list[list[int]] = [[pos[0]]]
+    for i in pos[1:]:
+        (runs[-1].append(i) if i == runs[-1][-1] + 1 else runs.append([i]))
+    if len(runs) > 1:
+        return None
+    run = runs[0]
+    if want_intro and run[0] > 0:
+        run = list(range(0, run[0])) + run  # 序言/导言在第一章之前
+    if len(run) > max(1, int(len(index) * _SCOPE_MAX_RATIO)):
+        return None  # 基本就是整本，不做范围
+    rows = [index[i] for i in run]
+    heads = [re.sub(r"\s*第\d+段$", "", (r[2] or "")).strip() for r in rows]
+    label = "、".join(dict.fromkeys(h for h in heads if h)) or "、".join(prefixes)
+    if want_intro:
+        label = "序言、" + label
+    return {
+        "label": label,
+        # 章标题前缀供前端按 source_location 裁；同时给首尾 id（序言段无章标题，
+        # 只能靠区间覆盖）。两者不一致时前端优先用 id 区间。
+        "chapters": prefixes,
+        "first_chunk_id": rows[0][0],
+        "last_chunk_id": rows[-1][0],
+        "chunk_count": len(rows),
+        "work": work,
+    }
 
 
 def scope_spec(section_id: str, work: str) -> dict | None:

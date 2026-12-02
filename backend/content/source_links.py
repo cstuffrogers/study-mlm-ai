@@ -20,7 +20,7 @@ from functools import lru_cache
 
 from services import content_provider
 
-from .section_scopes import resolve_scope
+from .section_scopes import resolve_scope, resolve_title_scope, title_chapters
 
 _PUNCT = re.compile(r"[^\u4e00-\u9fffA-Za-z0-9]+")
 
@@ -259,7 +259,11 @@ def _work_size(work: str) -> tuple[int, int]:
 
 
 def extensions_payload(section_id: str) -> list[dict]:
-    """延伸阅读条目原样返回，外加本馆原文规模（不改动任何文案）。"""
+    """延伸阅读条目原样返回，外加本馆原文规模（不改动任何文案）。
+
+    D184：条目名里写着「第五章」「第十一至十三章」时，把那一章的真实分片区间
+    一并给出（`scope`），前端点「阅读原文」就只翻那几章，不再掉进整本几十万字里。
+    """
     from .reading_extensions import extensions_for
 
     out: list[dict] = []
@@ -270,5 +274,24 @@ def extensions_payload(section_id: str) -> list[dict]:
         item["local_work_chunks"] = n
         item["local_work_chars"] = chars
         item["has_local_text"] = bool(n)
+        if n:
+            scope = _entry_scope((item.get("title") or "").strip(), work)
+            if scope:
+                item["scope"] = scope
+            else:
+                # 标题点了章号、但原文里没有可依的章标题（《怎么办？》《费尔巴哈论》
+                # 这类节选本），或者同名章标题出现两次——只给「搜什么词定位」。
+                named = [c for c in title_chapters(item.get("title") or "")
+                         if c != "__intro__"]
+                if named:
+                    item["locate_hint"] = "、".join(named)
         out.append(item)
     return out
+
+
+@lru_cache(maxsize=512)
+def _entry_scope(title: str, work: str) -> dict | None:
+    """条目标题 → 真实分片区间（lru_cache：同一本书的 index 只扫一次）。"""
+    if not title or not work:
+        return None
+    return resolve_title_scope(title, work, _work_index(work))
