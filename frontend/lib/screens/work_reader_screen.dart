@@ -817,9 +817,23 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
     _snack('已复制到剪贴板');
   }
 
-  void _snack(String s) {
+  /// [actionLabel] / [onAction] 给「删了还能撤回来」用：带撤销时自动延长展示时间，
+  /// 否则 1.1 秒一闪而过，用户根本来不及点。
+  void _snack(String s, {String? actionLabel, VoidCallback? onAction, int ms = 1100}) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s), duration: const Duration(milliseconds: 1100)));
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(s),
+      duration: Duration(milliseconds: actionLabel == null ? ms : 4000),
+      action: actionLabel == null
+          ? null
+          : SnackBarAction(
+              label: actionLabel,
+              onPressed: () {
+                if (!mounted) return;
+                onAction?.call();
+              },
+            ),
+    ));
   }
 
   Future<void> _editAnnotations(int page, int para, {int? selStart, int? selEnd, String? initialLabel, _Highlight? editHighlight, _Note? editNote}) async {
@@ -930,8 +944,8 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
     _snack(isEdit ? '已更新标注' : '已保存标注');
   }
 
-  void _confirmDeleteHighlight(_Highlight h) {
-    showDialog<bool>(
+  Future<void> _confirmDeleteHighlight(_Highlight h) async {
+    final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('删除这条标注？'),
@@ -945,13 +959,11 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
           ),
         ],
       ),
-    ).then((ok) {
-      if (ok == true) {
-        setState(() => _highlights.removeWhere((x) => identical(x, h)));
-        _saveAnnotations();
-        _snack('已删除标注');
-      }
-    });
+    );
+    if (ok != true || !mounted) return;
+    setState(() => _highlights.removeWhere((x) => identical(x, h)));
+    _saveAnnotations();
+    _snack('已删除标注');
   }
 
   void _toggleBookmark() {
@@ -1095,10 +1107,18 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
               ),
               trailing: IconButton(
                 icon: const Icon(Icons.delete_outline, size: 18),
+                tooltip: '删除书签',
                 onPressed: () {
+                  // 一点就没了、还找不回来，太狠：记下位置，删完给一次撤销。
+                  final at = _bookmarks.indexOf(b);
                   setState(() => _bookmarks.remove(b));
                   _saveAnnotations();
                   Navigator.pop(context);
+                  _snack('已删除书签', actionLabel: '撤销', onAction: () {
+                    final pos = at < 0 || at > _bookmarks.length ? _bookmarks.length : at;
+                    setState(() => _bookmarks.insert(pos, b));
+                    _saveAnnotations();
+                  });
                 },
               ),
               onTap: () {
@@ -1128,10 +1148,16 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
                       editNote: n);
                 },
                 onDelete: () {
+                  // 笔记是用户手打的字，误触一次就永久没了 —— 删除后给一次撤销。
+                  final at = _notes.indexOf(n);
                   setState(() => _notes.remove(n));
                   _saveAnnotations();
                   Navigator.pop(context);
-                  _snack('已删除笔记');
+                  _snack('已删除笔记', actionLabel: '撤销', onAction: () {
+                    final pos = at < 0 || at > _notes.length ? _notes.length : at;
+                    setState(() => _notes.insert(pos, n));
+                    _saveAnnotations();
+                  });
                 },
               ),
               onTap: () {
@@ -1233,7 +1259,11 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
                     style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.ink900),
                   ),
                   const Spacer(),
-                  IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(context)),
+                  IconButton(
+                    icon: const Icon(Icons.close),
+                    tooltip: '关闭',
+                    onPressed: () => Navigator.pop(context),
+                  ),
                 ],
               ),
             ),

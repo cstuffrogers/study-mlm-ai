@@ -106,6 +106,7 @@ class _ProfileDashboardScreenState extends State<ProfileDashboardScreen> {
             leading: Builder(
               builder: (ctx) => IconButton(
                 icon: const Icon(Icons.arrow_back, color: Colors.white),
+                tooltip: '返回',
                 onPressed: () => Navigator.maybePop(ctx),
               ),
             ),

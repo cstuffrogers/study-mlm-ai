@@ -120,6 +120,7 @@ class _RouteMapScreenState extends State<RouteMapScreen> {
             leading: Builder(
               builder: (ctx) => IconButton(
                 icon: const Icon(Icons.arrow_back, color: Colors.white),
+                tooltip: '返回',
                 onPressed: () => Navigator.maybePop(ctx),
               ),
             ),

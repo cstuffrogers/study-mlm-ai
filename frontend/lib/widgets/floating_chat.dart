@@ -676,6 +676,7 @@ class _FloatingChatState extends State<FloatingChat> {
           decoration: const BoxDecoration(
               gradient: AppColors.brandGradient, shape: BoxShape.circle),
           child: IconButton(
+            tooltip: '发送',
             iconSize: 18,
             constraints: const BoxConstraints(minWidth: 38, minHeight: 38),
             padding: EdgeInsets.zero,

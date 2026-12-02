@@ -123,13 +123,18 @@ class _AnalyticsDashboardScreenState extends State<AnalyticsDashboardScreen> {
             leading: Builder(
               builder: (ctx) => IconButton(
                 icon: const Icon(Icons.arrow_back, color: Colors.white),
+                tooltip: '返回',
                 onPressed: () => Navigator.maybePop(ctx),
               ),
             ),
             title: '学习分析',
             subtitle: '健康度 · 掌握分布 · 保持 · 校准',
             actions: [
-              IconButton(icon: const Icon(Icons.refresh, color: Colors.white), onPressed: _load),
+              IconButton(
+                icon: const Icon(Icons.refresh, color: Colors.white),
+                tooltip: '刷新',
+                onPressed: _load,
+              ),
             ],
           ),
           Expanded(
@@ -137,7 +142,20 @@ class _AnalyticsDashboardScreenState extends State<AnalyticsDashboardScreen> {
               child: _loading
                   ? const Center(child: CircularProgressIndicator())
                   : _error != null
-                      ? Center(child: Text('加载失败：$_error'))
+                      ? Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(24),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text('加载失败：$_error', textAlign: TextAlign.center),
+                                const SizedBox(height: 12),
+                                OutlinedButton(
+                                    onPressed: _load, child: const Text('重试')),
+                              ],
+                            ),
+                          ),
+                        )
                       : _buildBody(),
             ),
           ),

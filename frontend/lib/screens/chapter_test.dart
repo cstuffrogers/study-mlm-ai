@@ -408,6 +408,7 @@ class _ChapterTestScreenState extends State<ChapterTestScreen> {
                 const Spacer(),
                 IconButton(
                   icon: const Icon(Icons.close),
+                  tooltip: '关闭',
                   onPressed: () => Navigator.pop(context, true),
                 ),
               ]),
