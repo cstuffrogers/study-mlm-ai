@@ -7,6 +7,7 @@ from __future__ import annotations
 import json
 import os
 import logging
+from functools import lru_cache
 
 from sqlalchemy import select
 
@@ -36,6 +37,28 @@ def _load_quiz_items() -> list[dict]:
                 it["section_id"] = data.get("section_id") or it["section_id"]
             items.append(it)
     return items
+
+
+@lru_cache(maxsize=1)
+def _section_owner() -> dict[str, str]:
+    """知识点 id → 所属章节 id（题库漏写 section_id 时的唯一可靠依据）。"""
+    return {n["id"]: n["section_id"] for n in KNOWLEDGE_NODES}
+
+
+def _section_for(it: dict) -> str:
+    """题目的章节归属。
+
+    优先级：题目自己的 section_id（含顶层回填）→ 知识点的所属章节。
+    旧版兜底写死了 `or "sec_A_02"` —— 任何漏写 section_id 的新题集都会被
+    静默塞进《提纲》那一章（D192 查过：`outline_chapter.json` 顶层本来就写着
+    sec_A_02，所以一直没露出来，但兜底本身是随时会踩的地雷）。这里改成按
+    知识点归属推断，推不出就直接报错，让内容错误在导入时就暴露。
+    """
+    sec = it.get("section_id") or _section_owner().get(str(it.get("node_id") or ""))
+    if not sec:
+        raise ValueError(
+            f"题目 {it.get('id')} 既没有 section_id，知识点 {it.get('node_id')} 也不在知识库里")
+    return sec
 
 
 async def seed_all() -> None:
@@ -99,8 +122,13 @@ async def seed_all() -> None:
             if row is not None:
                 _sync_quiz_row(row, it)
                 continue
+            try:
+                sec_id = _section_for(it)
+            except ValueError as exc:
+                logger.error("题库章节归属无法确定，这题不入库：%s", exc)
+                continue
             s.add(QuizItem(
-                id=it["id"], section_id=it.get("section_id") or "sec_A_02", node_id=it["node_id"],
+                id=it["id"], section_id=sec_id, node_id=it["node_id"],
                 type=it["type"], stem=it["stem"], options=it.get("options", []),
                 answer=it.get("answer", ""), explanation=it.get("explanation", ""),
                 difficulty=it.get("difficulty", 0.5),

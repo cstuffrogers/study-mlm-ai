@@ -261,6 +261,9 @@ Future<void> _askFromSheet(
   final nav = Navigator.of(sheetContext, rootNavigator: true);
   if (nav.canPop()) nav.pop();
   final detail = await _chunkDetail(chunkId);
+  // 解析要等一次 await：浮窗可能已经关掉、context 失效，先确认还挂在树上，
+  // 再往下用 sheetContext（两条分支都要用）。
+  if (!sheetContext.mounted) return;
   final source = (detail['source'] ?? '').toString().trim();
   final layer = (detail['layer'] as num?)?.toInt() ?? 0;
   if (source.isEmpty || layer != 1) {
@@ -269,7 +272,6 @@ Future<void> _askFromSheet(
     askOnSelection(sheetContext, text, mode);
     return;
   }
-  if (!sheetContext.mounted) return;
   await Navigator.of(sheetContext, rootNavigator: true).push(
     MaterialPageRoute<void>(
       builder: (_) => WorkReaderScreen(
