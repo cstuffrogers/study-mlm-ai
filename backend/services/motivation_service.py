@@ -179,16 +179,31 @@ def _milestones(mastered: int, streak: int, total_attempts: int) -> list[dict]:
     return out
 
 
-def _estimate_streak(attempts: list) -> int:
+# 学习日所在时区相对 UTC 的偏移（小时）。
+#
+# D199：连续学习天数以前按 UTC 日历日分桶 —— 东八区用户在本地 00:00–08:00 的
+# 学习活动，UTC 日期还是前一天，于是「昨晚 22 点学 + 今早 7 点学」被并成同一天，
+# 连续天数少算一天（里程碑与徽章跟着晚一天解锁）。
+#
+# 服务端拿不到每个用户的设备时区（接口没有这个参数），而本产品面向中文用户、
+# 时间戳也全按国内作息产生，所以固定按东八区分桶；单机侧（Flutter）用**设备本地日**，
+# 两者在国内设备上完全一致。要改口径只改这一个常量。
+LEARNING_DAY_UTC_OFFSET_HOURS = 8
+
+
+def _estimate_streak(attempts: list,
+                    utc_offset_hours: int = LEARNING_DAY_UTC_OFFSET_HOURS) -> int:
+    """连续学习天数：按「学习日」（UTC + 固定偏移）连续计数，含今天。"""
+    shift = timedelta(hours=utc_offset_hours)
     days = set()
     for a in attempts:
         c = getattr(a, "created_at", None)
         if c is not None:
-            days.add(c.date())
+            days.add((c + shift).date())
     if not days:
         return 0
     streak = 0
-    cur = datetime.utcnow().date()
+    cur = (datetime.utcnow() + shift).date()
     while cur in days:
         streak += 1
         cur = cur - timedelta(days=1)

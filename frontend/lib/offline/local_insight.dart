@@ -320,17 +320,34 @@ class LocalInsight {
 
   // ------------------------------------------------------------ 激励
   static int streakOf(List<Map<String, dynamic>> attempts) {
+    // 连续学习天数按**设备本地日**分桶。
+    //
+    // D199：以前是 `DateTime.utc(t.year, t.month, t.day)` —— 拿 UTC 日历日分桶。
+    // 东八区用户在本地 00:00–08:00 的学习活动，UTC 日期还是**前一天**，于是：
+    // 「昨晚 22 点学 + 今早 7 点学」这两个本地日被并成同一个 UTC 日，连续天数
+    // 从 2 变 1；里程碑「连续学习 3/7 天」与相应徽章也跟着晚一天解锁。
+    // 用户能自己一天一天数出来，这种偏差属于必须对的数字。
+    //
+    // 后端 `motivation_service._estimate_streak()` 同口径（它拿不到设备时区，
+    // 固定按东八区分桶，见那里的注释）。
+    int dayKey(DateTime t) {
+      final l = t.toLocal();
+      return l.year * 10000 + l.month * 100 + l.day;
+    }
+
     final days = attempts
         .map((a) => parseTime(a['created_at']))
         .whereType<DateTime>()
-        .map((t) => DateTime.utc(t.year, t.month, t.day))
+        .map(dayKey)
         .toSet();
-    var cur = DateTime.now().toUtc();
-    cur = DateTime.utc(cur.year, cur.month, cur.day);
+    final now = DateTime.now();
+    var cur = DateTime(now.year, now.month, now.day);
     var streak = 0;
-    while (days.contains(cur)) {
+    while (days.contains(dayKey(cur))) {
       streak++;
-      cur = cur.subtract(const Duration(days: 1));
+      // `DateTime(y, m, d - 1)` 由构造器归一化（跨月/闰年都正确），
+      // 不用 `subtract(Duration(days: 1))`：遇到夏令时会差一小时，进而换错日。
+      cur = DateTime(cur.year, cur.month, cur.day - 1);
     }
     return streak;
   }

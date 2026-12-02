@@ -32,13 +32,29 @@ import '../widgets/speak_button.dart';
 
 // ─────────────────────────── 数据模型 ───────────────────────────
 
+// 书签 / 笔记 / 划线都必须记**段落**，不能只记页码。
+//
+// D199：页码是分页结果的产物 —— 改字号、转屏、改系统字号都会重新分页，
+// 「第 20 页」对应的正文换了一批。只存页码时点书签会跳到完全不相干的地方，
+// 而列表里那句「第 20 页」也不再指向用户当时看的文字。段落下标是正文里的
+// 稳定坐标（`_paragraphs` 由分片生成，与排版无关），所以锚点存段落、
+// 页码只在显示时按当前分页现算。旧数据没有段落字段（`para == null`）时
+// 退回用存的页码，行为与改造前一致。
 class _Bookmark {
   final int page;
   final String label;
   final int createdAt;
-  _Bookmark(this.page, this.label, this.createdAt);
-  Map<String, dynamic> toJson() => {'p': page, 'l': label, 't': createdAt};
-  factory _Bookmark.fromJson(Map<String, dynamic> j) => _Bookmark((j['p'] as num).toInt(), (j['l'] ?? '').toString(), (j['t'] as num?)?.toInt() ?? 0);
+  /// 锚定段落；旧版备份/本地数据里没有这个字段时为 null。
+  final int? para;
+  _Bookmark(this.page, this.label, this.createdAt, {this.para});
+  Map<String, dynamic> toJson() =>
+      {'p': page, 'l': label, 't': createdAt, if (para != null) 'i': para};
+  factory _Bookmark.fromJson(Map<String, dynamic> j) => _Bookmark(
+        (j['p'] as num?)?.toInt() ?? 0,
+        (j['l'] ?? '').toString(),
+        (j['t'] as num?)?.toInt() ?? 0,
+        para: (j['i'] as num?)?.toInt(),
+      );
 }
 
 class _Note {
@@ -47,24 +63,47 @@ class _Note {
   String tag;
   int color;
   final int createdAt;
-  _Note({required this.page, required this.note, required this.tag, required this.color, required this.createdAt});
-  Map<String, dynamic> toJson() => {'p': page, 'n': note, 'g': tag, 'c': color, 't': createdAt};
-  factory _Note.fromJson(Map<String, dynamic> j) => _Note(page: (j['p'] as num).toInt(), note: (j['n'] ?? '').toString(), tag: (j['g'] ?? '').toString(), color: (j['c'] as num?)?.toInt() ?? 0, createdAt: (j['t'] as num?)?.toInt() ?? 0);
+  /// 锚定段落（同 [_Bookmark.para]，旧数据为 null）。
+  final int? para;
+  _Note({required this.page, required this.note, required this.tag, required this.color, required this.createdAt, this.para});
+  Map<String, dynamic> toJson() =>
+      {'p': page, 'n': note, 'g': tag, 'c': color, 't': createdAt, if (para != null) 'i': para};
+  factory _Note.fromJson(Map<String, dynamic> j) => _Note(
+        page: (j['p'] as num?)?.toInt() ?? 0,
+        note: (j['n'] ?? '').toString(),
+        tag: (j['g'] ?? '').toString(),
+        color: (j['c'] as num?)?.toInt() ?? 0,
+        createdAt: (j['t'] as num?)?.toInt() ?? 0,
+        para: (j['i'] as num?)?.toInt(),
+      );
 }
 
 // 划线/标色：段落级（para 段整段着色），同时记录选区区间用于列表展示
 class _Highlight {
   final int page;
-  final int para;
+  /// 锚定段落；旧数据（无 `i` 字段）为 null，跳转时退回用页码。
+  final int? para;
   final int start;
   final int end;
   int color;
   String label;
   String note;
   final int createdAt;
-  _Highlight({required this.page, required this.para, required this.start, required this.end, required this.color, required this.label, this.note = '', required this.createdAt});
-  Map<String, dynamic> toJson() => {'p': page, 'i': para, 's': start, 'e': end, 'c': color, 'l': label, 'n': note, 't': createdAt};
-  factory _Highlight.fromJson(Map<String, dynamic> j) => _Highlight(page: (j['p'] as num).toInt(), para: (j['i'] as num).toInt(), start: (j['s'] as num).toInt(), end: (j['e'] as num).toInt(), color: (j['c'] as num?)?.toInt() ?? 0, label: (j['l'] ?? '').toString(), note: (j['n'] ?? '').toString(), createdAt: (j['t'] as num?)?.toInt() ?? 0);
+  _Highlight({required this.page, this.para, required this.start, required this.end, required this.color, required this.label, this.note = '', required this.createdAt});
+  Map<String, dynamic> toJson() =>
+      {'p': page, if (para != null) 'i': para, 's': start, 'e': end, 'c': color, 'l': label, 'n': note, 't': createdAt};
+  // 逐字段容错：以前缺字段会抛异常，被 `_decode` 的 catch 吞掉 ——
+  // 整份划线列表连同用户写下的备注一起消失，且界面上没有任何提示。
+  factory _Highlight.fromJson(Map<String, dynamic> j) => _Highlight(
+        page: (j['p'] as num?)?.toInt() ?? 0,
+        para: (j['i'] as num?)?.toInt(),
+        start: (j['s'] as num?)?.toInt() ?? 0,
+        end: (j['e'] as num?)?.toInt() ?? 0,
+        color: (j['c'] as num?)?.toInt() ?? 0,
+        label: (j['l'] ?? '').toString(),
+        note: (j['n'] ?? '').toString(),
+        createdAt: (j['t'] as num?)?.toInt() ?? 0,
+      );
 
   /// 悬停提示用的备注文本（笔记 / 标签二者之一）。
   String get memo => note.trim().isNotEmpty ? note.trim() : label.trim();
@@ -274,7 +313,10 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
   TextStyle? _docStyle;
   double _fontSize = 18;
   final double _lineHeight = 1.9;
-  int? _keepPage; // 重排后要停留的页
+  int? _keepPage; // 重排后要停留的页（分页数没变时用）
+  /// 重排后要停留的段落：分页数变了（改字号 / 转屏）时用它重新定位。
+  /// 只留页码会跳到别的正文 —— 见 [_Bookmark] 上方的说明。
+  int? _keepPara;
   bool _building = false;
   // 上一次收到的有效视口尺寸：底栏从无到有的时候，body 会在过渡帧收到
   // 零尺寸，若直接拿它做 needBuild 判定会永远为真、进度圈持续动画、
@@ -505,6 +547,47 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
   /// 分页测量结果不变。命中缓存可跳过 TextPainter 逐行测量（进入/返回卡顿主因）。
   static final Map<String, ReaderDoc> _pageCache = <String, ReaderDoc>{};
 
+  /// 段落 → 页码（在给定分页结果上算；段落不在这份分页里时取最近的一页）。
+  ///
+  /// D199：标注（书签 / 笔记 / 划线）以段落为锚点，页码只在显示与跳转时
+  /// 用当前分页现算。只存页码的话，改字号/转屏/改系统字号重新分页后，
+  /// 同一页码对应的是另一段正文。
+  static int? _pageOfParaIn(ReaderDoc? doc, int? para) {
+    if (doc == null || doc.pages.isEmpty || para == null || para < 0) return null;
+    for (var i = 0; i < doc.pages.length; i++) {
+      final idx = doc.pages[i].paraIndexes;
+      if (idx.isEmpty) continue;
+      if (idx.contains(para)) return i;
+      // 段落早于本页首段 → 落在上一页；保持单调，不回头翻。
+      if (idx.first > para) return i == 0 ? 0 : i - 1;
+    }
+    return doc.pages.length - 1;
+  }
+
+  /// 本页的首个段落下标（加书签 / 建笔记时的锚点）。
+  static int? _firstParaOfPageIn(ReaderDoc? doc, int page) {
+    if (doc == null || page < 0 || page >= doc.pages.length) return null;
+    final idx = doc.pages[page].paraIndexes;
+    return idx.isEmpty ? null : idx.first;
+  }
+
+  /// 标注该跳到哪一页：优先段落锚点，旧数据没有锚点才用存下的页码。
+  int _pageOfAnno(int page, int? para) {
+    final doc = _doc;
+    if (doc == null || doc.pages.isEmpty) return page;
+    final byPara = _pageOfParaIn(doc, para);
+    return (byPara ?? page).clamp(0, doc.pages.length - 1);
+  }
+
+  /// 段落开头一小段文字：标注列表里用于让用户认出自己在哪一段。
+  String _paraSnippet(int? para, {int max = 24}) {
+    final p = para;
+    if (p == null || p < 0 || p >= _paragraphs.length) return '';
+    final t = _paragraphs[p].replaceAll('\n', ' ').trim();
+    if (t.length <= max) return t;
+    return '${t.substring(0, max)}…';
+  }
+
   /// [style] 必须是渲染侧的**实际**样式（见 _measureStyle）：字号、字距、行高
   /// 任何一项对不上，量出来的行数就与渲染不符，页面就会溢出需要下拉。
   Future<void> _buildDoc(Size size, TextStyle style) async {
@@ -542,8 +625,13 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
         }
       }
     }
-    final target = (focusPage ?? _keepPage ?? last).clamp(0, doc.pages.length - 1);
+    final target = (focusPage ??
+            _pageOfParaIn(doc, _keepPara) ??
+            _keepPage ??
+            last)
+        .clamp(0, doc.pages.length - 1);
     _keepPage = null;
+    _keepPara = null;
     if (!mounted) return;
     setState(() {
       _doc = doc;
@@ -618,6 +706,8 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
     // 改字号会重新分页，「第 N 页」对应的正文换了一批；正在念的那段接不下去，先收掉。
     if (_autoMode != null) _finishAuto();
     _keepPage = _page;
+    // 段落锚点才是重新分页后不跑偏的坐标（见 [_Bookmark] 上方注释）。
+    _keepPara = _firstParaOfPageIn(_doc, _page);
     _focusPara = null;
     setState(() {
       _fontSize = next;
@@ -828,7 +918,7 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
           _highlights.add(_Highlight(page: page, para: para, start: selStart, end: selEnd, color: color, label: lbl, note: nt, createdAt: DateTime.now().millisecondsSinceEpoch));
         }
         if (nt.isNotEmpty || lbl.isNotEmpty) {
-          _notes.add(_Note(page: page, note: nt, tag: lbl, color: color, createdAt: DateTime.now().millisecondsSinceEpoch));
+          _notes.add(_Note(page: page, note: nt, tag: lbl, color: color, para: para, createdAt: DateTime.now().millisecondsSinceEpoch));
         }
       }
     });
@@ -861,13 +951,17 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
   }
 
   void _toggleBookmark() {
-    final exist = _bookmarks.where((b) => b.page == _page).toList();
+    // 判重也按「解析后的页码」：改字号后同一段可能换了页码，
+    // 只拿存下的页码判重会留下两枚指向同一处的书签。
+    final para = _firstParaOfPageIn(_doc, _page);
+    final exist = _bookmarks.where((b) => _pageOfAnno(b.page, b.para) == _page).toList();
     setState(() {
       if (exist.isNotEmpty) {
-        _bookmarks.removeWhere((b) => b.page == _page);
+        _bookmarks.removeWhere((b) => _pageOfAnno(b.page, b.para) == _page);
         _snack('已取消本页书签');
       } else {
-        _bookmarks.add(_Bookmark(_page, '第 ${_page + 1} 页', DateTime.now().millisecondsSinceEpoch));
+        _bookmarks.add(_Bookmark(_page, '第 ${_page + 1} 页',
+            DateTime.now().millisecondsSinceEpoch, para: para));
         _snack('已加书签');
       }
     });
@@ -988,7 +1082,13 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
             (b) => ListTile(
               dense: true,
               leading: const Icon(Icons.bookmark, size: 18, color: AppColors.gold),
-              title: Text(b.label),
+              title: Text('第 ${_pageOfAnno(b.page, b.para) + 1} 页'),
+              subtitle: Text(
+                _paraSnippet(b.para).isEmpty ? b.label : _paraSnippet(b.para),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 11.5),
+              ),
               trailing: IconButton(
                 icon: const Icon(Icons.delete_outline, size: 18),
                 onPressed: () {
@@ -999,7 +1099,7 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
               ),
               onTap: () {
                 Navigator.pop(context);
-                _goto(b.page);
+                _goto(_pageOfAnno(b.page, b.para));
               },
             ),
           ),
@@ -1015,11 +1115,13 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
               dense: true,
               leading: _swatch(n.color),
               title: Text(n.note.isEmpty ? (n.tag.isEmpty ? '（标色）' : n.tag) : n.note, style: const TextStyle(fontSize: 13)),
-              subtitle: Text('第 ${n.page + 1} 页${n.tag.isNotEmpty ? ' · ${n.tag}' : ''}', style: const TextStyle(fontSize: 11.5)),
+              subtitle: Text('第 ${_pageOfAnno(n.page, n.para) + 1} 页${n.tag.isNotEmpty ? ' · ${n.tag}' : ''}', style: const TextStyle(fontSize: 11.5)),
               trailing: _noteActions(
                 onEdit: () {
                   Navigator.pop(context);
-                  _editAnnotations(n.page, n.page >= 0 && n.page < _doc!.pages.length && _doc!.pages[n.page].paraIndexes.isNotEmpty ? _doc!.pages[n.page].paraIndexes.first : 0, editNote: n);
+                  _editAnnotations(_pageOfAnno(n.page, n.para),
+                      n.para ?? _firstParaOfPageIn(_doc, _pageOfAnno(n.page, n.para)) ?? 0,
+                      editNote: n);
                 },
                 onDelete: () {
                   setState(() => _notes.remove(n));
@@ -1030,7 +1132,7 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
               ),
               onTap: () {
                 Navigator.pop(context);
-                _goto(n.page);
+                _goto(_pageOfAnno(n.page, n.para));
               },
             ),
           ),
@@ -1039,11 +1141,13 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
               dense: true,
               leading: _swatch(h.color),
               title: Text(_hlExcerpt(h), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13)),
-              subtitle: Text('第 ${h.page + 1} 页${h.label.isNotEmpty ? ' · ${h.label}' : ''}${h.note.isNotEmpty ? ' · 有备注' : ''}', style: const TextStyle(fontSize: 11.5)),
+              subtitle: Text('第 ${_pageOfAnno(h.page, h.para) + 1} 页${h.label.isNotEmpty ? ' · ${h.label}' : ''}${h.note.isNotEmpty ? ' · 有备注' : ''}', style: const TextStyle(fontSize: 11.5)),
               trailing: _noteActions(
                 onEdit: () {
                   Navigator.pop(context);
-                  _editAnnotations(h.page, h.para, editHighlight: h);
+                  _editAnnotations(_pageOfAnno(h.page, h.para),
+                      h.para ?? _firstParaOfPageIn(_doc, _pageOfAnno(h.page, h.para)) ?? 0,
+                      editHighlight: h);
                 },
                 onDelete: () {
                   setState(() => _highlights.removeWhere((x) => identical(x, h)));
@@ -1054,7 +1158,7 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
               ),
               onTap: () {
                 Navigator.pop(context);
-                _goto(h.page);
+                _goto(_pageOfAnno(h.page, h.para));
               },
             ),
           ),
@@ -1086,8 +1190,9 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
   );
 
   String _hlExcerpt(_Highlight h) {
-    if (h.para < _paragraphs.length) {
-      final t = _paragraphs[h.para];
+    final p = h.para;
+    if (p != null && p >= 0 && p < _paragraphs.length) {
+      final t = _paragraphs[p];
       final s = h.start.clamp(0, t.length);
       final e = h.end.clamp(s, t.length);
       return t.substring(s, e);
@@ -1438,12 +1543,16 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
         item: doc.pages[i],
         style: _textStyle(),
         padding: _padding,
-        highlights: _highlights.where((h) => h.page == i).toList(),
+        // 按**解析后的页**过滤：只比存下的页码的话，改字号/转屏重新分页后
+        // 划线会整批从视图里消失（存在，但看不见）。
+        highlights: _highlights.where((h) => _pageOfAnno(h.page, h.para) == i).toList(),
         onCopy: _copyText,
         onAsk: _ask,
         onAnnotate: (para, s, e) => _editAnnotations(i, para, selStart: s, selEnd: e),
         onSelectionChanged: _onSelectionChanged,
-        onEditHighlight: (h) => _editAnnotations(h.page, h.para, editHighlight: h),
+        onEditHighlight: (h) => _editAnnotations(_pageOfAnno(h.page, h.para),
+            h.para ?? _firstParaOfPageIn(_doc, _pageOfAnno(h.page, h.para)) ?? 0,
+            editHighlight: h),
         onDeleteHighlight: (h) => _confirmDeleteHighlight(h),
       ),
     );
@@ -1917,7 +2026,10 @@ class _AnnotatedPage extends StatelessWidget {
     final blocks = item.text.split('\n\n').where((b) => b.trim().isNotEmpty).toList();
     final hlByPara = <int, List<_Highlight>>{};
     for (final h in highlights) {
-      hlByPara.putIfAbsent(h.para, () => []).add(h);
+      // 没有段落锚点的旧数据不画：宁可少一条底色，也不能画到别的段落上误导人。
+      final p = h.para;
+      if (p == null) continue;
+      hlByPara.putIfAbsent(p, () => []).add(h);
     }
     final children = <Widget>[];
     for (var k = 0; k < blocks.length; k++) {

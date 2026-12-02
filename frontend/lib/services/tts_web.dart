@@ -271,9 +271,13 @@ String _rateToEdge(double rate) {
 }
 
 String _neuralUrl(String text, String rateStr) {
-  // URL 太长可能被截断：超长文本截断到 1800 字（朗读场景足够）。
-  var t = text;
-  if (t.length > 1800) t = t.substring(0, 1800);
+  // 不许再「超长就截断」（旧版在这里静默截到 1800 字）：截掉的部分用户永远
+  // 听不到，而且没有任何提示 —— 看起来就是「朗读突然断了」。
+  // 口径：两个调用点传进来的都是 `_splitForTts()` 分出的单段（≤ _segMaxLen）。
+  // 万一以后有人把整章直接丢进来，开发期 assert 就报，发布版让请求失败
+  // 回退浏览器语音（用户能听出来不对），而不是默默少念一半。
+  assert(text.length <= _segMaxLen,
+      '朗读未分段：单段 ${text.length} 字，上限 $_segMaxLen');
   // 相对路径：由当前页面的静态服务（8080）反代到后端 8190 的 /api/tts。
   // 同源 → 无跨端口/CORS 问题，且任何 host 打开页面都能用。
   //
@@ -288,7 +292,7 @@ String _neuralUrl(String text, String rateStr) {
         }
       : const <String, String>{};
   final uri = Uri.parse('/api/tts/speak').replace(queryParameters: {
-    'text': t,
+    'text': text,
     'rate': rateStr,
     'voice': TtsSettings.instance.slot.neuralVoice,
     ...pitchEntry,

@@ -2,7 +2,7 @@
 //
 // 五个维度：
 //  1. 时间边界精度：week/month 窗口边界（7/30 天，含端点）、时区与夏令时（统一按
-//     UTC 瞬时比较）、跨日连续性（streak 按 UTC 日计）、秒级/毫秒级精度、
+//     UTC 瞬时比较）、跨日连续性（streak 按**学习日**（设备本地日）计，D199）、秒级/毫秒级精度、
 //     缺失/非法时间戳的防御；
 //  2. 极端值处理：全对用户、全错用户、单数据点、零数据、极大值（1.0）、
 //     双路线（A 有数据 / B 空）的计算与展示合理性；
@@ -225,15 +225,18 @@ void main() {
     expect((LocalInsight.summary(routeA, period: 'week'))['mastered'], isEmpty);
   });
 
-  test('时间边界·跨日：UTC 23:59 与次日 00:01 的作答计 2 个连续学习日', () {
-    final now = DateTime.now().toUtc();
-    final yesterday = now.subtract(const Duration(days: 1));
-    final yesterdayLate =
-        DateTime.utc(yesterday.year, yesterday.month, yesterday.day, 23, 59, 59);
-    final todayEarly = DateTime.utc(now.year, now.month, now.day, 0, 0, 1);
+  test('时间边界·跨日：本地 23:59 与次日 00:01 的作答计 2 个连续学习日', () {
+    // D199 口径修正：连续学习天数按**学习日**（设备本地日）分桶，不再按 UTC 日。
+    // 旧写法用 UTC 23:59 / 次日 00:01：东八区里它们对应本地次日 07:59 / 08:01，
+    // 本来就是同一个本地日，旧口径能当成 2 天完全是 UTC 分桶的副作用 ——
+    // 反过来「本地昨晚 22 点 + 今早 7 点」在旧口径下只算 1 天（真丢了一天）。
+    // 新口径的门禁见 test/d199_streak_and_speech_test.dart。
+    final now = DateTime.now();
+    final todayEarly = DateTime(now.year, now.month, now.day, 0, 0, 1);
+    final yesterdayLate = DateTime(now.year, now.month, now.day - 1, 23, 59, 59);
     final attempts = [
-      {'created_at': yesterdayLate.toIso8601String()},
-      {'created_at': todayEarly.toIso8601String()},
+      {'created_at': yesterdayLate.toUtc().toIso8601String()},
+      {'created_at': todayEarly.toUtc().toIso8601String()},
     ];
     expect(LocalInsight.streakOf(attempts), 2);
   });
