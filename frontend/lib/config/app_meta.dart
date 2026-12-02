@@ -39,7 +39,8 @@ class AppMeta {
   static const contentNoticeDoc = 'CONTENT-NOTICE.md';
 
   /// 技术栈与部署说明（来自 README.md，用于「关于」页如实描述系统构成）
-  static const stack = 'Flutter 单机应用 · 内置 229 部原著正文库（无后端、无网络依赖）';
+  static const stack =
+      'Flutter 单机应用 · 内置 229 部原著正文库（正文与测试全在本机，不依赖后端）';
   static const localUrls = '全部数据随安装包内置；学习记录只保存在本机';
 
   // ---- 合规与运营者信息（占位，发布前必须由运营者填真实值）----

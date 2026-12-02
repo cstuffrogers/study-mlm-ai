@@ -138,7 +138,20 @@ class _ProfileDashboardScreenState extends State<ProfileDashboardScreen> {
               child: _loading
                   ? const Center(child: CircularProgressIndicator())
                   : _error != null
-                      ? Center(child: Text('加载失败：$_error'))
+                      ? Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(24),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text('加载失败：$_error', textAlign: TextAlign.center),
+                                const SizedBox(height: 12),
+                                OutlinedButton(
+                                    onPressed: _load, child: const Text('重试')),
+                              ],
+                            ),
+                          ),
+                        )
                       : _buildBody(),
             ),
           ),

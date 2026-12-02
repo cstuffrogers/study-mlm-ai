@@ -40,6 +40,9 @@ class _ChapterTestScreenState extends State<ChapterTestScreen> {
   String? _error;
   Map<String, dynamic>? _result;
   bool _submitting = false;
+  /// 提交失败与「拉题失败」是两回事：拉题失败时页面上还没有题，可以整页报错；
+  /// 提交失败时用户已经答完全部题，整页换成错误页等于把作答藏起来、还断掉了重试。
+  String? _submitError;
   /// 本次结果页里已经提交过申诉的题（item_id）：按钮换成「已申诉 · 待复核」
   final Set<String> _appealed = {};
 
@@ -50,6 +53,12 @@ class _ChapterTestScreenState extends State<ChapterTestScreen> {
   }
 
   Future<void> _start() async {
+    if (mounted && (_error != null || !_loading)) {
+      setState(() {
+        _error = null;
+        _loading = true;
+      });
+    }
     try {
       final r = await _api.start(widget.sectionId, routeId: widget.routeId);
       if (!mounted) return;
@@ -75,7 +84,11 @@ class _ChapterTestScreenState extends State<ChapterTestScreen> {
   }
 
   Future<void> _submit() async {
-    setState(() => _submitting = true);
+    if (_submitting) return; // 连点两次会提交两份，第二份还带着已清空的作答
+    setState(() {
+      _submitting = true;
+      _submitError = null;
+    });
     final payload = _items
         .map((it) => {
               'item_id': it.id,
@@ -98,7 +111,13 @@ class _ChapterTestScreenState extends State<ChapterTestScreen> {
             );
       }
     } catch (e) {
-      setState(() => _error = '$e');
+      if (!mounted) return;
+      // 作答还在这台设备上：不换页、不丢题，只把失败原因摆在提交按钮上方，
+      // 用户可以再点一次提交。
+      setState(() => _submitError = '$e');
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        const SnackBar(content: Text('提交失败：作答还在，可再点一次「提交测试」')),
+      );
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
@@ -171,7 +190,14 @@ class _ChapterTestScreenState extends State<ChapterTestScreen> {
         body: Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
-            child: Text('无法开始测试：$_error', textAlign: TextAlign.center),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('这次测试没能开始：$_error', textAlign: TextAlign.center),
+                const SizedBox(height: 14),
+                OutlinedButton(onPressed: _start, child: const Text('重试')),
+              ],
+            ),
           ),
         ),
       );
@@ -188,6 +214,20 @@ class _ChapterTestScreenState extends State<ChapterTestScreen> {
             for (var i = 0; i < _items.length; i++)
               AnimatedEntrance(delayMs: i * 45, child: _buildQuestion(i, _items[i])),
             const SizedBox(height: 8),
+            if (_submitError != null)
+              Container(
+                margin: const EdgeInsets.only(bottom: 10),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: AppColors.danger.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: AppColors.danger.withValues(alpha: 0.35)),
+                ),
+                child: Text(
+                  '提交没成功：$_submitError\n作答还在本机，可直接再点一次「提交测试」。',
+                  style: const TextStyle(fontSize: 12.5, height: 1.55, color: AppColors.danger),
+                ),
+              ),
             SizedBox(
               height: 50,
               child: FilledButton(

@@ -87,8 +87,8 @@ void main() {
     final legal = _read('lib/screens/legal_screen.dart');
     // 应用内更新会下载安装包，不只是「查一次版本号」
     expect(legal.contains('下载安装包'), isTrue);
-    // 网页版朗读会请求部署它的那台服务
-    expect(legal.contains('部署它的那台服务'), isTrue);
+    // 网页版朗读会请求部署它的那台服务（D203 起改写为「部署这个网页的那台服务」）
+    expect(legal.contains('部署这个网页的那台服务'), isTrue);
     expect(legal.contains('除这两类之外不产生任何网络请求'), isFalse,
         reason: '这句话把网页版朗读排除在外，是假承诺');
   });

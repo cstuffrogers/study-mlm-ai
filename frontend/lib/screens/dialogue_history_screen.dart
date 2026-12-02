@@ -29,6 +29,8 @@ class DialogueHistoryScreen extends StatefulWidget {
 
 class _DialogueHistoryScreenState extends State<DialogueHistoryScreen> {
   bool _loading = true;
+  /// 读本机会话失败时留原因：不加这一条，`_load()` 抛错就只剩一直转圈。
+  String? _error;
   List<Map<String, dynamic>> _list = const [];
   /// 窄屏下「已进到哪一段会话」；宽屏忽略它，用 _selectedId。
   String? _openId;
@@ -41,15 +43,29 @@ class _DialogueHistoryScreenState extends State<DialogueHistoryScreen> {
   }
 
   Future<void> _load() async {
-    setState(() => _loading = true);
-    await LocalDb.ensure();
-    final docs = LocalDb.dialogues.values
-        .whereType<Map>()
-        .map((e) => Map<String, dynamic>.from(e))
-        .toList();
-    // 最近更新在前
-    docs.sort((a, b) =>
-        '${b['updated_at'] ?? ''}'.compareTo('${a['updated_at'] ?? ''}'));
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    final List<Map<String, dynamic>> docs;
+    try {
+      await LocalDb.ensure();
+      docs = LocalDb.dialogues.values
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
+      // 最近更新在前
+      docs.sort((a, b) =>
+          '${b['updated_at'] ?? ''}'.compareTo('${a['updated_at'] ?? ''}'));
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = '$e';
+        _list = const [];
+        _loading = false;
+      });
+      return;
+    }
     if (!mounted) return;
     setState(() {
       _list = docs;
@@ -164,6 +180,22 @@ class _DialogueHistoryScreenState extends State<DialogueHistoryScreen> {
   /// 实际布局宽度不一致（测试/分屏场景下曾导致点列表项没反应）。
   Widget _listPane(String? selectedId, {required bool wide}) {
     if (_loading) return const Center(child: CircularProgressIndicator());
+    if (_error != null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Icon(Icons.cloud_off_rounded, size: 44, color: AppColors.ink400),
+            const SizedBox(height: 12),
+            Text('会话记录没能读出来：$_error',
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 13, color: AppColors.ink500)),
+            const SizedBox(height: 10),
+            OutlinedButton(onPressed: _load, child: const Text('重试')),
+          ]),
+        ),
+      );
+    }
     if (_list.isEmpty) {
       return const Center(
         child: Padding(
