@@ -134,3 +134,25 @@ def test_joint_government_caution_is_consistent():
     body = next(iter(cautions.values()))
     for kw in ("43 段", "节选", "毛选版", "一字未改"):
         assert kw in body, f"《论联合政府》的 caution 少了实测信息「{kw}」：{body[:80]}"
+
+_QUOTED = re.compile(r"[「『“]([^」』”]{1,})[」』”]")
+
+
+def test_how_to_use_has_no_fake_quotes():
+    """第三层：`how_to_use` 里的引号也不许冒充原文。
+
+    `intro` / `points` 的假引号清完后，`how_to_use` 一路没人查 —— 实扫 240 条里
+    216 处引号包着术语与结构式（「实践—认识—再实践」「手稿 → 本章」「体系收拢」），
+    读者照着引号去原文里找，一个字也找不到。现全部去引号，只保留 13 处确实照录
+    原文（能在本馆原文里逐字搜到）的引用。守的是「剩下的引号必须够长、像一句话」。
+    """
+    bad = []
+    for sid, ext in _entries():
+        for m in _QUOTED.finditer(ext.get("how_to_use") or ""):
+            inner = m.group(1)
+            if len(_HAN.findall(inner)) < 8 and "、" not in inner:
+                bad.append((sid, ext["title"][:24], inner))
+    assert not bad, (
+        "how_to_use 里还有短引号（多半是术语/公式被加了引号，应去引号）：\n"
+        + "\n".join(f"  {s} 《{t}》 「{q}」" for s, t, q in bad)
+    )

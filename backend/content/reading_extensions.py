@@ -1156,6 +1156,127 @@ def _d189_strip_nonverbatim_quotes() -> None:
 _d189_strip_nonverbatim_quotes()
 del _d189_strip_nonverbatim_quotes, _D189_QUOTE_STRIP
 
+_D189_HOWTO_KEEP: dict[str, set[str]] = {
+    # how_to_use 里少数几处确实是照录原文的引号（≥8 汉字且能在本馆原文里逐字搜到），保留
+    'sec_A_06': {'不是意识决定生活，而是生活决定意识'},
+    'sec_A_08': {'资本主义积累的一般规律', '关于生产劳动和非生产劳动的理论'},
+    'sec_B_01': {
+        '中国完全是个无产阶级的国',
+        '革命军队必须与无产阶级一起推翻资本家阶级的政权',
+        '以无产阶级革命军队推翻资产阶级，由劳动阶级重建国家',
+        '不同其他党派建立任何关系',
+        '共产主义者的理想',
+    },
+    'sec_B_08': {'持久战中的速决战', '有理、有利、有节'},
+    'sec_C_06': {'公共食堂，公共洗濯场'},
+    'sec_C_07': {'新民主主义的文化', '属于劳动人民的知识分子'},
+}
+
+
+def _d189_strip_how_to_use_quotes() -> None:
+    """D189：how_to_use 里的引号绝大多数是「怎么读」的概括，不是原文照录。
+
+    `intro` / `points` 的假引号由 `_D189_QUOTE_STRIP` 逐条清掉了，但
+    `how_to_use` 一路没人查 —— 实扫 240 条里有 216 处引号包着术语、公式、
+    结构式（「实践—认识—再实践」「手稿 → 本章」「体系收拢」），读者按着
+    引号去原文里找，一个字也找不到。这里统一去引号，内容一字不改；
+    相邻两段被去引号时补顿号，避免粘成一串。
+    确实照录原文的少数几处列在 `_D189_HOWTO_KEEP` 里，原样保留。
+    """
+    for sid, items in READING_EXTENSIONS.items():
+        keep = _D189_HOWTO_KEEP.get(sid, set())
+        for ext in items:
+            htu = ext.get('how_to_use') or ''
+            if not htu:
+                continue
+            if not any(p[0] in htu for p in _QUOTE_PAIRS_ALL):
+                continue
+            out: list[str] = []
+            i = 0
+            n = len(htu)
+            joined = False
+            while i < n:
+                ch = htu[i]
+                pair = next((p for p in _QUOTE_PAIRS_ALL if p[0] == ch), None)
+                if pair is not None:
+                    j = htu.find(pair[1], i + 1)
+                    if j > i + 1:
+                        inner = htu[i + 1:j]
+                        if inner in keep:
+                            out.append(htu[i:j + 1])
+                            joined = False
+                        else:
+                            if joined:
+                                out.append('、')
+                            out.append(inner)
+                            joined = True
+                        i = j + 1
+                        continue
+                    if j != -1:
+                        out.append(htu[i:j + 1])
+                        joined = False
+                        i = j + 1
+                        continue
+                out.append(ch)
+                joined = False
+                i += 1
+            ext['how_to_use'] = ''.join(out)
+
+
+_d189_strip_how_to_use_quotes()
+del _d189_strip_how_to_use_quotes, _D189_HOWTO_KEEP
+
+_D189_CAUTION_FIXES: list[tuple[str, str]] = [
+    # D189 复查：caution 里的「」大多是原书章标题（本馆 txt 按设计不留标题行，
+    # 所以搜不到不等于编造），只动这几处——引号包的不是书上印着的字，而是
+    # 内部标签、章节序号、书名。
+    ("宜作“历史文本·须对照”读，不作当代普遍结论引用。",
+     "宜作历史文本读，须对照当时的政策条件，不作当代普遍结论引用。"),
+    ("正文“一／二／三”三章及文集注释", "正文三章（一、二、三）及文集注释"),
+    ("与库内“反杜林论（哲学篇）”同版同卷", "与库内《反杜林论》哲学篇同版同卷"),
+    ("文本取自“列宁选集”页，引用请核《列宁选集》第 4 卷。",
+     "文本取自《列宁选集》电子版，引用请核《列宁选集》第 4 卷。"),
+]
+
+
+def _d189_fix_caution_text() -> None:
+    for items in READING_EXTENSIONS.values():
+        for ext in items:
+            cau = ext.get('caution') or ''
+            if not cau:
+                continue
+            new = cau
+            for old, rep in _D189_CAUTION_FIXES:
+                new = new.replace(old, rep)
+            if new != cau:
+                ext['caution'] = new
+
+
+_d189_fix_caution_text()
+del _d189_fix_caution_text, _D189_CAUTION_FIXES
+
+_D189_HOWTO_TEXT_FIXES: list[tuple[str, str]] = [
+    # 去引号后句子的连接词需要补一个（只动连接词，不动内容）
+    ('一个体系可以体系错、内容有救', '一个体系可以体系错而内容有救'),
+]
+
+
+def _d189_fix_how_to_use_text() -> None:
+    for items in READING_EXTENSIONS.values():
+        for ext in items:
+            htu = ext.get('how_to_use') or ''
+            if not htu:
+                continue
+            new = htu
+            for old, rep in _D189_HOWTO_TEXT_FIXES:
+                new = new.replace(old, rep)
+            if new != htu:
+                ext['how_to_use'] = new
+
+
+_d189_fix_how_to_use_text()
+del _d189_fix_how_to_use_text, _D189_HOWTO_TEXT_FIXES
+
 _D189_ENUM_FIXES: list[tuple[str, str]] = [
     # 去掉引号后四个并列项粘连在一起，补回顿号（只动标点，不动字）
     ('纲领前四条直接是目标与手段', '纲领前三条直接是目标与手段'),
