@@ -66,6 +66,10 @@ class _ChapterGuideScreenState extends State<ChapterGuideScreen> {
   String get _scopeTitle => '${_scope['label'] ?? ''}';
   /// 有范围才分开存阅读进度/笔记（范围视图的「第 3 页」与整本的不是同一段）。
   String get _scopeKey => _scopeChapters.isEmpty ? '' : widget.sectionId;
+  /// 本章对应著作的整本信息（来自 source_links.chapter）。
+  Map<String, dynamic> get _chapterMeta =>
+      ((_sourceLinks['chapter'] as Map?) ?? const {}).cast<String, dynamic>();
+
   /// 本章主文之外的配套著作（如本章标题含《实践论》《矛盾论》两部）。
   List<Map<String, dynamic>> get _extraWorks {
     final raw = (_sourceLinks['chapter'] as Map?)?['extra'];
@@ -347,6 +351,82 @@ class _ChapterGuideScreenState extends State<ChapterGuideScreen> {
 
   final GlobalKey _readingKey = GlobalKey();
 
+  /// 打开本章原文。`whole=true` 才是整本（原著库那种读法）。
+  ///
+  /// D183（用户实报「大众哲学还是没有分开」）：这里原先硬编码整本，页面上
+  /// 唯一的书本图标就成了「永远整本」，后端给的范围根本没被用上 ——
+  /// 数据修好了、入口却没接上，等于没修。
+  void _openReader({bool whole = false}) {
+    final scoped = !whole && _scopeChapters.isNotEmpty;
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => WorkReaderScreen(
+          work: _localWork,
+          title: widget.sectionTitle,
+          scopeChapters: scoped ? _scopeChapters : const <String>[],
+          scopeTitle: scoped ? _scopeTitle : '',
+          scopeKey: scoped ? _scopeKey : '',
+        ),
+      ),
+    );
+  }
+
+  /// 右上角「查看原文」：有范围的章节给两级菜单（先给本章，整本仍可读）。
+  Widget _readerEntry() {
+    if (_scopeChapters.isEmpty) {
+      return IconButton(
+        icon: const Icon(Icons.menu_book),
+        tooltip: '看原文全文',
+        onPressed: _openReader,
+      );
+    }
+    final scopeCount = int.tryParse('${_scope['chunk_count']}') ?? 0;
+    final wholeCount = int.tryParse('${_chapterMeta['chunk_count']}') ?? 0;
+    return PopupMenuButton<String>(
+      tooltip: '查看原文',
+      icon: const Icon(Icons.menu_book),
+      onSelected: (v) => _openReader(whole: v == 'whole'),
+      itemBuilder: (_) => [
+        PopupMenuItem<String>(
+          value: 'scope',
+          child: _readerMenuItem(
+            icon: Icons.menu_book_rounded,
+            title: '读本章原文',
+            subtitle: '$_scopeTitle'
+                '${scopeCount > 0 ? '（$scopeCount 段）' : ''}',
+          ),
+        ),
+        PopupMenuItem<String>(
+          value: 'whole',
+          child: _readerMenuItem(
+            icon: Icons.library_books_rounded,
+            title: '读整本原文',
+            subtitle: '《$_localWork》全书'
+                '${wholeCount > 0 ? '，$wholeCount 段' : ''}',
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _readerMenuItem(
+      {required IconData icon,
+      required String title,
+      required String subtitle}) {
+    return ListTile(
+      dense: true,
+      contentPadding: EdgeInsets.zero,
+      leading: Icon(icon, size: 20, color: AppColors.brand),
+      title: Text(title,
+          style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700)),
+      subtitle: Text(subtitle,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontSize: 11.5)),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     // 面板构造时捕获锚点快照：点击 chip 触发选区清空后，onAsk 仍拿到这段文本。
@@ -360,20 +440,7 @@ class _ChapterGuideScreenState extends State<ChapterGuideScreen> {
           overflow: TextOverflow.ellipsis,
         ),
         actions: [
-          if (_localWork.isNotEmpty)
-            IconButton(
-              icon: const Icon(Icons.menu_book),
-              tooltip: '看原文全文',
-              onPressed: () => Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => WorkReaderScreen(
-                    work: _localWork,
-                    title: widget.sectionTitle,
-                  ),
-                ),
-              ),
-            ),
+          if (_localWork.isNotEmpty) _readerEntry(),
         ],
       ),
       body: AuroraBackground(
@@ -1363,10 +1430,18 @@ fontFamily: 'Deng',
                 onPressed: () => Navigator.of(context).push(
                   MaterialPageRoute(
                     builder: (_) =>
-                        WorkReaderScreen(work: localWork, title: title,
-                            scopeChapters: _scopeChapters,
-                            scopeTitle: _scopeTitle,
-                            scopeKey: _scopeKey),
+                        WorkReaderScreen(
+                            work: localWork,
+                            title: title,
+                            // 本章范围只对「本章主著作」成立；延伸阅读指向别的书
+                            // （如《矛盾论》）时套用本章章名会裁错书。
+                            scopeChapters: localWork == _localWork
+                                ? _scopeChapters
+                                : const <String>[],
+                            scopeTitle:
+                                localWork == _localWork ? _scopeTitle : '',
+                            scopeKey:
+                                localWork == _localWork ? _scopeKey : ''),
                   ),
                 ),
               ),

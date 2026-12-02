@@ -112,8 +112,8 @@ void main() {
           RegExp(r'「([^」]{2,20})」').firstMatch(exp);
       final name = m?.group(1) ?? '这一原理';
       final good = isOpen
-          ? '例如，${name}在实际工作中处处可见：因为${name}讲的是客观规律，'
-              '所以办事必须按它来，这体现了${name}的要求。$exp'
+          ? '例如，$name在实际工作中处处可见：因为$name讲的是客观规律，'
+              '所以办事必须按它来，这体现了$name的要求。$exp'
           : '${src['answer'] ?? 'A'}';
       return {
         'item_id': it['id'],

@@ -66,9 +66,9 @@ void main() {
       for (final sid in ['sec_A_08', 'sec_C_04', 'sec_B_01']) {
         for (final e in section(sid)['extensions'] as List) {
           final m = e as Map;
-          expect(m.containsKey('local_work_chunks'), isTrue, reason: '$sid');
-          expect(m.containsKey('local_work_chars'), isTrue, reason: '$sid');
-          expect(m.containsKey('has_local_text'), isTrue, reason: '$sid');
+          expect(m.containsKey('local_work_chunks'), isTrue, reason: sid);
+          expect(m.containsKey('local_work_chars'), isTrue, reason: sid);
+          expect(m.containsKey('has_local_text'), isTrue, reason: sid);
         }
       }
     });
