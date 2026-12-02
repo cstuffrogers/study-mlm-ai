@@ -1,5 +1,6 @@
 // 离线暂存队列 + 同步控制器（NFR-004 / D7）
 // 服务端权威：在线时直接上报进度；离线时本地暂存，恢复连接或进入页面时批量合并。
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -56,6 +57,22 @@ class SyncController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// 队列读写必须**串行**（D197）。
+  ///
+  /// `reportProgress` 是「读队列 → 追加 → 整篇写回」，`flush` 是「读队列 → 上报
+  /// → 写回剩下的」。两者交错就会出两类事故：
+  ///  ① 同一条事件被上报两次 —— 服务端掌握度/作答流重记账；
+  ///  ② `flush` 用启动时的旧快照覆盖队列 —— 上报期间用户新产生的事件被抹掉，
+  ///     而且用户看到的是「已同步」，根本不知道丢了。
+  Future<void> _lockTail = Future<void>.value();
+
+  Future<T> _serialized<T>(Future<T> Function() body) {
+    final done = Completer<void>();
+    final prev = _lockTail;
+    _lockTail = done.future;
+    return prev.then((_) => body()).whenComplete(done.complete);
+  }
+
   /// 清空离线待同步队列（重置学习进度时调用，避免重置前的旧事件回灌覆盖）。
   static Future<void> clearQueue() async {
     try {
@@ -84,18 +101,22 @@ class SyncController extends ChangeNotifier {
       if (rejected is int && rejected > 0) {
         // 服务端拒收（章节不存在 / 路线不认识）→ 与离线同待遇：留在队列重试，
         // 不能回一句「已同步」把这条进度悄悄吞掉。
-        final q = await _loadQueue();
-        q.add(ev);
-        await _saveQueue(_trimQueue(q));
+        await _serialized(() async {
+          final q = await _loadQueue();
+          q.add(ev);
+          await _saveQueue(_trimQueue(q));
+        });
         _message = '服务端未接受这条进度，已暂存 $_pending 条待重试';
       } else {
         _message = '已同步';
       }
       notifyListeners();
     } catch (_) {
-      final q = await _loadQueue();
-      q.add(ev);
-      await _saveQueue(_trimQueue(q));
+      await _serialized(() async {
+        final q = await _loadQueue();
+        q.add(ev);
+        await _saveQueue(_trimQueue(q));
+      });
       _online = false;
       _message = '当前离线，已暂存 $_pending 条进度，恢复后自动同步';
       notifyListeners();
@@ -146,7 +167,19 @@ class SyncController extends ChangeNotifier {
   ///    整批用默认 route_A 发上去会把进度写到错的路线；
   ///  · 服务端回 `skipped` 的事件**不能跟着整队一起清掉**（静默丢失），
   ///    带 tries 留在队列重试，满 3 次才丢弃并在文案里说清楚。
-  Future<void> flush() async {
+  Future<void> flush() {
+    // 并发守卫：首页启动、SyncNotice 重试、pullAnchor 都会调 flush，
+    // 同一批事件被并行上报 = 服务端重复记账。后来的调用直接复用同一次上报。
+    final running = _inflight;
+    if (running != null) return running;
+    final f = _serialized(_flushOnce).whenComplete(() => _inflight = null);
+    _inflight = f;
+    return f;
+  }
+
+  Future<void>? _inflight;
+
+  Future<void> _flushOnce() async {
     final q = await _loadQueue();
     if (q.isEmpty) return;
     final byRoute = <String, List<Map<String, dynamic>>>{};
