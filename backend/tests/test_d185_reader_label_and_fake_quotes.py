@@ -28,7 +28,7 @@ from pathlib import Path
 
 import pytest
 
-from content.chapter_content import guide_for
+from content.chapter_content import CHAPTER_GUIDES, guide_for
 from content.reading_extensions import READING_EXTENSIONS
 from services import content_provider as cp
 
@@ -42,6 +42,9 @@ _QUOTE = re.compile(r"[「『“\"]([^」』”\"]{4,})[」』”\"]")
 
 def _norm(s: str) -> str:
     return _PUNCT.sub("", _FOOTNOTE.sub("", s or ""))
+
+
+CHAPTER_GUIDE_IDS = tuple(CHAPTER_GUIDES)
 
 
 def _quiz_items() -> list[dict]:
@@ -172,3 +175,83 @@ def test_capital_volume_one_entries_have_their_own_intro():
     assert _norm(post["intro"]) != _norm(ch11["intro"]), (
         "「第二版跋」那条的引文又串到「第十一至十三章」那条上了"
     )
+
+
+# ── 6. 导读与题库里的引号，逐条按「全库能不能搜到」核 ───────────────────
+_CORPUS_CACHE: dict[str, list[str]] = {}
+
+
+def _flat_corpus() -> list[str]:
+    if not _CORPUS_CACHE:
+        _CORPUS_CACHE["all"] = [
+            _norm(c.get("text") or "") for w in cp.works() for c in cp.reading_chunks(w)
+        ]
+    return _CORPUS_CACHE["all"]
+
+
+_ELLIPSIS = re.compile(r"…+|\.{3,}")
+
+# 「查看原文」是按钮名字，不是原著里的话
+_UI_LABELS = frozenset({"查看原文"})
+
+
+def _quote_found(quote: str) -> bool:
+    parts = [_norm(p) for p in _ELLIPSIS.split(quote) if _norm(p)]
+    if not parts:
+        return True
+    flat = _flat_corpus()
+    return all(any(p in t for t in flat) for p in parts)
+
+
+def _walk_strings(obj, path: list[str], out: list[tuple[str, str]]) -> None:
+    if isinstance(obj, dict):
+        for k, v in obj.items():
+            _walk_strings(v, path + [k], out)
+    elif isinstance(obj, list):
+        for i, v in enumerate(obj):
+            _walk_strings(v, path + [str(i)], out)
+    elif isinstance(obj, str):
+        out.append(("·".join(path), obj))
+
+
+def test_guide_quotes_all_exist_in_the_library():
+    bad: list[str] = []
+    for sids in (CHAPTER_GUIDE_IDS,):
+        for sid in sids:
+            rows: list[tuple[str, str]] = []
+            _walk_strings(guide_for(sid) or {}, [sid], rows)
+            for path, s in rows:
+                for m in _QUOTE.finditer(s):
+                    q = m.group(1)
+                    if q in _UI_LABELS:
+                        continue
+                    if not _quote_found(q):
+                        bad.append(f"{path} → 「{q[:36]}」")
+    assert not bad, "导读里的引号在全库原文里搜不到：\n" + "\n".join(bad)
+
+
+# 引文口径（D185）：整句 ≥18 字、每段 ≥8 字才算「引用原话」。
+# 阈值再放宽会把知识点名（如「唯物论与唯心论两大阵营」）当成引文，噪声比信号多。
+# `q_app_practice` 引的是题目自己编的“某同学说……”错例，不是原著原话。
+_QUOTE_MIN_TOTAL = 18
+_QUOTE_MIN_PART = 8
+_NOT_ORIGINAL_QUOTES = frozenset({"q_app_practice"})
+
+
+def test_quiz_long_quotes_exist_in_the_library():
+    bad: list[str] = []
+    for it in _quiz_items():
+        if it["id"] in _NOT_ORIGINAL_QUOTES:
+            continue
+        for key, val in it.items():
+            if not isinstance(val, str):
+                continue
+            for m in _QUOTE.finditer(val):
+                parts = [_norm(p) for p in _ELLIPSIS.split(m.group(1)) if _norm(p)]
+                if not parts or len("".join(parts)) < _QUOTE_MIN_TOTAL:
+                    continue
+                if not all(len(p) >= _QUOTE_MIN_PART for p in parts):
+                    continue
+                if not all(any(p in t for t in _flat_corpus()) for p in parts):
+                    bad.append(f"{it['id']}.{key} → 「{m.group(1)[:36]}」")
+    assert not bad, "题库里的长引文在原文里搜不到：\n" + "\n".join(bad)

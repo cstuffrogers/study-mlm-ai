@@ -55,5 +55,25 @@ void main() {
       expect(hint, contains('本条只读'));
       expect(hint, contains('逐段往后翻'));
     });
+
+    test('定位提示不许断言「原文没有章标题」', () {
+      // 《中国职工运动简史》确实有章标题（只是正文与附录章号撞了才没裁），
+      // 统一写「不带章标题的节选本」等于对那本书说谎。只说怎么做。
+      for (final line in hint.split('\n')) {
+        final code = line.trim();
+        if (code.startsWith('//')) continue;
+        expect(code.contains('不带章标题'), isFalse, reason: code);
+      }
+    });
+  });
+
+  group('更新日志', () {
+    test('发出去的更新说明也不许承诺搜索', () {
+      final changelog = _src('lib/config/changelog.dart');
+      for (final line in changelog.split('\n')) {
+        expect(line.contains('搜索'), isFalse,
+            reason: '更新日志是读者可见文案：$line');
+      }
+    });
   });
 }

@@ -40,13 +40,17 @@ String extensionScopeHint(int chunks, int scopeChunks, String label) {
   return '$head$tail${scopeChunks > 0 ? '（$scopeChunks 段）' : ''}，打开即从那里开始。';
 }
 
-/// 标题写了章号、但原文里没有可依的章标题（节选本）时的提示。
+/// 标题写了章号、但范围裁不了（原文没有章标题可依 / 同名章标题出现两次）时的提示。
 ///
 /// 「本馆原文共 330 段；本条只读第六章、第九章，打开后请逐段往后翻找。」
-/// D185：原文阅读器没有全文搜索，别把“搜索第X章”写进提示。
+///
+/// D185：
+/// - 原文阅读器没有全文搜索，删掉了「可搜索『第X章』定位」那句假承诺；
+/// - 也不能断言「原文是不带章标题的节选本」——《中国职工运动简史》确实有章标题，
+///   只是正文与附录章号撞了才没裁，那样写等于对这本书说谎。只说怎么做，
+///   不解释为什么（读者不需要知道我们内部的裁不了原因）。
 String extensionLocateHint(int chunks, String chapters) {
   final list = chapters.trim();
   final tail = list.isEmpty ? '' : '；本条只读$list';
-  return '本馆原文共 $chunks 段$tail——原文是不带章标题的节选本，'
-      '打开后请逐段往后翻找。';
+  return '本馆原文共 $chunks 段$tail，打开后请逐段往后翻找。';
 }
