@@ -35,7 +35,7 @@
         "辩证法与形式逻辑的分歧"
       ],
       "answer": "A",
-      "explanation": "艾思奇先承认世界观种类复杂（悲观主义、宿命论、唯物主义等各有其社会来源），随后指出：如果更深刻地来看，各种世界观都可以归结为唯物论和唯心论两种世界观的斗争。B 项只是他举出的具体世界观例子，C、D 不是该书划分两大阵营的口径。",
+      "explanation": "艾思奇先承认世界观种类复杂（悲观主义、宿命论、唯物主义等各有其社会来源），随后指出：如果更深刻地来看，各种世界观都可以归结为唯物论和唯心论两种世界观的斗争。把悲观主义、宿命论这类具体例子当成划分口径，或者拿可知论与不可知论、辩证法与形式逻辑的分歧来代替两大阵营的对立，都不是该书的讲法。",
       "difficulty": 0.4,
       "source_chunk_id": "CH-DZ-033",
       "authority_status": "reviewed",
@@ -77,7 +77,7 @@
         "意识可以脱离物质独立存在"
       ],
       "answer": "A",
-      "explanation": "辩证唯物主义认为物质决定意识（意识是物质的产物和人脑的机能），同时意识具有能动性，能反作用于物质、指导实践改造世界。选项B是唯心主义，C、D割裂或颠倒了二者关系。",
+      "explanation": "辩证唯物主义认为物质决定意识（意识是物质的产物和人脑的机能），同时意识具有能动性，能反作用于物质、指导实践改造世界。说意识决定物质，是唯心主义；说二者互不相干、意识可以脱离物质独立存在，则割裂或颠倒了二者的关系。",
       "difficulty": 0.35,
       "source_chunk_id": "CH-DZ-214",
       "authority_status": "reviewed",
@@ -120,7 +120,7 @@
       "authority_status": "reviewed",
       "exempt_marked": false,
       "trial_only": false,
-      "subjective": false
+      "subjective": true
     },
     {
       "id": "q_a03_1",
@@ -369,7 +369,7 @@
       "authority_status": "reviewed",
       "exempt_marked": false,
       "trial_only": false,
-      "subjective": false,
+      "subjective": true,
       "application": true
     },
     {
@@ -430,7 +430,7 @@
       "authority_status": "reviewed",
       "exempt_marked": false,
       "trial_only": false,
-      "subjective": false,
+      "subjective": true,
       "application": true
     },
     {
@@ -491,7 +491,7 @@
       "authority_status": "reviewed",
       "exempt_marked": false,
       "trial_only": false,
-      "subjective": false,
+      "subjective": true,
       "application": true
     },
     {
@@ -552,7 +552,7 @@
       "authority_status": "reviewed",
       "exempt_marked": false,
       "trial_only": false,
-      "subjective": false,
+      "subjective": true,
       "application": true
     },
     {
@@ -613,7 +613,7 @@
       "authority_status": "reviewed",
       "exempt_marked": false,
       "trial_only": false,
-      "subjective": false,
+      "subjective": true,
       "application": true
     },
     {
@@ -674,7 +674,7 @@
       "authority_status": "reviewed",
       "exempt_marked": false,
       "trial_only": false,
-      "subjective": false,
+      "subjective": true,
       "application": true
     },
     {
@@ -690,7 +690,7 @@
         "它之所以叫辩证唯物主义，是因为它承认思维第一性、存在第二性"
       ],
       "answer": "A",
-      "explanation": "该文开篇即给出定义：辩证唯物主义是马克思列宁主义党的世界观，“其所以叫作辩证唯物主义是因为它对自然界现象的看法、它研究自然界现象的方法、它认识这些现象的方法，是辩证的；而它对自然界现象的解释、它对自然界现象的了解、它的理论，是唯物主义的”。D 项把第一性搞反，C 项把二者割裂，B 项否认它对社会的推广。",
+      "explanation": "该文开篇即给出定义：辩证唯物主义是马克思列宁主义党的世界观，“其所以叫作辩证唯物主义是因为它对自然界现象的看法、它研究自然界现象的方法、它认识这些现象的方法，是辩证的；而它对自然界现象的解释、它对自然界现象的了解、它的理论，是唯物主义的”。把思维当第一性、存在当第二性，是把第一性搞反；把辩证法与唯物主义看作两个互不相干的体系，是把二者割裂；说它只研究自然界，是否认它对社会的推广。",
       "difficulty": 0.4,
       "source_chunk_id": "CH-SDL-001",
       "authority_status": "reviewed",
@@ -732,7 +732,7 @@
         "意识是独立于物质而存在的本原，物质只是意识的外化"
       ],
       "answer": "D",
-      "explanation": "A、B、C 正是斯大林归纳的三项基本特征。D 项把意识抬为本原、把物质降为意识的产物，是典型的唯心主义命题，与该文立场根本相反。",
+      "explanation": "前三项正是斯大林归纳的三项基本特征：世界按其本质说来是物质的、物质第一性意识第二性、世界及其规律完全可以认识。把意识抬为本原、把物质降为意识的产物，是典型的唯心主义命题，与该文立场根本相反。",
       "difficulty": 0.4,
       "source_chunk_id": "CH-SDL-013",
       "authority_status": "reviewed",
@@ -979,7 +979,7 @@
         "它的错误在于否认了经济基础的存在，把一切都归于思想文化"
       ],
       "answer": "A",
-      "explanation": "错误在于把「决定」读成「唯一起作用」。教科书强调社会形态是经济基础与上层建筑的统一，经济基础决定上层建筑，上层建筑又反作用于经济基础；两种基本矛盾相互制约、相互促进。因此思想文化工作不是可有可无，而是参与矛盾解决的必要环节。B 项为错误话术本身，C、D 又把关系颠倒或抹掉。",
+      "explanation": "错误在于把决定作用读成唯一起作用。教科书强调社会形态是经济基础与上层建筑的统一，经济基础决定上层建筑，上层建筑又反作用于经济基础；两种基本矛盾相互制约、相互促进。因此思想文化工作不是可有可无，而是参与矛盾解决的必要环节。说决定作用就意味着被决定者毫无反作用，是错误说法本身；说上层建筑的反作用被高估、经济基础其实并不决定，则把关系颠倒；说经济基础并不存在、一切都归于思想文化，又把关系整个抹掉了。",
       "difficulty": 0.65,
       "source_chunk_id": "CH-DZJX-298",
       "authority_status": "reviewed",
@@ -1059,7 +1059,7 @@
       "authority_status": "reviewed",
       "exempt_marked": false,
       "trial_only": false,
-      "subjective": false
+      "subjective": true
     },
     {
       "id": "q_kn_a00_basic_feyn",
