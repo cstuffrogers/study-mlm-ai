@@ -15,10 +15,11 @@ from content.routes import SECTIONS
 
 EXPECTED_SECTION_COUNT = 32
 
-# A 组：sec_B_04「怎样做一个好的领导者」——精简后保留 4 条核心
+# A 组：sec_B_04「怎样做一个好的领导者」——精简后保留 3 条核心
+# （本章主文《怎样做一个好的领导者》不列入本表：它就是本章正文，列为延伸阅读是零增量的重复条目，
+#   D208 延伸阅读贴题度核查时删除。）
 ZHOU_KEEP = [
     "在白色恐怖下如何健全党的组织工作",
-    "怎样做一个好的领导者",
     "反对官僚主义",
     "关于领导方法的若干问题",
 ]
@@ -46,7 +47,11 @@ def test_section_count_not_inflated():
 def test_b04_no_longer_empty():
     """sec_B_04 此前是唯一的空壳章（local_work 为空且零延伸阅读）。"""
     items = extensions_for("sec_B_04")
-    assert len(items) >= 4, f"sec_B_04 延伸阅读不足: {len(items)}"
+    assert len(items) >= 3, f"sec_B_04 延伸阅读不足: {len(items)}"
+    # 主文不得自列：本章 local_work 与条目 local_work 相同即为重复条目
+    main = next(s["local_work"] for s in SECTIONS if s["id"] == "sec_B_04")
+    assert all(it.get("local_work") != main for it in items), \
+        "sec_B_04 不得把自己本章的主文列为延伸阅读"
     hay = _hay("sec_B_04")
     for kw in ZHOU_KEEP:
         assert kw in hay, f"sec_B_04 缺《{kw}》"
