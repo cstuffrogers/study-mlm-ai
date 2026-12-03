@@ -50,6 +50,19 @@ class ChangelogEntry {
 /// 更新说明正文。**最新版本在最前面。**
 const List<ChangelogEntry> kChangelog = [
   ChangelogEntry(
+    version: '1.5.16',
+    date: '2026-12-03',
+    groups: [
+      ChangelogGroup('修复', [
+        '原文里很多词中间夹着一个空格，读起来是断开的——'
+            '这是纸本书上的着重号（黑体）在转成电子文本时留下的。'
+            '现在这些空格都清掉了；章节标题的序号、人名署名、目录条目的间距'
+            '按原样保留。',
+        '延伸阅读里有一处引文跟原文差了一个空格、在原文里搜不到，已改回原文写法。',
+      ]),
+    ],
+  ),
+  ChangelogEntry(
     version: '1.5.15',
     date: '2026-12-03',
     groups: [
