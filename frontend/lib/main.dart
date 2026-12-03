@@ -5,6 +5,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'offline/data_compat.dart';
 import 'offline/local_db.dart';
 import 'offline/offline_content.dart';
@@ -129,6 +130,16 @@ class MarxismReaderApp extends StatelessWidget {
         title: '唯物 · 马哲精读',
         debugShowCheckedModeBanner: false,
         theme: AppTheme.build(),
+        // D212：Material/Cupertino 自带文案一律用中文。不挂这几个 delegate 时，
+        // AppBar 自动生成的返回键提示是 "Back"、长按原文选中弹出的是
+        // Cut/Copy/Paste、下拉菜单提示是 "Show menu" —— 中文应用里很硆眼。
+        localizationsDelegates: const [
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: const [Locale('zh', 'CN'), Locale('en')],
+        locale: const Locale('zh', 'CN'),
         // 全局字号整体放大约 7%：正文 14→15、说明 12→13 左右。
         // 用 textScaler 而不是逐个改 fontSize，避免各处硬编码字号漏改；
         // 与系统无障碍字号叠加时取较大者，上限 1.25 防止极端值把卡片撑破。
