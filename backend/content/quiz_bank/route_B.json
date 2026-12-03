@@ -1820,6 +1820,153 @@
       "exempt_marked": false,
       "trial_only": false,
       "subjective": true
+    },
+    {
+      "id": "q_b04_cadre_core",
+      "section_id": "sec_B_04",
+      "node_id": "kn_b04_cadre",
+      "type": "concept_discrimination",
+      "stem": "文章开头说，讲领导工作包含上中下各级领导干部，有些同志虽未直接做领导工作，实际上是领导干部。这样说的用意是？",
+      "options": [
+        "只要级别够高，不做实际工作也算领导干部",
+        "领导工作与业务工作对立，做业务就不能做领导",
+        "领导干部只指直接做领导工作的同志，其他人都不算",
+        "领导工作不是少数高级干部的专属，判断标准是实际担任的工作而不是职位名号"
+      ],
+      "answer": "D",
+      "explanation": "原文先说一般干部都有做领导工作可能、多半已经做了领导工作，接着强调以工作为区别，而不是以领导者与被领导者来区别；有些同志虽未直接做领导工作，实际上仍是领导干部。判断标准是实际担任的工作与承担的责任，不是职位名号。",
+      "difficulty": 0.5,
+      "source_chunk_id": "CH-HLDZ-001",
+      "authority_status": "reviewed",
+      "exempt_marked": false,
+      "trial_only": false,
+      "subjective": false
+    },
+    {
+      "id": "q_b06_five_core",
+      "section_id": "sec_B_06",
+      "node_id": "kn_b06_five",
+      "type": "concept_discrimination",
+      "stem": "列宁讲帝国主义五大基本特征时把资本输出单列一条。它和瓜分世界是什么关系？",
+      "options": [
+        "资本输出只是借贷行为，与瓜分世界无关",
+        "资本输出推动垄断同盟先瓜分国内市场、再形成国际卡特尔，最终导致列强直接瓜分世界",
+        "资本输出取代了商品输出，垄断同盟不必再瓜分市场",
+        "瓜分世界发生在资本输出停止之后"
+      ],
+      "answer": "B",
+      "explanation": "原文说垄断同盟首先瓜分国内市场，随着资本输出的增加、国外联系和势力范围极力扩大，这些同盟自然地走向达成世界性协议，形成国际卡特尔；金融资本还导致对世界的直接的瓜分。资本输出因此是通向瓜分世界的一环，不是与之无关的借贷。",
+      "difficulty": 0.6,
+      "source_chunk_id": "CH-DGZY-148",
+      "authority_status": "reviewed",
+      "exempt_marked": false,
+      "trial_only": false,
+      "subjective": false
+    },
+    {
+      "id": "q_b06_monopoly_core",
+      "section_id": "sec_B_06",
+      "node_id": "kn_b06_monopoly",
+      "type": "concept_discrimination",
+      "stem": "列宁用生产集中导致垄断这个结论来反驳什么？",
+      "options": [
+        "自由竞争不是永恒的自然规律，它自身的发展会走向垄断，所以垄断成了现阶段资本主义的一般规律",
+        "垄断是少数资本家道德败坏造成的，与生产集中无关",
+        "实行保护主义还是自由贸易，决定垄断能否产生",
+        "垄断只是暂时的，自由竞争很快会恢复"
+      ],
+      "answer": "A",
+      "explanation": "原文说马克思对资本主义所作的理论和历史的分析，证明了自由竞争产生生产集中，集中发展到一定阶段就导致垄断；各国实行保护主义还是自由贸易，只在垄断组织形式或产生时间上造成非本质差别。所以要反驳的是把自由竞争当成自然规律、宣称马克思主义已被驳倒的说法。",
+      "difficulty": 0.55,
+      "source_chunk_id": "CH-DGZY-035",
+      "authority_status": "reviewed",
+      "exempt_marked": false,
+      "trial_only": false,
+      "subjective": false
+    },
+    {
+      "id": "q_b06_onesided_core",
+      "section_id": "sec_B_06",
+      "node_id": "kn_b06_onesided",
+      "type": "concept_discrimination",
+      "stem": "列宁说，只要资本主义还是资本主义，过剩资本就不会用来提高本国民众的生活水平。理由是什么？",
+      "options": [
+        "落后国家没有工人，资本无处可去只能输出",
+        "本国已经完全没有投资场所，资本被迫外流",
+        "资本输出是慈善行为，用来帮助落后国家发展",
+        "提高本国工人生活水平会降低资本家的利润，资本宁可输出到落后国家去获取高利润"
+      ],
+      "answer": "D",
+      "explanation": "原文说发展的不平衡和民众半饥半饱的生活水平，是这种生产方式的根本的、必然的条件和前提；过剩资本不用于改善本国生活，而输出到资本少、地价贱、工资低、原料便宜的落后国家以提高利润。输出之所以可能，还因为落后国家已被卷入世界市场、铁路等起码条件已经具备。",
+      "difficulty": 0.6,
+      "source_chunk_id": "CH-DGZY-137",
+      "authority_status": "reviewed",
+      "exempt_marked": false,
+      "trial_only": false,
+      "subjective": false
+    },
+    {
+      "id": "q_b08_leadership_core",
+      "section_id": "sec_B_08",
+      "node_id": "kn_b08_leadership",
+      "type": "concept_discrimination",
+      "stem": "列宁把群众、阶级、政党、领袖讲成一条不可分离的链条。这条链条针对的是什么？",
+      "options": [
+        "主张政党必须由领袖集团主持，因而限制了群众的首创性",
+        "用打倒领袖的口号把领袖同阶级、群众对立起来，实际上取消了党对群众的领导",
+        "主张阶级要由政党领导，因而妨碍了群众自己解放自己",
+        "主张群众要划分为阶级，因而忽视了群众的整体性"
+      ],
+      "answer": "B",
+      "explanation": "列宁的链条是：群众划分为阶级，阶级由政党领导，政党由领袖集团主持，四者不可分离。德国左派把领袖同群众、政党同阶级对立起来，喊出打倒领袖的口号，实际取消了无产阶级专政的领导力量，所以是左派幼稚病。",
+      "difficulty": 0.6,
+      "source_chunk_id": "CH-YZB-001",
+      "authority_status": "reviewed",
+      "exempt_marked": false,
+      "trial_only": false,
+      "subjective": false
+    },
+    {
+      "id": "q_b09_investigate_core",
+      "section_id": "sec_B_09",
+      "node_id": "kn_b09_investigate",
+      "type": "concept_discrimination",
+      "stem": "文章开头交代考察方式：三十二天走五县，在乡下和县城召集有经验的农民和农运同志开调查会。他强调这一点，针对的是什么？",
+      "options": [
+        "农民运动本身缺乏理论指导",
+        "调查会只能听干部汇报，不能直接听农民讲",
+        "坐在汉口、长沙听绅士阶级讲道理，所得与实地考察完全相反的那种做法",
+        "三十二天时间太短，材料不足"
+      ],
+      "answer": "C",
+      "explanation": "原文说自己所得的材料颇为不少，许多农运的道理与在汉口、长沙从绅士阶级听得的道理完全相反，许多奇事见所未见、闻所未闻。调查研究的意义正在于第一手材料能推翻二手传闻，而不是坐在城里把现成结论换个人复述。",
+      "difficulty": 0.5,
+      "source_chunk_id": "CH-HN-002",
+      "authority_status": "reviewed",
+      "exempt_marked": false,
+      "trial_only": false,
+      "subjective": false
+    },
+    {
+      "id": "q_b10_method_core",
+      "section_id": "sec_B_10",
+      "node_id": "kn_b10_method",
+      "type": "concept_discrimination",
+      "stem": "毛泽东用有的放矢说明理论联系实际：的指中国革命，矢指马克思列宁主义。按这个比喻，学理论时最关键的一步是什么？",
+      "options": [
+        "先把理论条文背熟，再考虑用在哪里",
+        "只要热情足够，不必系统调查周围环境",
+        "只研究外国革命史，因为理论来自外国",
+        "从中国革命的实际情况出发，到理论里找立场、观点、方法来解决中国革命的问题"
+      ],
+      "answer": "D",
+      "explanation": "原文说要有目的地去研究理论，使理论和中国革命的实际运动结合起来，是为着解决中国革命的理论问题和策略问题而去从它找立场、找观点、找方法的；同时不凭主观想象、不凭一时热情、不凭死的书本，而凭客观事实详细占有材料。背条文、凭热情、只看外国，都射不中这个的。",
+      "difficulty": 0.5,
+      "source_chunk_id": "CH-GZ-015",
+      "authority_status": "reviewed",
+      "exempt_marked": false,
+      "trial_only": false,
+      "subjective": false
     }
   ]
 }

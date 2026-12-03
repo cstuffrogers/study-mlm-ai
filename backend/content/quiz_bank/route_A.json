@@ -2939,6 +2939,174 @@
       "exempt_marked": false,
       "trial_only": false,
       "subjective": true
+    },
+    {
+      "id": "q_a01_practice_core",
+      "section_id": "sec_A_01",
+      "node_id": "kn_a01_practice",
+      "type": "concept_discrimination",
+      "stem": "艾思奇讲，认识和理性知识都要以实际行动做基础。这里的实际行动指的是什么？",
+      "options": [
+        "对客观事物的静观与观察",
+        "内心的反省与体悟",
+        "改变自然、改变社会的实际行动",
+        "书本知识的系统整理"
+      ],
+      "answer": "C",
+      "explanation": "原文把实际行动分成改变自然和改变社会两种，强调它是打破胡桃壳、改变现状的行动；感性和理性认识都要以它为基础，离开它认识就停止不进。静观、反省、整理书本都不是这种行动。",
+      "difficulty": 0.45,
+      "source_chunk_id": "CH-DZ-127",
+      "authority_status": "reviewed",
+      "exempt_marked": false,
+      "trial_only": false,
+      "subjective": false
+    },
+    {
+      "id": "q_a04_reflect_core",
+      "section_id": "sec_A_04",
+      "node_id": "kn_a04_reflect",
+      "type": "concept_discrimination",
+      "stem": "列宁说人的认识不是直线，而是无限地近似于一串圆圈、近似于螺旋的曲线。这句话在反映论上要说明什么？",
+      "options": [
+        "认识是螺旋式上升的过程，会重复而不会回到原点",
+        "只要方法正确，认识可以一次完成",
+        "唯心主义纯粹是胡说，没有任何认识论根源",
+        "认识可以脱离物质世界独立发展"
+      ],
+      "answer": "A",
+      "explanation": "列宁用圆圈和螺旋说明认识是不断深入、近似地复归的曲线；正因为认识走的是曲线，唯心主义才有可能把认识的某一个特征片面夸大、膨胀成神化了的绝对。所以唯心主义错误也有认识论根源，不是纯粹的胡说，而形而上学的唯物主义恰恰不能把辩证法应用于反映论。",
+      "difficulty": 0.6,
+      "source_chunk_id": "CH-ZXBJ-299",
+      "authority_status": "reviewed",
+      "exempt_marked": false,
+      "trial_only": false,
+      "subjective": false
+    },
+    {
+      "id": "q_a06_bourgeois_core",
+      "section_id": "sec_A_06",
+      "node_id": "kn_a06_bourgeois",
+      "type": "concept_discrimination",
+      "stem": "《共产党宣言》既肯定资产阶级创造了巨大生产力，又判定它必然灭亡。这两句话怎么统一？",
+      "options": [
+        "前一句是反讽，宣言其实否认资产阶级的进步作用",
+        "前者是历史事实，后者源于生产社会化与私人占有的基本矛盾",
+        "两者只是修辞上的并列，宣言对资产阶级没有明确判断",
+        "资产阶级被否定是因为它道德堕落，与生产关系无关"
+      ],
+      "answer": "B",
+      "explanation": "宣言说资产阶级在不到一百年的统治中创造的生产力比过去一切世代的总和还要多，同时又指出这个生产方式的社会化生产与私人占有之间的基本矛盾注定它的历史暂时性——肯定历史作用与判定必然灭亡是同一分析的两面，不是反讽，也不是道德评判。",
+      "difficulty": 0.5,
+      "source_chunk_id": "CH-XY-072",
+      "authority_status": "reviewed",
+      "exempt_marked": false,
+      "trial_only": false,
+      "subjective": false
+    },
+    {
+      "id": "q_a07_contradiction_core",
+      "section_id": "sec_A_07",
+      "node_id": "kn_a07_contradiction",
+      "type": "concept_discrimination",
+      "stem": "《德意志意识形态》说生产力和交往形式的矛盾每一次都不免要爆发为革命，同时还采取各种附带形式。这句话要说明什么？",
+      "options": [
+        "思想斗争才是革命的真正基础，经济矛盾只是表面现象",
+        "这个矛盾只在社会主义社会才存在",
+        "阶级冲突、思想斗争、政治斗争都是这一基本矛盾的表现形式，不能拿其中一种充当最终基础",
+        "革命与生产力发展水平无关"
+      ],
+      "answer": "C",
+      "explanation": "原文列举的附带形式是冲突的总和、不同阶级之间的冲突、意识的矛盾、思想斗争、政治斗争等等，并提醒从狭隘观点出发可以把其中一种附带形式抽出来当成革命的基础——那正是要避免的错。最终基础仍是生产力与交往形式的矛盾。",
+      "difficulty": 0.55,
+      "source_chunk_id": "CH-DYZT-096",
+      "authority_status": "reviewed",
+      "exempt_marked": false,
+      "trial_only": false,
+      "subjective": false
+    },
+    {
+      "id": "q_a08_accumulation_core",
+      "section_id": "sec_A_08",
+      "node_id": "kn_a08_accumulation",
+      "type": "concept_discrimination",
+      "stem": "《资本论》讲资本集中时说，一个资本家手里的大量增长，是因为它在许多人手里丧失了。这句话要说明资本集中的什么特点？",
+      "options": [
+        "集中靠剩余价值资本化，随积累同步扩大",
+        "集中只是已经存在的资本在分配上发生变化，不受社会财富绝对增长的限制",
+        "集中能无中生有地创造出新的资本",
+        "集中只发生在股份公司，与资本量无关"
+      ],
+      "answer": "B",
+      "explanation": "原文把集中和积聚、积聚区分开：集中仅仅以已经存在的并且执行职能的资本在分配上的变化为前提，所以它的作用范围不受社会财富的绝对增长或积累的绝对界限的限制——一处的增长就是另一处的丧失。",
+      "difficulty": 0.65,
+      "source_chunk_id": "CH-ZBL-908",
+      "authority_status": "reviewed",
+      "exempt_marked": false,
+      "trial_only": false,
+      "subjective": false
+    },
+    {
+      "id": "q_a09_state_core",
+      "section_id": "sec_A_09",
+      "node_id": "kn_a09_state",
+      "type": "concept_discrimination",
+      "stem": "马克思在总结巴黎公社经验时说，中央集权政府进行压迫所凭借的力量是军队、政治警察和官僚机构。这句话的结论是什么？",
+      "options": [
+        "只要换掉掌握军队、警察和官僚机构的人，国家性质就会改变",
+        "这三样力量只存在于中央集权国家，联邦制国家没有",
+        "旧国家机器的压迫职能主要靠这三样常备力量实现，所以革命必须打碎它而不是接收它",
+        "国家能否中立取决于军队是否政治中立"
+      ],
+      "answer": "C",
+      "explanation": "原文说这支由拿破仑建立、后来每届新政府都乐于接过去用以反对自己敌人的力量，在一切地方都必须消除，就像在巴黎已经消除那样。既然压迫职能靠这三样常备力量实现，结论就是打碎旧国家机器，而不是换个掌握者继续使用它。",
+      "difficulty": 0.55,
+      "source_chunk_id": "CH-FLNZ-020",
+      "authority_status": "reviewed",
+      "exempt_marked": false,
+      "trial_only": false,
+      "subjective": false
+    },
+    {
+      "id": "q_a11_dialectic_core",
+      "section_id": "sec_A_11",
+      "node_id": "kn_a11_dialectic",
+      "type": "concept_discrimination",
+      "stem": "恩格斯说，黑格尔凡是现实的都是合理的这个命题，由于辩证法本身就转化为凡是现存的、都是应当灭亡的。这个转化说明什么？",
+      "options": [
+        "黑格尔本来主张现存的一切永远合理，恩格斯把他的话反了过来",
+        "这个命题只在自然界成立，在历史领域不成立",
+        "转化的原因是黑格尔晚年改变了政治立场",
+        "辩证法认为一切现实的东西在发展中都会丧失必然性，所以现存的都注定要灭亡"
+      ],
+      "answer": "D",
+      "explanation": "在黑格尔那里，现实性并不是一切现存的东西都固有的属性，而是带有必然性。发展的进程使以前一切现实的东西丧失必然性，由新的、富有生命力的东西代替，于是同一命题推出凡是现存的都是应当灭亡的——这正是黑格尔方法中批判的、革命的一面，与他保守的体系相冲突。",
+      "difficulty": 0.6,
+      "source_chunk_id": "CH-FEBH-011",
+      "authority_status": "reviewed",
+      "exempt_marked": false,
+      "trial_only": false,
+      "subjective": false
+    },
+    {
+      "id": "q_a12_communism_core",
+      "section_id": "sec_A_12",
+      "node_id": "kn_a12_communism",
+      "type": "concept_discrimination",
+      "stem": "《1844年经济学哲学手稿》说，自我异化的扬弃同自我异化走的是同一条道路。据此，共产主义作为异化的积极扬弃意味着什么？",
+      "options": [
+        "共产主义是从私有财产的内在矛盾中生长出来的现实运动，不是从外面否定私有财产",
+        "共产主义主张退回到私有财产出现之前的原始状态",
+        "共产主义只需在观念上消除异化，不必触动私有财产",
+        "共产主义就是让私有财产普遍化，人人成为私有者"
+      ],
+      "answer": "A",
+      "explanation": "原文明说共产主义是扬弃私有财产的积极表现，起先它是作为普遍的私有财产出现的，是从私有财产的普遍性来看私有财产关系。所以它是从私有财产自身的矛盾里长出来的运动，带着私有财产创造的全部成果，既不是退回原始状态，也不是只在观念上取消。",
+      "difficulty": 0.65,
+      "source_chunk_id": "CH-SG-239",
+      "authority_status": "reviewed",
+      "exempt_marked": false,
+      "trial_only": false,
+      "subjective": false
     }
   ]
 }

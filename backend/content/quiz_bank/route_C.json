@@ -1657,6 +1657,90 @@
       "exempt_marked": false,
       "trial_only": false,
       "subjective": true
+    },
+    {
+      "id": "q_c05_universality_core",
+      "section_id": "sec_C_05",
+      "node_id": "kn_c05_universality",
+      "type": "concept_discrimination",
+      "stem": "毛泽东说，承认对立统一规律是一回事，应用这个规律去观察问题和处理问题又是一回事。他指出的不应用这个规律的典型表现是？",
+      "options": [
+        "不敢公开承认人民内部还存在矛盾，在矛盾面前缩手缩脚",
+        "认为统一和斗争同等重要，不分主次",
+        "认为矛盾只存在于自然界，不存在于人的思想中",
+        "认为解决矛盾只能靠外力，不能靠内部调整"
+      ],
+      "answer": "A",
+      "explanation": "原文说许多人不敢公开承认我国人民内部还存在着矛盾，不承认社会主义社会还有矛盾，因而在矛盾面前缩手缩脚、处于被动地位；正确做法是在不断正确处理和解决矛盾的过程中，使社会主义社会内部的统一和团结日益巩固。",
+      "difficulty": 0.55,
+      "source_chunk_id": "CH-LM-015",
+      "authority_status": "reviewed",
+      "exempt_marked": false,
+      "trial_only": false,
+      "subjective": false
+    },
+    {
+      "id": "q_c05_basesuper_core",
+      "section_id": "sec_C_05",
+      "node_id": "kn_c05_basesuper",
+      "type": "concept_discrimination",
+      "stem": "社会主义社会的基本矛盾与旧社会的相比，根本不同在哪里？",
+      "options": [
+        "矛盾已经不存在，只是观念上没有认清",
+        "矛盾的性质相同，只是解决得更快",
+        "矛盾的性质不同：它不是对抗性的，可以经过社会主义制度自身的调整不断得到解决",
+        "矛盾双方已经统一，不再有斗争"
+      ],
+      "answer": "C",
+      "explanation": "原文说基本的矛盾仍然是生产关系和生产力、上层建筑和经济基础的矛盾，但社会主义社会的这些矛盾同旧社会的相比具有根本不同的性质和情况：社会主义生产关系能够容许生产力以旧社会所没有的速度迅速发展，矛盾可以经调整不断解决，而不是对抗性的。",
+      "difficulty": 0.55,
+      "source_chunk_id": "CH-LM-017",
+      "authority_status": "reviewed",
+      "exempt_marked": false,
+      "trial_only": false,
+      "subjective": false
+    },
+    {
+      "id": "q_c06_origin_core",
+      "section_id": "sec_C_06",
+      "node_id": "kn_c06_origin",
+      "type": "concept_discrimination",
+      "stem": "恩格斯说，个体婚制是同奴隶制和私有制一起，开辟了一个一直继续到今天的时代。这句话要说明什么？",
+      "options": [
+        "一夫一妻制是男女和好、两性平等的产物",
+        "私有制产生在阶级对立之后，二者没有共同起源",
+        "个体婚制只与家庭内部关系有关，与私有制和阶级无关",
+        "最初的一夫一妻制家庭是作为女性被男性奴役出现的，最初的阶级压迫与男性对女性的压迫同时发生"
+      ],
+      "answer": "D",
+      "explanation": "原文明确否定个体婚制是作为男女之间的和好出现的，说它恰恰是作为女性被男性奴役、作为两性冲突的宣告出现的；在历史上出现的最初的阶级对立，是同个体婚制下的夫妻间对抗的发展同时发生的。所以分析家庭形式是理解私有制、阶级和国家起源的入口。",
+      "difficulty": 0.6,
+      "source_chunk_id": "CH-JT-121",
+      "authority_status": "reviewed",
+      "exempt_marked": false,
+      "trial_only": false,
+      "subjective": false
+    },
+    {
+      "id": "q_c07_popularize_core",
+      "section_id": "sec_C_07",
+      "node_id": "kn_c07_popularize",
+      "type": "concept_discrimination",
+      "stem": "在延安文艺座谈会上，毛泽东说对工农兵第一步需要的还不是锦上添花，而是雪中送炭。这直接说明什么？",
+      "options": [
+        "在当时条件下普及工作比提高工作更迫切，轻视普及是错误的",
+        "提高工作没有必要，只需要普及",
+        "工农兵不需要文艺作品，只需要识字课本",
+        "普及与提高是两件互不相干的任务"
+      ],
+      "answer": "A",
+      "explanation": "原文说工农兵由于长时期受封建阶级和资产阶级统治，不识字、无文化，迫切要求一个普遍的启蒙运动，所以目前条件下普及工作的任务更为迫切，轻视和忽视普及的态度是错误的；提高则要沿着工农兵自己前进的方向去提高，两者是辩证统一的两项任务。",
+      "difficulty": 0.5,
+      "source_chunk_id": "CH-YA-020",
+      "authority_status": "reviewed",
+      "exempt_marked": false,
+      "trial_only": false,
+      "subjective": false
     }
   ]
 }

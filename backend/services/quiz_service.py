@@ -109,6 +109,18 @@ def _stem_key(it: QuizItem) -> str:
     return "".join((it.stem or "").split())
 
 
+# 生成式「模板题」的题干句式：四段真实定义里挑出属于「X」的那一条（D176 保留的唯一
+# 客观题档，见 content/expand_quiz_bank.py）。它不该被删 —— 知识点没有手写题时还要靠它
+# 兜底；但读者连着两次做同一章会撞见同一句式，所以组内排序把它压到最后（D213）。
+# 注意别用 ^ 锚定：有两条是带「（社会主义建设视角）」前缀的同一种句式。
+_FORMULA_STEM = re.compile(r"关于「.+」，下列说法正确的是？$")
+
+
+def is_formula_item(it: QuizItem) -> bool:
+    """是否为生成式模板题（题干是「关于「X」，下列说法正确的是？」固定句式）。"""
+    return bool(_FORMULA_STEM.search((it.stem or "").strip()))
+
+
 async def _recent_item_ids(user_id: str, section_id: str, last_tests: int = 2) -> set[str]:
     """同一章最近两次做过的题号：重考时优先换一批，不再原样重复（D169）。"""
     async with session_scope() as s:
@@ -155,12 +167,15 @@ def _select_items(items: list[QuizItem], exclude_ids: set[str] | None = None,
     nodes = order[:QUIZ_SIZE_MAX]
     rnd = random.Random(seed)
 
-    # 组内排序：没做过的在前 → 客观题优先 → 题型优先；同档变体用 seed 轮换
+    # 组内排序：手写题优先 → 没做过的在前 → 客观题优先 → 题型优先；同档变体用 seed 轮换。
+    # 「手写题优先」必须在 exclude 之前（D213）：同一知识点既有手写题又有模板题时，
+    # 宁可重做那道手写题，也不要给用户换一道「关于「X」，下列说法正确的是？」。
     ranked: dict[str, list[QuizItem]] = {}
     for key in nodes:
         cands = list(groups[key])
         rnd.shuffle(cands)
-        cands.sort(key=lambda it: (1 if it.id in exclude else 0, _type_rank(it)))
+        cands.sort(key=lambda it: (1 if is_formula_item(it) else 0,
+                                   1 if it.id in exclude else 0, _type_rank(it)))
         ranked[key] = cands
 
     # 拓展名额：费曼自述题**每卷必出**（它是「能不能用自己的话讲清」的唯一信号），

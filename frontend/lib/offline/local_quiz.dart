@@ -107,11 +107,21 @@ class LocalQuiz {
   static String _stemKey(Map<String, dynamic> it) =>
       '${it['stem'] ?? ''}'.replaceAll(RegExp(r'\s+'), '').trim();
 
+  /// 生成式「模板题」的题干句式：四段真实定义里挑出属于「X」的那一条（D176 保留的
+  /// 唯一客观题档，见 `backend/content/expand_quiz_bank.py`）。它不该被删 —— 知识点
+  /// 没有手写题时还要靠它兜底；但同一章重考会撞见同一句式，所以组内排序压到最后（D213）。
+  /// 不要用 ^ 锚定：有两条是带（社会主义建设视角）前缀的同一种句式。
+  static final RegExp _formulaStem = RegExp(r'关于「.+」，下列说法正确的是？$');
+
+  /// 是否为生成式模板题（题干是「关于「X」，下列说法正确的是？」固定句式）。
+  static bool isFormulaItem(Map<String, dynamic> it) =>
+      _formulaStem.hasMatch('${it['stem'] ?? ''}'.trim());
+
   /// 一个知识点只出一道（D176）。
   ///
   /// ① 题干重复的只留一条，按 [nodeKey] 分组，每个知识点只出一道；
-  /// ② 组内：没做过的在前（[excludeIds] = 最近两次做过的题），客观题优先，
-  ///    [seed] 让同一组的变体轮换；
+  /// ② 组内：手写题优先（模板题压到最后），没做过的在前（[excludeIds] = 最近两次
+  ///    做过的题），客观题优先，[seed] 让同一组的变体轮换；
   /// ③ 题量 = 本章知识点数（上限 `quiz_size_max`），不再凑到 8 题。
   static List<Map<String, dynamic>> selectItems(
     List<Map<String, dynamic>> items, {
@@ -138,7 +148,9 @@ class LocalQuiz {
     final nodes = order.take(maxSize).toList();
     final rnd = math.Random(seed);
 
-    // ② 组内排序：没做过的在前 → 客观题优先 → 题型优先；同档变体用 seed 轮换
+    // ② 组内排序：手写题优先 → 没做过的在前 → 客观题优先 → 题型优先；同档变体用
+    // seed 轮换。「手写题优先」必须排在 exclude 之前（D213）：同一知识点既有手写题
+    // 又有模板题时，宁可重做那道手写题，也不要给用户换一道「关于「X」，…」。
     final ranked = <String, List<Map<String, dynamic>>>{};
     for (final key in nodes) {
       final cands = List<Map<String, dynamic>>.from(groups[key]!)..shuffle(rnd);
@@ -147,6 +159,9 @@ class LocalQuiz {
         for (var i = 0; i < cands.length; i++) (pos: i, it: cands[i]),
       ];
       entries.sort((a, b) {
+        final fa = isFormulaItem(a.it) ? 1 : 0;
+        final fb = isFormulaItem(b.it) ? 1 : 0;
+        if (fa != fb) return fa - fb;
         final ka = excludeIds.contains('${a.it['id']}') ? 1 : 0;
         final kb = excludeIds.contains('${b.it['id']}') ? 1 : 0;
         if (ka != kb) return ka - kb;
