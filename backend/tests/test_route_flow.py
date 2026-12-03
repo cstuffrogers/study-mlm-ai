@@ -54,7 +54,8 @@ async def test_diagnostic_recommends_start_and_skippable():
     u = uid()
     d = await quiz_service.start_diagnostic(u, "route_A")
     assert d["items"], "摸底题不应为空"
-    assert len(d["items"]) <= 12
+    # D215：题量上限 = max(12, 章节数)，要铺满整条路线就不能卡在 12 题
+    assert len(d["items"]) <= max(12, len(sections_for_route("route_A")))
     # 全答 A：sec_A_02 题库答案多为 A → 该章应可跳过
     res = await quiz_service.submit_diagnostic(d["diag_id"], u, [{"item_id": it["id"], "answer": "A"} for it in d["items"]])
     assert "recommended_start" in res

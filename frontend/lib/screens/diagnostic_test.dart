@@ -387,7 +387,18 @@ class _DiagnosticTestScreenState extends State<DiagnosticTestScreen> {
   }
 
   Widget _buildResult() {
-    final start = _label(_result!['recommended_start']);
+    // 全章达标时后端不再给「起点」（不给假起点），这里改口说清结果；
+    // 题库建设中（note）也要给出一句人话，不能把空着的起点卡片当结论摆出去。
+    final note = '${_result!['note'] ?? ''}';
+    final allCleared = _result!['all_cleared'] == true;
+    final startLabel = note.isNotEmpty
+        ? '题库情况'
+        : (allCleared ? '全部章节达标' : '建议起点');
+    final start = note.isNotEmpty
+        ? note
+        : (allCleared
+            ? '每一章都已达标，可以从任意一章开始'
+            : _label(_result!['recommended_start']));
     final skip = (_result!['skippable'] as List?) ?? const [];
     final reinforce = (_result!['to_reinforce'] as List?) ?? const [];
     return Scaffold(
@@ -403,7 +414,7 @@ class _DiagnosticTestScreenState extends State<DiagnosticTestScreen> {
               ),
             ),
             title: '摸底结果',
-            subtitle: '已为你定位起点',
+            subtitle: allCleared ? '整条路线都已达标' : '已为你定位起点',
             height: 110,
           ),
           Expanded(
@@ -440,8 +451,8 @@ class _DiagnosticTestScreenState extends State<DiagnosticTestScreen> {
                             ),
                           ),
                           const SizedBox(height: 12),
-                          const Text(
-                            '建议起点',
+                          Text(
+                            startLabel,
                             style: TextStyle(
                               fontSize: 12,
                               color: AppColors.ink500,

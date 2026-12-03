@@ -6,8 +6,9 @@
 // 本来就随包发，32 章全有题——line 上只是没人实现。
 //
 // 本门禁锁三件事：
-//   1. 出题与后端 `quiz_service.start_diagnostic()` 同口径：按章节顺序每章抽 3 题、
-//      最多 12 题；题目**必须带溯源 chunk_id**（否则等于放行未溯源题）。
+//   1. 出题与后端 `quiz_service.start_diagnostic()` 同口径：按章节顺序铺满整条路线
+//      （每章至少 1 题，一章最多 3 题，题量上限 max(12, 章节数)）；
+//      题目**必须带溯源 chunk_id**（否则等于放行未溯源题）。
 //   2. 判分与后端 `submit_diagnostic()` 同口径：逐章正确率 ≥ 解锁阈值（0.8）判「可跳过」，
 //      否则「需从该章开始」；**没有作答数据的章也算需从该章开始**；起点 = 第一张不可跳过的章。
 //   3. 结果页显示「阶段N · 标题」而不是 `sec_A_03` 这种内部 id。
@@ -54,12 +55,13 @@ void main() {
   });
 
   group('出题', () {
-    test('三个路线都真的出题，最多 12 道，每题有选项与溯源自片', () async {
+    test('三个路线都真的出题，题量不超 max(12, 章节数)，每题有选项与溯源自片', () async {
       for (final rid in ['route_A', 'route_B', 'route_C']) {
         final j = await _post('/api/routes/$rid/diagnostic', const {});
         final items = (j['items'] as List).cast<Map<String, dynamic>>();
         expect(items, isNotEmpty, reason: '$rid 摸底测不该是空的');
-        expect(items.length, lessThanOrEqualTo(12));
+        final n = _sectionIds(rid).length;
+        expect(items.length, lessThanOrEqualTo(n > 12 ? n : 12));
         expect(j['diag_id'], isNotNull);
         for (final it in items) {
           expect('${it['stem']}'.trim(), isNotEmpty);
@@ -73,7 +75,7 @@ void main() {
       }
     });
 
-    test('按章节顺序每章取 3 题（与后端 start_diagnostic 同口径）', () async {
+    test('按章节顺序铺满整条路线（每章至少 1 题，题量 ≤ max(12, 章节数)）', () async {
       final j = await _post('/api/routes/route_A/diagnostic', const {});
       final items = (j['items'] as List).cast<Map<String, dynamic>>();
       final order = _sectionIds('route_A');
@@ -89,7 +91,9 @@ void main() {
 
       expect(secOf(items.first['id']), order.first, reason: '第一卷第一章要先出题');
 
-      // 12 题上限按章节顺序吃满：每章最多 3 题（有的章选择题不足 3 道，就少出）
+      // D215：题量上限 = max(12, 章节数)（A 线 14 章 → 14 题），每章最多 3 题
+      final cap = order.length > 12 ? order.length : 12;
+      expect(items.length, lessThanOrEqualTo(cap));
       final bySec = <String, int>{};
       for (final it in items) {
         bySec.update(secOf(it['id']), (v) => v + 1, ifAbsent: () => 1);
@@ -105,6 +109,9 @@ void main() {
       }
       expect(uniq, order.take(uniq.length).toList());
       expect(bySec.length, uniq.length, reason: '一章只应出现一段连续区间');
+      // 先铺满每一章 —— 否则「12 题 ÷ 每章 3 题」只盖到前 4 章，
+      // 后段章节在摸底里永远没数据（全对也只能跳过前 4 章）。
+      expect(uniq, order, reason: '每章至少 1 题，不能只盖前几章');
     });
 
     test('同一份数据两次出题题号完全一致（可复现）', () async {
@@ -118,7 +125,7 @@ void main() {
   });
 
   group('判分', () {
-    test('全答对：有作答数据的章全部可跳过，起点落到第一章', () async {
+    test('全答对：整条路线全部可跳过，且不给假起点', () async {
       final start = await _post('/api/routes/route_A/diagnostic', const {});
       final items = (start['items'] as List).cast<Map<String, dynamic>>();
       final answers = <Map<String, dynamic>>[];
@@ -130,23 +137,16 @@ void main() {
           '/api/routes/diagnostic/${start['diag_id']}/submit', {'answers': answers});
       final order = _sectionIds('route_A');
       final answered =
-          items.map((e) => _secOf('route_A', e['id'])).toSet().toList();
-      expect((res['skippable'] as List).toSet(), answered.toSet(),
+          items.map((e) => _secOf('route_A', e['id'])).toSet();
+      expect(answered, order.toSet(),
+          reason: '摸底测要铺满整条路线，不然全对也只跳得了前几章');
+      expect((res['skippable'] as List).toSet(), order.toSet(),
           reason: '全对就该全标「可跳过」');
-      // 后端口径：起点 = 第一张「没有作答数据 / 没达标」的章 → 这里就是第一个没出题的章
-      final firstNoData = order.firstWhere((s) => !answered.contains(s),
-          orElse: () => order.first);
-      expect(res['recommended_start'], firstNoData,
-          reason: '全部可跳过时，起点落到第一个没作答数据的章');
+      expect(res['order'], isEmpty, reason: '全章达标 → 没有要学的章');
+      expect(res['recommended_start'], isNull,
+          reason: '全章达标时不给假起点（旧版回落到第一章）');
+      expect(res['all_cleared'], isTrue);
       expect(res['to_reinforce'], isEmpty);
-      // 没作答数据的章不能凭空判「可跳过」
-      final skippable = (res['skippable'] as List).cast<String>().toSet();
-      for (final sid in order) {
-        if (!answered.contains(sid)) {
-          expect(skippable.contains(sid), isFalse,
-              reason: '$sid 没有作答数据，不能判为可跳过');
-        }
-      }
     });
 
     test('全答错：起点=第一章，可跳过为空，需补强非空且用人话名字', () async {
@@ -219,13 +219,15 @@ void main() {
 
       expect(find.text('该路线题库建设中，可跳过摸底直接选起点。'), findsNothing,
           reason: '题库随包发，不该出现「建设中」');
-      expect(find.textContaining('第 1 / 12 题'), findsOneWidget);
+      final total = (await _post('/api/routes/route_A/diagnostic', const {}))['items'];
+      final n = (total as List).length;
+      expect(find.textContaining('第 1 / $n 题'), findsOneWidget);
 
-      // 12 题：每题点第一个选项，然后「下一题」/最后「提交」
-      for (var i = 0; i < 12; i++) {
+      // 逐题点第一个选项，然后「下一题」/最后「提交」
+      for (var i = 0; i < n; i++) {
         await tester.tap(find.byType(RadioListTile<String>).first);
         await tester.pump();
-        await tester.tap(find.text(i == 11 ? '提交' : '下一题'));
+        await tester.tap(find.text(i == n - 1 ? '提交' : '下一题'));
         await tester.pumpAndSettle();
       }
 

@@ -286,24 +286,41 @@ class LocalQuiz {
   }
 
   // ------------------------------------------------------------ 摸底测
-  /// 摸底测出题 —— 与后端 `quiz_service.start_diagnostic()` 同口径：
-  /// 按路线章节顺序，每章取题库前 3 题，累计最多 12 题。
+  /// 摸底测抽题上限：一章最多 3 题（同一知识点更只留 1 道，避免一章内问三遍）。
+  static const int _diagCapPerSection = 3;
+
+  /// 摸底测最低题量。
+  static const int _diagMinItems = 12;
+
+  /// 摸底测出题 —— 与后端 `quiz_service.start_diagnostic()` 同口径。
+  ///
+  /// 抽法（D215 修）：**先保证路线每一章都至少有 1 道题**，再按章节顺序回填第 2、3 道，
+  /// 直到题量到上限 `max(12, 章节数)`。原先的「每章取前 3 题、累计截断到 12 题」
+  /// 结果是 12 ÷ 3 = 只有前 4 章进得了卷子：A 线 14 章里后 10 章一道题都没有，
+  /// 全答对时「建议起点」必然是第 5 章，与用户对后半条路线的真实水平无关（D215 实跑查证）。
   ///
   /// 单机版原先直接回 `items: []`，界面就成了「点进去空的」：用户看不到一道题，
   /// 只能跳过。题库（`assets/offline/quiz.json`）本来就随包发，没理由不出题。
   static Future<Map<String, dynamic>> startDiagnostic(String routeId) async {
     await OfflineContent.ensureMeta();
     await OfflineContent.ensureQuiz();
-    final picked = <Map<String, dynamic>>[];
-    for (final sec in OfflineContent.sectionsOf(routeId)) {
+    final secs = OfflineContent.sectionsOf(routeId);
+    // 每章一份候选池：只要能点选项的题（应用题/主观题走三维 rubric，摸底测里点了
+    // 也答不了），并按知识点去重。
+    final pools = <String, List<Map<String, dynamic>>>{};
+    for (final sec in secs) {
       final sid = '${sec['id'] ?? ''}';
       if (sid.isEmpty) continue;
-      // 应用题/主观题没有选项（走三维 rubric），摸底测里点进去就答不了 —— 只出选择题。
-      final choice = OfflineContent.quizItems(sid)
-          .where((it) => ((it['options'] as List?) ?? const []).length > 1);
-      picked.addAll(choice.take(3));
+      final seen = <String>{};
+      final pool = <Map<String, dynamic>>[];
+      for (final it in OfflineContent.quizItems(sid)) {
+        if (((it['options'] as List?) ?? const []).length <= 1) continue;
+        if (!seen.add('${it['node_id'] ?? it['id']}')) continue;
+        pool.add(it);
+      }
+      if (pool.isNotEmpty) pools[sid] = pool;
     }
-    if (picked.isEmpty) {
+    if (pools.isEmpty) {
       // 该路线确实没有题库：与后端一样返回空，由界面提示可跳过（不伪造题）。
       return {
         'diag_id': null,
@@ -311,11 +328,30 @@ class LocalQuiz {
         'note': '该路线题库建设中，可跳过摸底直接选起点',
       };
     }
-    final chosen = picked.take(12).toList();
-    final ids = chosen.map((e) => '${e['id']}').toList();
+    final cap = secs.length > _diagMinItems ? secs.length : _diagMinItems;
+    final picks = <String, List<Map<String, dynamic>>>{};
+    var total = 0;
+    // 第 1 轮把每章都铺上一道；之后按章序回填第 2、3 道。
+    for (var round = 0; round < _diagCapPerSection; round++) {
+      if (total >= cap) break;
+      for (final sec in secs) {
+        if (total >= cap) break;
+        final sid = '${sec['id'] ?? ''}';
+        final pool = pools[sid];
+        if (pool == null || pool.length <= round) continue;
+        (picks[sid] ??= <Map<String, dynamic>>[]).add(pool[round]);
+        total++;
+      }
+    }
+    // 按章序摊平：同一章的题必须连在一起（「一章只出现一段连续区间」是门禁）。
+    final picked = <Map<String, dynamic>>[];
+    for (final sec in secs) {
+      picked.addAll(picks['${sec['id'] ?? ''}'] ?? const []);
+    }
+    final ids = picked.map((e) => '${e['id']}').toList();
     return {
       'diag_id': diagIdFor(routeId, ids),
-      'items': chosen.map(publicItem).toList(),
+      'items': picked.map(publicItem).toList(),
     };
   }
 
@@ -333,7 +369,12 @@ class LocalQuiz {
 
   /// 摸底判定 —— 与后端 `quiz_service.submit_diagnostic()` 同口径：
   /// 逐章正确率 ≥ 解锁阈值（默认 0.8）判「可跳过」，否则为「需从该章开始」；
-  /// 无题数据的章视为需从该章开始；起点 = 第一张不可跳过的章。
+  /// 无题数据的章视为需从该章开始；起点 = 第一张不可跳过的章；
+  /// **整条路线全可跳过时不给假起点**（`recommended_start: null` + `all_cleared`），
+  /// 免得界面把「全都可以跳过」说成「从第 1 章开始」。
+  ///
+  /// 注：`diag_id` 里编着当时抽到的题号，所以旧版（只抽前 4 章）留下的 id 提交时仍然
+  /// 按当年的题算 —— 没作答数据的章照旧算「要从该章开始」，不会因为换口径而误判可跳过。
   static Future<Map<String, dynamic>> submitDiagnostic(
       String diagId, List<Map<String, dynamic>> answers) async {
     await OfflineContent.ensureMeta();
@@ -403,10 +444,13 @@ class LocalQuiz {
         'reason': '摸底正确率偏低',
       });
     });
+    // 整条路线每一章都达标 → 没有「应从哪一章开始」可说，如实回 null（界面改口「全部达标」）。
+    // 以前这里回落到第一章，等于一边说「全都可以跳过」一边让你从第 1 章开始（D215）。
+    final allCleared = secs.isNotEmpty && order.isEmpty;
     return {
       'diag_id': diagId,
-      'recommended_start':
-          recommendedStart ?? (secs.isEmpty ? null : '${secs.first['id']}'),
+      'recommended_start': allCleared ? null : recommendedStart,
+      'all_cleared': allCleared,
       'order': order,
       'skippable': skippable,
       'to_reinforce': toReinforce,

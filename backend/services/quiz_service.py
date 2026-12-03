@@ -847,30 +847,55 @@ def _node_section(node_id: str) -> str:
 async def start_diagnostic(user_id: str, route_id: str) -> dict:
     from content.routes import sections_for_route
     secs = sections_for_route(route_id)
-    items = []
+    # 每章一份候选池：
+    #  · 只要能点选项的题：应用题/主观题没有选项（走三维 rubric 评分），
+    #    塞进摸底测里用户点进去就答不了（D142，与单机版同口径）；
+    #  · 按知识点去重，一章同一知识点只留 1 道（不然会抽到同一知识点的三个变体，D176）；
+    #  · 一章最多 3 题。
+    pools: dict[str, list[QuizItem]] = {}
     for sec in secs:
         its = await _items_for_section(sec["id"])
-        # 摸底测必须是能点选项的题：应用题/主观题没有选项（走三维 rubric 评分），
-        # 塞进摸底测里用户点进去就答不了（D142，与单机版同口径）。
         its = [it for it in its if len(it.options or []) > 1]
-        # 摸底测也按知识点去重：一章只抽 3 个知识点各 1 题，
-        # 不然「每章抽 3 题」会抽到同一知识点的 3 个变体（D176）。
         seen_nodes: set[str] = set()
+        pool: list[QuizItem] = []
         for it in its:
             key = _node_key(it)
             if key in seen_nodes:
                 continue
             seen_nodes.add(key)
-            items.append(it)
-            if len(seen_nodes) >= 3:
+            pool.append(it)
+            if len(pool) >= 3:
                 break
-    if not items:
+        if pool:
+            pools[sec["id"]] = pool
+    if not pools:
         # 无题库：返回空，调用方可选跳过
         return {"diag_id": None, "items": [], "note": "该路线题库建设中，可跳过摸底直接选起点"}
-    public = [_public_item(it) for it in items[:12]]
+    # D215：先给每章铺上 1 道，再按章序回填第 2、3 道，上限 max(12, 章节数)。
+    # 旧口径「每章抽 3 题、累计截断到 12 题」= 12÷3 只有前 4 章进得了卷子，后面章节
+    # 一道题都没有 —— 全答对时建议起点恒为第 5 章，与后半条路线的真实水平无关（实跑查证）。
+    cap = max(12, len(secs))
+    picks: dict[str, list[QuizItem]] = {}
+    total = 0
+    for round_idx in range(3):
+        if total >= cap:
+            break
+        for sec in secs:
+            if total >= cap:
+                break
+            pool = pools.get(sec["id"]) or []
+            if len(pool) <= round_idx:
+                continue
+            picks.setdefault(sec["id"], []).append(pool[round_idx])
+            total += 1
+    # 按章序摊平：同一章的题必须连在一起（前后端都有「一章只出现一段连续区间」的门禁）
+    items: list[QuizItem] = []
+    for sec in secs:
+        items.extend(picks.get(sec["id"], []))
+    public = [_public_item(it) for it in items]
     from model.models_learning import DiagnosticTest
     async with session_scope() as s:
-        diag = DiagnosticTest(user_id=user_id, route_id=route_id, item_ids=[it.id for it in items[:12]])
+        diag = DiagnosticTest(user_id=user_id, route_id=route_id, item_ids=[it.id for it in items])
         s.add(diag)
         await _flush(s)
         diag_id = diag.id
@@ -928,7 +953,12 @@ async def submit_diagnostic(diag_id: str, user_id: str, answers: list[dict]) -> 
             to_reinforce.append({"node_id": node_id, "name": n["name"] if n else node_id,
                                  "reason": "摸底正确率偏低"})
 
-    result = {"recommended_start": recommended_start or (secs[0]["id"] if secs else None),
+    # 整条路线每一章都达标 → 没有「应从哪一章开始」可说，如实回 null（界面改口「全部达标」）。
+    # 以前这里回落到第一章，等于一边说「全都可以跳过」一边让你从第 1 章开始（D215）。
+    all_cleared = bool(secs) and not order
+    result = {"recommended_start": None if all_cleared else (
+                  recommended_start or (secs[0]["id"] if secs else None)),
+              "all_cleared": all_cleared,
               "order": order, "skippable": skippable, "to_reinforce": to_reinforce}
     async with session_scope() as s:
         res = await _exec(s, select(DiagnosticTest).where(DiagnosticTest.id == diag_id))

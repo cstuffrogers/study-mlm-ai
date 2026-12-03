@@ -74,7 +74,7 @@
 - 权限仍只有 `INTERNET`（详细核对：无第三方 SDK、无埋点、无广告）。
 - 体积 74.4 MB（v1.4.28）。增量仍在 `assets/flutter_assets`（离线数据约 23.4 MB）与通用 ABI 的多架构原生库。
 
-- **229 部原著 / 22,330 分片**（含 D127 考茨基 4 篇、D128 硬换行还原、D131 提纲统一库内通行本、D140 章节正则收紧补回 9 段正文、D141 镜像同书重出去重 -47 段）。前端测试 **913** 项全绿；`flutter analyze lib test` 零问题；后端 **2191 passed + 2 xfailed**（0 skipped）。
+- **229 部原著 / 22,330 分片**（含 D127 考茨基 4 篇、D128 硬换行还原、D131 提纲统一库内通行本、D140 章节正则收紧补回 9 段正文、D141 镜像同书重出去重 -47 段）。前端测试 **917** 项全绿；`flutter analyze lib test` 零问题；后端 **2200 passed + 2 xfailed**（0 skipped）。
 - 三个分片数各自的口径（**都是预期，不是不一致**）：
   - **22,330** = `all_book_chunks()`：229 部本书的分片（书目与分片浏览用全量）。
   - **22,202** = `retrievable_chunks()`：再剔「选集目录序言」等导览专用条目，是 AI 对话实际建的索引。
@@ -246,10 +246,10 @@ docker compose up --build
 让 `npm` 系工具（含 claude-scene 的 loop / review 门禁）有统一入口：
 
 ```bash
-npm test              # = cd frontend && flutter test        （当前 913 passed）
+npm test              # = cd frontend && flutter test        （当前 917 passed）
 npm run lint          # = scripts/lint_shim.js → flutter analyze lib/ test/（当前 No issues）
 npm run analyze       # 同上，直连 flutter analyze
-npm run test:backend  # = cd backend && python -m pytest tests/ -q（当前 2191 passed + 2 xfailed）
+npm run test:backend  # = cd backend && python -m pytest tests/ -q（当前 2200 passed + 2 xfailed）
 ```
 
 后端测试：
@@ -260,7 +260,7 @@ pip install -r requirements-dev.txt   # 含 pytest / scikit-learn / joblib / ope
 python -m pytest tests/ -q
 ```
 
-Phase 6 核心套件（含在整个 2191 passed 里）：
+Phase 6 核心套件（含在整个 2200 passed 里）：
 
 | 测试文件 | 验证 |
 |----------|------|
