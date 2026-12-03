@@ -132,24 +132,31 @@ def test_every_declared_scope_resolves():
 
 
 def test_declared_sections_share_one_work():
-    """登记范围的前提：这章确实和别的章共用同一部著作（否则就是多余的登记）。"""
+    """登记范围的前提：要么这章和别的章共用同一部著作（不拆就重复读整本），
+    要么导读里明说「本章只取全书某几章」（如艾思奇教科书只读下篇）。
+    """
     by_work: dict[str, list[str]] = {}
     for sec in SECTIONS:
         by_work.setdefault((sec.get("local_work") or "").strip(), []).append(sec["id"])
-    for sid in SECTION_SCOPES:
+    for sid, spec in SECTION_SCOPES.items():
         work = (get_section(sid) or {}).get("local_work") or ""
+        if spec.get("partial"):
+            assert spec.get("why"), f"{sid} 按「只读一部分」登记，必须写 why"
+            continue
         assert len(by_work.get(work.strip(), [])) > 1, f"{sid} 的著作只被它一章使用，不必登记范围"
 
 
-@pytest.mark.parametrize("sid", ["sec_A_00", "sec_A_01"])
+@pytest.mark.parametrize("sid", ["sec_A_00", "sec_A_01", "sec_A_14"])
 def test_scope_chunks_are_contiguous_in_book_order(sid):
     """范围在全书里必须是连续的一段：前端按「起始/结束分片」取区间才不出错。"""
-    scope = chapter_source(get_section(sid), sid)["scope"]
-    ids = [c["id"] for c in _chunks(DZ)]
+    sec = get_section(sid)
+    work = (sec.get("local_work") or "").strip()
+    scope = chapter_source(sec, sid)["scope"]
+    ids = [c["id"] for c in _chunks(work)]
     lo = ids.index(scope["first_chunk_id"])
     hi = ids.index(scope["last_chunk_id"])
     span = ids[lo:hi + 1]
-    expect = [c["id"] for c in _in_scope(DZ, scope["chapters"])]
+    expect = [c["id"] for c in _in_scope(work, scope["chapters"])]
     assert span == expect
 
 
@@ -196,7 +203,9 @@ def test_every_reference_lands_inside_the_scope(sid):
 @pytest.mark.parametrize("sid", sorted(SECTION_SCOPES))
 def test_scope_chapter_prefixes_are_real(sid):
     """登记的章标题必须是这本书真实存在的章（写错就等于登记了个死范围）。"""
-    scope = chapter_source(get_section(sid), sid)["scope"]
-    locs = [(c.get("source_location") or "") for c in _chunks(DZ)]
+    sec = get_section(sid)
+    work = (sec.get("local_work") or "").strip()
+    scope = chapter_source(sec, sid)["scope"]
+    locs = [(c.get("source_location") or "") for c in _chunks(work)]
     for cp_ in scope["chapters"]:
-        assert any(loc.startswith(cp_) for loc in locs), f"{cp_} 不是《大众哲学》的章标题"
+        assert any(loc.startswith(cp_) for loc in locs), f"{cp_} 不是《{work}》的章标题"

@@ -31,6 +31,7 @@ TEXTS = Path(__file__).resolve().parents[2] / "sources" / "texts"
 
 DZ = "大众哲学"
 GDGB = "哥达纲领批判"
+DZJX = "辩证唯物主义历史唯物主义（艾思奇）"
 
 DZ_CHAPTERS = [
     "第一章 绪论",
@@ -147,16 +148,37 @@ def test_theses_are_not_split_by_chapter():
 
 
 def test_only_dazhongzhexue_registers_a_scope():
-    """登记面收窄：目前只允许《大众哲学》两章带范围，防止范围被悄悄扩到大书。"""
-    assert set(SECTION_SCOPES) == {"sec_A_00", "sec_A_01"}
+    """登记面收窄：目前只允许《大众哲学》两章与艾思奇教科书后半（D206）带范围。"""
+    assert set(SECTION_SCOPES) == {"sec_A_00", "sec_A_01", "sec_A_14"}
+    by_sid = {sid: spec["work"] for sid, spec in SECTION_SCOPES.items()}
+    assert by_sid == {"sec_A_00": DZ, "sec_A_01": DZ, "sec_A_14": DZJX}
+
+
+def test_each_registered_scope_covers_all_its_anchors():
+    """D206：登记了范围就必须盖住本章所有知识点锚点，不能把锚点切到范围外。"""
+    from content.knowledge_graph import nodes_by_section
+
+    bad: list[str] = []
     for sid, spec in SECTION_SCOPES.items():
-        assert spec["work"] == DZ
+        work = spec["work"]
+        scope = resolve_scope(sid, work, _work_index(work))
+        assert scope, f"{sid} 登记了范围却解析不出"
+        ids = {c["id"] for c in _chunks(work)}
+        assert scope["first_chunk_id"] in ids and scope["last_chunk_id"] in ids
+        lo = scope["first_chunk_id"]
+        hi = scope["last_chunk_id"]
+        order = [c["id"] for c in _chunks(work)]
+        inside = set(order[order.index(lo): order.index(hi) + 1])
+        for n in nodes_by_section(sid):
+            if n.get("source_chunk_id") and n["source_chunk_id"] not in inside:
+                bad.append(f"{sid}:{n['id']}@{n['source_chunk_id']}")
+    assert not bad, "范围切到了锚点之外：\n" + "\n".join(bad)
 
 
 def test_scope_resolution_covers_real_chunks_only():
     """范围里的首尾分片必须真的能在阅读器里取到（不是隐藏层 / 合成层）。"""
     ids = {c["id"] for c in _chunks(DZ)}
-    for sid in SECTION_SCOPES:
+    for sid in ("sec_A_00", "sec_A_01"):
         scope = resolve_scope(sid, DZ, _work_index(DZ))
         assert scope is not None
         assert scope["first_chunk_id"] in ids

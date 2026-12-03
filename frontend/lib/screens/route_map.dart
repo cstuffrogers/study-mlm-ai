@@ -232,9 +232,17 @@ class _RouteMapScreenState extends State<RouteMapScreen> {
                             ),
                           ),
                           const SizedBox(width: 8),
-                          Text('阶段 ${s.stageNo}',
-                              style: const TextStyle(
-                                  fontWeight: FontWeight.w800, color: AppColors.ink700, fontSize: 14)),
+                          // 阶段号单看只是个数字（地基章是 0，B 页会先出「阶段 0」），
+                          // 所以带上后端给的阶段名，读者才知道 0 也是阶段。
+                          Flexible(
+                            child: Text(
+                                s.stageLabel.isEmpty
+                                    ? '阶段 ${s.stageNo}'
+                                    : '阶段 ${s.stageNo} · ${s.stageLabel}',
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.w800, color: AppColors.ink700, fontSize: 14)),
+                          ),
                         ]),
                       ));
                     }

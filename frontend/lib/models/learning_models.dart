@@ -28,6 +28,7 @@ class RouteSection {
   final String id;
   final int orderIndex;
   final int stageNo;
+  final String stageLabel; // 阶段中文名（0 革命前·理论奠基 / 1 革命中·组织革命 / 2 建国·建设社会主义）
   final String work;
   final String title;
   final bool isFoundation;
@@ -45,6 +46,7 @@ class RouteSection {
     required this.id,
     required this.orderIndex,
     required this.stageNo,
+    this.stageLabel = '',
     required this.work,
     required this.title,
     required this.isFoundation,
@@ -68,6 +70,7 @@ class RouteSection {
         id: j['id'] ?? '',
         orderIndex: j['order_index'] ?? 0,
         stageNo: j['stage_no'] ?? 0,
+        stageLabel: (j['stage_label'] as String?) ?? '',
         work: j['work'] ?? '',
         title: j['title'] ?? '',
         isFoundation: j['is_foundation'] ?? false,

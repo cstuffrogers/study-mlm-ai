@@ -260,9 +260,9 @@ SECTIONS: list[dict] = [
     },
     {
         "id": "sec_A_14", "route_id": "route_A", "order_index": 13, "stage_no": 0,
-        "work": "艾思奇《辩证唯物主义历史唯物主义（艾思奇）》", "title": "体系收拢（二）：历史唯物主义要义",
+        "work": "艾思奇《辩证唯物主义历史唯物主义》", "title": "体系收拢（二）：历史唯物主义要义",
         "is_foundation": False,
-        "local_work": "辩证唯物主义历史唯物主义（艾思奇）", "work_short": "辩证唯物主义历史唯物主义（艾思奇）",
+        "local_work": "辩证唯物主义历史唯物主义（艾思奇）", "work_short": "辩证唯物主义历史唯物主义",
     },
 ]
 
