@@ -168,7 +168,7 @@ READING_EXTENSIONS: dict[str, list[dict]] = {
                 "主要矛盾和矛盾的主要方面决定事物性质，要学会抓主要矛盾。",
                 "对抗性矛盾与非对抗性矛盾的区分与转化。"
             ],
-            "how_to_use": "与本章对照读，理解‘不同性质矛盾用不同方法解决’的哲学根据。",
+            "how_to_use": "本章导读第一节讲的对立统一规律，在《矛盾论》里有完整展开：矛盾的普遍性与特殊性、主要矛盾与矛盾的主要方面。想补哲学根底就读它；只想把本章学通，读第一节就够。",
             "link": "https://www.marxists.org/chinese/maozedong/marxist.org-chinese-mao-193708.htm",
             "local_work": "矛盾论"
         },

@@ -241,7 +241,7 @@ SECTIONS: list[dict] = [
     },
     {
         "id": "sec_C_07", "route_id": "route_C", "order_index": 6, "stage_no": 2,
-        "work": "毛泽东《在延安文艺座谈会上的讲话》", "title": "上层建筑与文艺：在延安文艺座谈会上的讲话", "is_foundation": False,
+        "work": "毛泽东《在延安文艺座谈会上的讲话》", "title": "文艺与政治：在延安文艺座谈会上的讲话", "is_foundation": False,
         "local_work": "在延安文艺座谈会上的讲话", "work_short": "在延安文艺座谈会上的讲话",
     },
     {
