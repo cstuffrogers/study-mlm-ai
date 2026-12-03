@@ -69,7 +69,7 @@ async def shared_foundation(user_id: str, route_id: str,
                             own_secs: list[dict] | None = None) -> list[dict]:
     """公共地基章（三条路线共用）：把「本路线没覆盖到的地基」也摆到页面上。
 
-    三个容易踩的坑，都在这里处理掉：
+    四个容易踩的坑，都在这里处理掉：
 
     ① **地基章只排在路线 A**：`sections_for_route()` 按 route_id 过滤，
        切到 B/C 的章节列表里看不到《大众哲学》两章 → 学习者以为地基不用管了。
@@ -80,6 +80,10 @@ async def shared_foundation(user_id: str, route_id: str,
        占位章的学习记录落在当前路线名下，其余地基章只会在 route_A 名下产生。
        所以进度要么读当前路线的占位章、要么锚 route_A，**绝不能一律读当前路线**
        （那样从 A 切到 B 会看到刚学完的地基又归零）。
+    ④ **占位章要与地基本体取优**（D205）：地基卡上写着「学完一次，三条路线都算数」，
+       而占位章（sec_B_00 / sec_C_00）与本体章（sec_A_02）是两套知识点，只在一边学完
+       的人在另一边会被当成未读（页头还写「已读 2/3」）。所以占位章的进度
+       = max(占位章进度, 本体章在 route_A 名下的进度)。
 
     返回的每行都带 `in_route`（本路线是否已覆盖）与 `covered_by`（占位章 id）。
     """
@@ -131,9 +135,24 @@ async def shared_foundation(user_id: str, route_id: str,
     for rid, mmap, ids in groups.values():
         prog.update(await ms.section_progress_all(user_id, rid, ids, mmap))
 
+    # D205：占位章的进度还要看地基本体（sec_A_02）在 route_A 名下的记录（坑④）。
+    body_prog: dict[str, dict] = {}
+    if route_id != anchor:
+        bodies = [sec["id"] for sec, covered, _r, _m in plan
+                  if covered is not None and covered["id"] != sec["id"]]
+        if bodies:
+            body_prog = await ms.section_progress_all(user_id, anchor, bodies, anchor_map)
+
     rows = []
     for sec, covered, _rid, _m in plan:
         p = prog[covered["id"] if covered else sec["id"]]
+        twin = (body_prog.get(sec["id"])
+                if covered is not None and covered["id"] != sec["id"] else None)
+        if twin is not None:
+            p = {**p,
+                 "completed": bool(p["completed"]) or bool(twin["completed"]),
+                 "started": bool(p["started"]) or bool(twin["started"]),
+                 "score": max(float(p["score"]), float(twin["score"]))}
         status = "completed" if p["completed"] else (
             "in_progress" if p["started"] else "unlocked")
         covered_by = covered["id"] if (covered and covered["id"] != sec["id"]) else None

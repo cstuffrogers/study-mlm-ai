@@ -129,7 +129,12 @@ async def test_foundation_progress_reads_route_a_mastery():
 
 @pytest.mark.asyncio
 async def test_tijiang_placeholder_progress_is_route_scoped():
-    """《提纲》占位章：B 路线读 sec_B_00 的进度，也与 A 的 sec_A_02 各自记账。"""
+    """《提纲》占位章：B 路线读 sec_B_00 的进度，也与 A 的 sec_A_02 各自记账。
+
+    D205 补了另一半口径：占位章与地基本体（sec_A_02 在 route_A 的进度）取优，
+    所以「在 A 学完」会在这里显示为已读（见 test_d205_foundation_credit.py）；
+    但「只在 B 学完」不会反过来给 A 的本体章发学分。
+    """
     await ensure_learning_ready()
     u = uid()
     t = await quiz_service.start_section_test(u, "sec_B_00", "route_B")
@@ -139,7 +144,8 @@ async def test_tijiang_placeholder_progress_is_route_scoped():
                  if r["id"] == "sec_A_02")
     assert b_row["covered_by"] == "sec_B_00"
     assert b_row["status"] in ("in_progress", "completed")
-    # B 名下学完，A 名下的 sec_A_02 仍是未开始（占位章就是按路线记账的）
+    # B 名下学完，A 名下的 sec_A_02 仍是未开始（占位章就是按路线记账的，
+    # 反方向由 D205 的取优规则负责：A 学完 → B/C 也显示已读）
     a_row = next(r for r in (await route_service.get_routes_sections(u, "route_A"))["foundation"]
                  if r["id"] == "sec_A_02")
     assert a_row["status"] == "unlocked"
