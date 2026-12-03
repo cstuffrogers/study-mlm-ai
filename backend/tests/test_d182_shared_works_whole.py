@@ -111,10 +111,14 @@ def test_dazhongzhexue_chapter_five_is_still_readable():
 
 
 def test_dazhongzhexue_chunk_totals_unchanged():
-    """分片总数与字数：380 片 / 165,522 字符（历史上写成 398 / 390 都出现过）。"""
+    """分片总数与字数：380 片 / 165,237 字符（历史上写成 398 / 390 都出现过）。
+
+    字数比 D217 之前的 165,522 少 285——差的正好是净掉的 285 个着重号空格
+    （见 content/text_normalize.py），分片数 380 与 id 全未变。
+    """
     chunks = _chunks(DZ)
     assert len(chunks) == 380
-    assert sum(len(c["text"]) for c in chunks) == 165522
+    assert sum(len(c["text"]) for c in chunks) == 165237
 
 
 def test_gotha_programme_is_kept_whole():

@@ -6,7 +6,10 @@
 
 正统性红线：
   - 本模块只处理「已入正文」的原著（sources/texts/*.txt），分片 text 均为原文照录，
-    不做任何改写或润色；
+    不做任何改写或润色；唯一的例外是**空白规范化**：扫描件里的着重号（黑体）
+    转换后留下词两侧的 ASCII 空格（「只是从 客体 的或者 直观 的形式去理解」），
+    生成分片时按 `text_normalize.strip_cjk_gaps()` 统一清掉——只删空白，不改一个
+    字。不在源文件上做这件事的原因见该模块文档（会让 3863 个分片 id 与全部锚点错位）；
   - 未入库的原著一律不在此伪造，章节导读仍沿用 chapter_content 的「导读」声明。
 
 数据来源：www.marxists.org 中文马克思主义文库镜像（已由项目方提供原件/文字版）。
@@ -16,6 +19,8 @@ from __future__ import annotations
 import logging
 import re
 from functools import lru_cache
+
+from content.text_normalize import strip_cjk_gaps
 
 logger = logging.getLogger(__name__)
 
@@ -1586,7 +1591,7 @@ def _build_book_chunks(meta: dict, paragraphs: list[dict]) -> list[dict]:
         nonlocal buf, seq
         if not buf:
             return
-        text = "\n".join(buf)
+        text = strip_cjk_gaps("\n".join(buf))
         buf = []
         seq += 1
         loc = (buf_chapter + " " if buf_chapter else "") + f"第{seq}段"
