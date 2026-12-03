@@ -1967,6 +1967,27 @@
       "exempt_marked": false,
       "trial_only": false,
       "subjective": false
+    },
+    {
+      "id": "q_b02_power_core",
+      "section_id": "sec_B_02",
+      "node_id": "kn_b02_power",
+      "type": "concept_discrimination",
+      "stem": "列宁把国家政权问题看作革命的根本问题。按这个判断，下列哪一条说清了其中的道理？",
+      "options": [
+        "国家是全社会各阶级共同议事的机关，夺取政权只是换一批人来主持会议",
+        "国家是阶级矛盾不可调和的产物和阶级统治的机关，不触动它就改变不了生产关系的性质",
+        "国家只是行政管理机构，谁掌握它只影响办事效率，不影响社会性质",
+        "国家是观念层面的东西，先把思想观念改过来，政权自然随之更替"
+      ],
+      "answer": "B",
+      "explanation": "国家随阶级矛盾不可调和而产生，是站在社会之上、日益同社会相异化的阶级统治机关；统治阶级靠它维持既有的生产关系和统治秩序，所以被压迫阶级要解放，就必须解决政权归谁的问题。把国家当成各阶级共同议事的机关、当成中立的行政机构、或当成观念的一部分，都避开了它的阶级性质，也就把这个问题取消了。",
+      "difficulty": 0.6,
+      "source_chunk_id": "CH-GJGM-015",
+      "authority_status": "reviewed",
+      "exempt_marked": false,
+      "trial_only": false,
+      "subjective": false
     }
   ]
 }

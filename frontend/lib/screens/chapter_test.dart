@@ -293,7 +293,7 @@ class _ChapterTestScreenState extends State<ChapterTestScreen> {
                 alignment: Alignment.centerLeft,
                 child: ChunkTag(
                   chunkId: it.sourceChunkId,
-                  label: '溯源 原文分片',
+                  label: '溯源 原文段落',
                   compact: true,
                   tooltip: it.sourceChunkId.startsWith('GUIDE-')
                       ? '本章导读未逐字引用原著，溯源停在本章导读层'

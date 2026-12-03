@@ -180,7 +180,7 @@ class _TestHistoryScreenState extends State<TestHistoryScreen> {
                     padding: const EdgeInsets.only(top: 6),
                     child: ChunkTag(
                       chunkId: r['source_chunk_id'].toString(),
-                      label: '溯源 原文分片',
+                      label: '溯源 原文段落',
                       fallbackText: r['explanation']?.toString(),
                     ),
                   )

@@ -127,9 +127,13 @@ def test_selector_prefers_handwritten_even_when_recently_done():
 
 
 def test_core_items_are_reader_ready():
-    """19 道补的手写题：锚点真实、章节对得上、无引号、字母不恒为同一个。"""
+    """20 道补的手写题：锚点真实、章节对得上、无引号、字母不恒为同一个。
+
+    19 道来自 D213（只有模板客观题的节点各补一道）；第 20 道 `q_b02_power_core`
+    来自 D214（`kn_b02_power` 连模板客观题都没有，只有两道主观题）。
+    """
     raws = [it for it in _bank() if it["id"].endswith(CORE_SUFFIX)]
-    assert len(raws) == 19, f"应补 19 道 `_core` 题，实际 {len(raws)}"
+    assert len(raws) == 20, f"应补 20 道 `_core` 题，实际 {len(raws)}"
 
     chunk_ids = {c["id"] for c in cp.all_chunks()}
     letters = set()

@@ -205,7 +205,7 @@ class QuizReviewCard extends StatelessWidget {
                   alignment: Alignment.centerLeft,
                   child: ChunkTag(
                       chunkId: '${r['source_chunk_id']}',
-                      label: '溯源 原文分片',
+                      label: '溯源 原文段落',
                       compact: true,
                       fallbackText: r['explanation']?.toString()),
                 ),

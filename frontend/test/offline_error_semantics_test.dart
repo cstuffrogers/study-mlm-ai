@@ -5,7 +5,7 @@
 // 本轮实测（`.local/p190_offline_errors.py` × `test/_probe_offline_errors.dart`
 // 29 个用例逐条比对）在两端口径不一致 5 处，其中真缺陷：
 //  · 未知分片：后端 200 + `{error:'not_found'}`，单机抛 404 —— 而
-//    `widgets/chunk_tag.dart` 正是靠 `error == 'not_found'` 显示「未找到该分片」；
+//    `widgets/chunk_tag.dart` 正是靠 `error == 'not_found'` 显示「未找到这段原文」；
 //  · 未知节点：后端永远回 14 键完整兜底，单机只回 `{error, node_id}`；
 //  · 无题库章节开考：后端 409（OrthodoxyViolation），单机 200 + 空 items；
 //  · 重复提交 / 测试不存在：单机抛裸 `Exception`（界面拿不到状态码）；

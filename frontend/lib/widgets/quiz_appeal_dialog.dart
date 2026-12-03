@@ -6,7 +6,7 @@
 //
 // 这里把话说清楚，并且真的收一笔东西：
 //   · 弹窗首段必须写明「不会自动改分、本机没有人工复核台」——不许让用户以为点完就重判；
-//   · 引导先点「溯源 原文分片」核对原句，很多异议是自己看错了；
+//   · 引导先点「溯源 原文段落」核对原句，很多异议是自己看错了；
 //   · 理由可选填（写上依据更好复核），提交后回执由调用方用 SnackBar 告知。
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
@@ -95,7 +95,7 @@ class _AppealDialogState extends State<_AppealDialog> {
                 child: const Text(
                   '申诉只做一件事：把这道题、你的作答和下面这段说明记录在本机，'
                   '方便你事后对照。它不会自动改分，本机也没有人工复核台。'
-                  '如果你觉得答案或解析有误，先在卡片下方点「溯源 原文分片」核对原句。',
+                  '如果你觉得答案或解析有误，先在卡片下方点「溯源 原文段落」核对原句。',
                   style: TextStyle(fontSize: 12, height: 1.55, color: AppColors.ink700),
                 ),
               ),

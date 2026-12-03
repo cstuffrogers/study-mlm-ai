@@ -42,7 +42,7 @@ Future<Map<String, dynamic>> _chunkDetail(String id) {
     try {
       final j = await ContentApi().chunk(id);
       if ((j['error'] ?? '') == 'not_found') {
-        return <String, dynamic>{'_error': '未找到该分片'};
+        return <String, dynamic>{'_error': '未找到这段原文'};
       }
       _chunkCache[id] = j;
       return j;
@@ -346,7 +346,7 @@ void _showGuideSourceSheet(BuildContext context, String? fallbackText,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Text(
-                      '本题的溯源指向本章「学习导读」（老师写的内容梳理），不是原著原文分片。'
+                      '本题的溯源指向本章「学习导读」（老师写的内容梳理），不是原著原文段落。'
                       '想读原文请用本章的「阅读本章原文」入口，那里逐段都可点开核对。',
                       style: TextStyle(fontSize: 16, height: 1.6, color: AppColors.ink700),
                     ),
@@ -406,7 +406,7 @@ class ChunkTag extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (chunkId.trim().isEmpty) return const SizedBox.shrink();
-    // 导读溯源不要写成「原文分片」，否则读者点开发现没有正文会以为坏了。
+    // 导读溯源不要写成「原文」，否则读者点开发现没有正文会以为坏了。
     final effectiveLabel = chunkId.startsWith('GUIDE-')
         ? '溯源 本章导读'
         : label;

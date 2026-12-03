@@ -4,6 +4,7 @@
   "items": [
     {
       "id": "q_practice_def",
+      "section_id": "sec_A_02",
       "node_id": "kn_practice",
       "type": "concept_discrimination",
       "stem": "在马克思主义哲学中，『实践』的正确定义是：",
@@ -24,6 +25,7 @@
     },
     {
       "id": "q_socialsum_text",
+      "section_id": "sec_A_02",
       "node_id": "kn_socialsum",
       "type": "text_location",
       "stem": "「人的本质并不是单个人所固有的抽象物，实际上，它是一切社会关系的总和」出自：",
@@ -44,6 +46,7 @@
     },
     {
       "id": "q_truth_logic",
+      "section_id": "sec_A_02",
       "node_id": "kn_cishixing",
       "type": "logical_deduction",
       "stem": "已知‘人的思维是否具有客观真理性是一个实践的问题’，可推出的结论是：",
@@ -64,6 +67,7 @@
     },
     {
       "id": "q_error_machine",
+      "section_id": "sec_A_02",
       "node_id": "kn_practice",
       "type": "error_diagnosis",
       "stem": "‘意识是大脑的分泌物，就像胆囊分泌胆汁一样’这一说法属于：",
@@ -84,6 +88,7 @@
     },
     {
       "id": "q_civilsociety",
+      "section_id": "sec_A_02",
       "node_id": "kn_civilsociety",
       "type": "concept_discrimination",
       "stem": "在马克思历史唯物主义语境中，『市民社会』主要指：",
@@ -104,6 +109,7 @@
     },
     {
       "id": "q_changeworld_text",
+      "section_id": "sec_A_02",
       "node_id": "kn_changeworld",
       "type": "text_location",
       "stem": "『哲学家们只是用不同的方式解释世界，而问题在于改变世界』出自：",
@@ -124,6 +130,7 @@
     },
     {
       "id": "q_revprac_logic",
+      "section_id": "sec_A_02",
       "node_id": "kn_rev_practice",
       "type": "logical_deduction",
       "stem": "‘环境的改变和人的活动的一致，只能被理解为革命的实践’，这意味着：",
@@ -144,6 +151,7 @@
     },
     {
       "id": "q_error_abstract",
+      "section_id": "sec_A_02",
       "node_id": "kn_humannature",
       "type": "error_diagnosis",
       "stem": "‘人的本质就是单个人生来固有的、普遍的抽象人性’这一观点的错误在于：",
@@ -164,6 +172,7 @@
     },
     {
       "id": "q_intuition",
+      "section_id": "sec_A_02",
       "node_id": "kn_intuition",
       "type": "concept_discrimination",
       "stem": "『直观』与『实践』的原则区别在于：",
@@ -184,6 +193,7 @@
     },
     {
       "id": "q_feynman_practice",
+      "section_id": "sec_A_02",
       "node_id": "kn_practice",
       "type": "error_diagnosis",
       "stem": "（论述/费曼）请用一句话说明‘为什么说实践是检验真理的唯一标准’，并指出脱离实践谈真理的错误。",
@@ -199,6 +209,7 @@
     },
     {
       "id": "q_app_practice",
+      "section_id": "sec_A_02",
       "node_id": "kn_practice",
       "type": "application",
       "stem": "（应用/案例）某同学说：“只要在课堂上把‘实践’概念背熟，就算掌握了马克思主义实践观。”请运用马克思主义实践观指出这一说法的错误，并结合一个现实例子说明如何用实践检验认识。",
@@ -215,6 +226,7 @@
     },
     {
       "id": "q_object_activity",
+      "section_id": "sec_A_02",
       "node_id": "kn_object_activity",
       "type": "concept_discrimination",
       "stem": "马克思批评旧唯物主义‘只是从客体的或者直观的形式去理解对象、现实、感性’，他强调应当把感性理解为：",
@@ -235,6 +247,7 @@
     },
     {
       "id": "q_secbasis",
+      "section_id": "sec_A_02",
       "node_id": "kn_secbasis",
       "type": "logical_deduction",
       "stem": "费尔巴哈把宗教世界归结于它的世俗基础，但马克思认为他还需进一步说明：",
@@ -255,6 +268,7 @@
     },
     {
       "id": "q_humansociety",
+      "section_id": "sec_A_02",
       "node_id": "kn_humansociety",
       "type": "concept_discrimination",
       "stem": "马克思指出「新唯物主义的立脚点则是人类社会或社会化了的人类」。这里的『社会化了的人类』意味着：",
@@ -275,6 +289,7 @@
     },
     {
       "id": "q_standpoint",
+      "section_id": "sec_A_02",
       "node_id": "kn_standpoint",
       "type": "error_diagnosis",
       "stem": "有人说：‘哲学是超越阶级、纯客观的学问，谈不上什么立脚点。’这一说法的错误在于：",

@@ -787,7 +787,7 @@ class LocalInsight {
     }
     return {
       'status': 'pending_review',
-      'message': '申诉已记录（待复核）：不会自动改分，请对照原文分片再核一遍。',
+      'message': '申诉已记录（待复核）：不会自动改分，请对照原文段落再核一遍。',
       // 后端 `/api/quiz/appeal` 回 `appeal_id = ap_{test_id}_{item_id}`；单机补齐同形键
       // （不改变「本机只记录、不进审核队列」的语义）。
       'appeal_id': 'ap_${testId}_$itemId',

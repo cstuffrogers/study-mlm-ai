@@ -42,13 +42,13 @@ void main() {
     expect(find.textContaining('CH-'), findsNothing);
   });
 
-  testWidgets('测试结果页的溯源按钮显示「溯源 原文分片」', (tester) async {
+  testWidgets('测试结果页的溯源按钮显示「溯源 原文段落」', (tester) async {
     await tester.pumpWidget(const MaterialApp(
       home: Scaffold(
-        body: ChunkTag(chunkId: 'CH-DZ-018', label: '溯源 原文分片'),
+        body: ChunkTag(chunkId: 'CH-DZ-018', label: '溯源 原文段落'),
       ),
     ));
-    expect(find.text('溯源 原文分片'), findsOneWidget);
+    expect(find.text('溯源 原文段落'), findsOneWidget);
     expect(find.textContaining('CH-'), findsNothing);
   });
 

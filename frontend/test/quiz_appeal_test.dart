@@ -75,7 +75,7 @@ void main() {
                   sent = reason;
                   return {
                     'status': 'pending_review',
-                    'message': '申诉已记录（待复核）：不会自动改分，请对照原文分片再核一遍。',
+                    'message': '申诉已记录（待复核）：不会自动改分，请对照原文段落再核一遍。',
                   };
                 },
               );
