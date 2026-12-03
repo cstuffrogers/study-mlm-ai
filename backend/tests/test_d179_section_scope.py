@@ -146,7 +146,7 @@ def test_declared_sections_share_one_work():
         assert len(by_work.get(work.strip(), [])) > 1, f"{sid} 的著作只被它一章使用，不必登记范围"
 
 
-@pytest.mark.parametrize("sid", ["sec_A_00", "sec_A_01", "sec_A_14"])
+@pytest.mark.parametrize("sid", ["sec_A_00", "sec_A_01", "sec_A_14", "sec_B_02"])
 def test_scope_chunks_are_contiguous_in_book_order(sid):
     """范围在全书里必须是连续的一段：前端按「起始/结束分片」取区间才不出错。"""
     sec = get_section(sid)
