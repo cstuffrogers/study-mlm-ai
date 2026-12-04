@@ -400,7 +400,23 @@ class GradientHeader extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(children: [?leading, const Spacer(), ...actions]),
+                  // 窄屏（320dp）上右侧还压着一张人物图，5 个圆形入口排不下，
+                  // 直接摆 Row 会横向溢出（末尾图标压到红白图上、被裁掉半截）。
+                  // 这里整体等比缩小到可用宽度内，不溢出也不丢入口。
+                  Row(children: [
+                    ?leading,
+                    Expanded(
+                      child: Align(
+                        alignment: Alignment.centerRight,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerRight,
+                          child: Row(
+                              mainAxisSize: MainAxisSize.min, children: actions),
+                        ),
+                      ),
+                    ),
+                  ]),
                   const Spacer(),
                   if (titleWidget != null)
                     titleWidget!

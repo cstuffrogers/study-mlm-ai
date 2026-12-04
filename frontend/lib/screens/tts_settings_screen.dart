@@ -154,11 +154,10 @@ class _TtsSettingsScreenState extends State<TtsSettingsScreen> {
         _row(
           selected: _s.presetId == p.id,
           title: p.label,
-          subtitle: p.hint,
-          trailing: Text(
-            '音调 ${p.pitch.toStringAsFixed(2)} · 语速 ${p.rate.toStringAsFixed(2)}',
-            style: const TextStyle(fontSize: 11, color: AppColors.ink400),
-          ),
+          // 音调/语速写进副标题一起折行：原来挂在右侧 trailing 上，
+          // 320dp 且字号放大 1.3 倍时这一串比整行还宽，直接把行撑破 48px。
+          subtitle: '${p.hint} · 音调 ${p.pitch.toStringAsFixed(2)}'
+              ' · 语速 ${p.rate.toStringAsFixed(2)}',
           onTap: () => _pickPreset(p),
         ),
       const SizedBox(height: 8),

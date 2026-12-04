@@ -346,12 +346,19 @@ class _ChapterTestScreenState extends State<ChapterTestScreen> {
                           border: Border.all(
                               color: selected ? AppColors.brand.withValues(alpha: 0.5) : Colors.transparent),
                         ),
-                        child: RadioListTile<String>(
-                          dense: true,
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-                          activeColor: AppColors.brand,
-                          value: letter,
-                          title: Text('$letter. $optText', style: const TextStyle(fontSize: 14)),
+                        // 上面那层 Container 带 decoration（= DecoratedBox），
+                        // ListTile 的底色/水波纹会被它盖住，debug 下直接 assert。
+                        // 这里补一层透明 Material 承接，点击涟漪才看得见。
+                        child: Material(
+                          type: MaterialType.transparency,
+                          child: RadioListTile<String>(
+                            dense: true,
+                            contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+                            activeColor: AppColors.brand,
+                            value: letter,
+                            title: Text('$letter. $optText',
+                                style: const TextStyle(fontSize: 14)),
+                          ),
                         ),
                       ),
                     ),
@@ -371,7 +378,7 @@ class _ChapterTestScreenState extends State<ChapterTestScreen> {
     Widget chip(String val, String label, Color color) {
       final sel = cur == val;
       return Padding(
-        padding: const EdgeInsets.only(right: 8),
+        padding: EdgeInsets.zero,
         child: ChoiceChip(
           label: Text(label, style: TextStyle(fontSize: 11, color: sel ? Colors.white : color)),
           selected: sel,
@@ -381,12 +388,19 @@ class _ChapterTestScreenState extends State<ChapterTestScreen> {
       );
     }
 
-    return Row(children: [
-      const Text('把握度：', style: TextStyle(fontSize: 11, color: Color(0xFF64748B))),
-      chip('low', '没把握', const Color(0xFFDC2626)),
-      chip('mid', '一般', const Color(0xFFD97706)),
-      chip('high', '有把握', const Color(0xFF16A34A)),
-    ]);
+    // 用 Wrap 而不是 Row：320dp 屏 + 系统字号放大时，
+    // 「把握度：」加三个 chip 一行放不下，Row 会横向溢出 30~52px。
+    return Wrap(
+      spacing: 8,
+      runSpacing: 6,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        const Text('把握度：', style: TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+        chip('low', '没把握', const Color(0xFFDC2626)),
+        chip('mid', '一般', const Color(0xFFD97706)),
+        chip('high', '有把握', const Color(0xFF16A34A)),
+      ],
+    );
   }
 
   Widget _buildResult() {

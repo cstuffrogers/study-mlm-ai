@@ -88,9 +88,15 @@ class RecommendationCard extends StatelessWidget {
                 Row(children: [
                   const Icon(Icons.auto_awesome, size: 12, color: AppColors.brand),
                   const SizedBox(width: 4),
-                  Text('今日推荐 · $_tag',
-                      style: const TextStyle(
-                          fontSize: 12, color: AppColors.brand, fontWeight: FontWeight.w700)),
+                  Flexible(
+                    child: Text('今日推荐 · $_tag',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            fontSize: 12,
+                            color: AppColors.brand,
+                            fontWeight: FontWeight.w700)),
+                  ),
                 ]),
                 const SizedBox(height: 4),
                 Text(rec.reason,

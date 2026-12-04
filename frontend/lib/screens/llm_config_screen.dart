@@ -312,8 +312,11 @@ class _LlmConfigScreenState extends State<LlmConfigScreen> {
         Row(children: const [
           Icon(Icons.bolt_rounded, size: 18, color: AppColors.gold),
           SizedBox(width: 6),
-          Text('端点速查（只填地址与模型，不涉及密钥）',
-              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
+          // 这一行在 320dp 上比卡片还宽（字号放大后差 104px），必须可折行。
+          Expanded(
+            child: Text('端点速查（只填地址与模型，不涉及密钥）',
+                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
+          ),
         ]),
         const SizedBox(height: 10),
         Wrap(

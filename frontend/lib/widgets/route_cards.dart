@@ -155,13 +155,21 @@ class _RouteCardsViewState extends State<RouteCardsView> {
               const SizedBox(height: 12),
               Text(r.goal, style: const TextStyle(color: AppColors.ink500, height: 1.5)),
               const SizedBox(height: 12),
-              Row(children: [
-                const Icon(Icons.schedule, size: 14, color: AppColors.ink400),
-                const SizedBox(width: 4),
-                Text(r.estDuration, style: const TextStyle(fontSize: 12, color: AppColors.ink400)),
-                const SizedBox(width: 12),
-                if (r.sharesFoundation)
-                  Container(
+              // 用 Wrap 而不是 Row：字号放大到 1.5 倍时「预估时长 + 共享地基」
+              // 一行放不下，Row 会横向溢出 17px。
+              Wrap(
+                spacing: 12,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Row(mainAxisSize: MainAxisSize.min, children: [
+                    const Icon(Icons.schedule, size: 14, color: AppColors.ink400),
+                    const SizedBox(width: 4),
+                    Text(r.estDuration,
+                        style: const TextStyle(fontSize: 12, color: AppColors.ink400)),
+                  ]),
+                  if (r.sharesFoundation)
+                    Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                     decoration: BoxDecoration(
                       color: AppColors.success.withValues(alpha: 0.1),

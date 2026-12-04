@@ -53,16 +53,30 @@ class MotivationBanner extends StatelessWidget {
             const SizedBox(width: 8),
             Text(level == 'high' ? '先喘口气' : level == 'mid' ? '稳步推进' : '进度平稳',
                 style: TextStyle(fontWeight: FontWeight.w800, color: color, fontSize: 14)),
-            const Spacer(),
+            const SizedBox(width: 8),
+            // 右侧统计条是窄屏溢出的来源（320dp 下比左边的图标+标题还宽）：
+            // 放进 Expanded 里靠右等比缩小，数字始终完整可见。
             if ((state['mastered'] ?? 0) is int)
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.7),
-                  borderRadius: BorderRadius.circular(20),
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerRight,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.7),
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Text(
+                          '贯通 ${state['mastered']} 点 · 连续 ${state['streak_days'] ?? 0} 天',
+                          style: const TextStyle(
+                              fontSize: 11, color: AppColors.ink500)),
+                    ),
+                  ),
                 ),
-                child: Text('贯通 ${state['mastered']} 点 · 连续 ${state['streak_days'] ?? 0} 天',
-                    style: const TextStyle(fontSize: 11, color: AppColors.ink500)),
               ),
           ]),
           const SizedBox(height: 8),
@@ -159,8 +173,10 @@ class MotivationBanner extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          SizedBox(
-            width: 76,
+          // 只给最小宽度保证左侧对齐：写死 76 时，字号放大到 1.3 倍
+          // 「连续学习」比 76 还宽，整个类别行横向溢出。
+          ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 76),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
