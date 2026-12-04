@@ -128,12 +128,26 @@ class LlmConfigStore {
 
   static Map<String, dynamic> _raw() {
     final v = LocalDb.settings[_key];
-    if (v is Map) return v.cast<String, dynamic>();
+    final shadow = _shadowRaw();
+    if (v is Map) {
+      final cfg = v.cast<String, dynamic>();
+      // 主存储里有配置、但密钥没了（设置文档被半截写坏、或被「不含密钥」的
+      // 备份覆盖过）：把副本里的密钥补回来，别让用户重填一遍（D220）。
+      final mine = cfg['LLM_API_KEY'];
+      final spare = shadow['LLM_API_KEY'];
+      if (mine is! String || mine.isEmpty) {
+        if (spare is String && spare.isNotEmpty) {
+          final merged = <String, dynamic>{...cfg, 'LLM_API_KEY': spare};
+          _restoreFromShadow(merged);
+          return merged;
+        }
+      }
+      return cfg;
+    }
     // 主存储里没有（或整份设置文档读坏了）：用冗余副本顶上并写回主存储。
     // 为什么会出现这种情况：settings 是「一次读出 + 整篇回写」的一份大 JSON，
     // 升级装包时进程被杀、写到一半被截断，LocalDb 就会隔离它并按空数据启动，
     // 表现为「更新后 AI 用不了、又得重填密钥」（见 D174）。
-    final shadow = _shadowRaw();
     if (shadow.isEmpty) return const {};
     _restoreFromShadow(shadow);
     return shadow;
@@ -160,7 +174,7 @@ class LlmConfigStore {
   /// 不会再走到这里；真加了门闩反而会让「恢复一次后被用户清掉」的情形再也不救。
   static void _restoreFromShadow(Map<String, dynamic> shadow) {
     restoredFromShadow = true;
-    debugPrint('LlmConfigStore: 主存储里没有 AI 配置，已从冗余副本自愈');
+    debugPrint('LlmConfigStore: 主存储里的 AI 配置不完整，已从冗余副本自愈');
     LocalDb.settings[_key] = jsonDecode(jsonEncode(shadow)) as Map;
     LocalDb.flushKey('settings').catchError((Object e) {
       debugPrint('LlmConfigStore: 自愈写回失败（内存已可用）：$e');
@@ -173,9 +187,31 @@ class LlmConfigStore {
   /// 以后这份大文档再读坏就丢不了密钥了。
   static Future<void> ensureShadow() async {
     await LocalDb.ensure();
+    final shadow = _shadowRaw();
     final cur = LocalDb.settings[_key];
-    if (cur is! Map) return;
-    final want = jsonEncode(Map<String, dynamic>.from(cur));
+
+    if (cur is! Map) {
+      // 主存储整份没了（设置文档读坏 / 被清）：启动时就补回来并写回主存储，
+      // 这样「本机数据」统计与导出也立刻看得到密钥（D220）。
+      if (shadow.isNotEmpty) _restoreFromShadow(shadow);
+      return;
+    }
+
+    final cfg = Map<String, dynamic>.from(cur);
+    final mine = cfg['LLM_API_KEY'];
+    final spare = shadow['LLM_API_KEY'];
+    if (mine is! String || mine.isEmpty) {
+      if (spare is String && spare.isNotEmpty) {
+        // 只剩残缺配置（少了密钥）：从副本补回，主存储与副本一起对齐。
+        cfg['LLM_API_KEY'] = spare;
+        _restoreFromShadow(cfg);
+        await LocalDb.setExtra(LocalStoreKeys.llmConfigShadow, jsonEncode(cfg));
+        return;
+      }
+    }
+
+    // 主存储是唯一权威（含用户主动清空密钥后的空配置）：启动时把副本对齐。
+    final want = jsonEncode(cfg);
     if (LocalDb.extra(LocalStoreKeys.llmConfigShadow) == want) return;
     await LocalDb.setExtra(LocalStoreKeys.llmConfigShadow, want);
   }
@@ -215,6 +251,8 @@ class LlmConfigStore {
       'mode': cfg.enabled ? 'cloud' : 'local',
       'mode_label': cfg.enabled ? '在线大模型' : '本机引擎',
       'storage': '本机（仅存于本设备）',
+      // 本机存储不可用时（存储满 / 被拦截）界面要说实话，别显示「已保存」。
+      'persisted': LocalDb.persistent,
       'source': {
         'LLM_API_KEY': cfg.apiKey.isEmpty ? '未配置' : '本机配置',
         'LLM_BASE_URL': '本机配置',

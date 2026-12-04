@@ -124,12 +124,15 @@ class _LlmConfigScreenState extends State<LlmConfigScreen> {
       });
       if (!mounted) return;
       _keyCtrl.clear();
+      final persisted = data['persisted'] != false;
       setState(() {
         _status = data;
         _saving = false;
-        _notice = data['configured'] == true
-            ? '已保存，下一次提问即走在线大模型'
-            : '已保存；密钥未填写，仍用本机引擎作答';
+        _notice = !persisted
+            ? '配置已生效，但本机存储当前不可用，重启应用后会丢——请先腾出存储空间再保存一次'
+            : data['configured'] == true
+                ? '已保存，下一次提问即走在线大模型'
+                : '已保存；密钥未填写，仍用本机引擎作答';
         _test = null;
       });
     } catch (e) {
@@ -222,6 +225,14 @@ class _LlmConfigScreenState extends State<LlmConfigScreen> {
                     const SizedBox(height: 10),
                     _messageCard('本机设置文件上次没读完整（多半是升级装包时被中断），'
                         'AI 配置已从独立副本自动恢复，不用重新填写。建议点一下「测试连接」确认可用。'),
+                  ],
+                  // 存储真的不可用时必须当场说明，否则用户以为已经存好了，
+                  // 更新/重启后又要重填一遍（D220）。
+                  if (s['persisted'] == false) ...[
+                    const SizedBox(height: 10),
+                    _messageCard('本机存储当前不可用（存储空间不足或被系统拦截），'
+                        '这里填的配置只在本次运行有效，重启应用后会丢。'
+                        '请先清理一下存储空间，再重新打开本页保存一次。', danger: true),
                   ],
                   const SizedBox(height: 14),
                   AnimatedEntrance(child: _presetCard(presets, labels)),

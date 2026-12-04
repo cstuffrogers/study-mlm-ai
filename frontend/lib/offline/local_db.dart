@@ -29,6 +29,41 @@ class LocalDb {
   static bool _ready = false;
   static Future<void>? _loading;
 
+  /// 本机存储是否真的落了盘。
+  ///
+  /// 为 false（`SharedPreferences` 拿不到：存储空间耗尽、被系统拦截、
+  /// 插件还没就绪）时，本进程内的读写只活在内存里，**重启即丢**。
+  /// 界面必须据此说明，不能一边丢数据一边显示「已保存」（D220）。
+  static bool get persistent => _prefs != null && !_memoryOnly;
+
+  /// 连接是否已重试过（每次进程只重试一次，别让写操作卡在失败路径上）。
+  static bool _attachRetried = false;
+
+  /// 写盘前确认存储可用；先失败过就再连一次——插件晚就绪、刚腾出空间这类
+  /// 情况都能自愈，用户不必重启应用后再填一遍配置。
+  static Future<bool> _ensurePrefs() async {
+    if (persistent) return true;
+    if (_attachRetried) return false;
+    _attachRetried = true;
+    try {
+      _prefs = await SharedPreferences.getInstance();
+      _memoryOnly = false;
+      debugPrint('LocalDb: 本机存储已重新连上');
+      return true;
+    } catch (e) {
+      debugPrint('LocalDb: 本机存储仍不可用：$e');
+      return false;
+    }
+  }
+
+  /// 仅供测试：模拟「本机存储不可用」，验证界面不谎报「已保存」。
+  @visibleForTesting
+  static void simulateMemoryOnlyForTest() {
+    _prefs = null;
+    _memoryOnly = true;
+    _attachRetried = true;
+  }
+
   /// 写操作串行化队列的尾部（D159 并发安全）。
   ///
   /// 背景：quiz 提交 / 复习回写这类「读-改-写」跨越多个 await（flush、多次
@@ -83,8 +118,8 @@ class LocalDb {
     } else {
       _extras[key] = value;
     }
-    final p = _prefs;
-    if (p == null || _memoryOnly) return;
+    if (!await _ensurePrefs()) return;
+    final p = _prefs!;
     if (value == null) {
       await p.remove(key);
     } else {
@@ -179,7 +214,9 @@ class LocalDb {
 
   static Future<void> flush() async {
     if (!_ready) return;
-    if (_memoryOnly || _prefs == null) return;
+    // 存储可能在上一次失败后恢复（插件晚就绪 / 刚腾出空间）：写前重连一次，
+    // 别再让本次会话的数据只活在内存里（D220）。
+    if (!await _ensurePrefs()) return;
     _trim();
     final p = _prefs!;
     await p.setString(_kMastery, jsonEncode(mastery));
@@ -197,7 +234,8 @@ class LocalDb {
   /// 注意：每个 case 必须 `break`——Dart 允许 switch 空落（fall-through），
   /// 漏掉 break 会让任意单键 flush 实际把全部文档都写一遍。
   static Future<void> flushKey(String key) async {
-    if (!_ready || _memoryOnly || _prefs == null) return;
+    if (!_ready) return;
+    if (!await _ensurePrefs()) return;
     _trim();
     final p = _prefs!;
     switch (key) {
@@ -377,6 +415,7 @@ class LocalDb {
   static void reloadForTest() {
     _prefs = null;
     _memoryOnly = false;
+    _attachRetried = false;
     _ready = false;
     _loading = null;
     mastery = {};
