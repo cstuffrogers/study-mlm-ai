@@ -50,6 +50,20 @@ class ChangelogEntry {
 /// 更新说明正文。**最新版本在最前面。**
 const List<ChangelogEntry> kChangelog = [
   ChangelogEntry(
+    version: '1.5.18',
+    date: '2026-12-04',
+    groups: [
+      ChangelogGroup('修复', [
+        '在线大模型的 API 配置不会再因为升级安装而丢失：升级后密钥、'
+            '接口地址和模型都还在，不用重新填一遍。'
+            '（设置文件写到一半被中断时，会用本机留的另一份副本自动补回来。）',
+        '手机存储空间不足、系统不让写文件的时候，配置页会直接说明'
+            '「这次填的只在本次运行有效」，保存后也不再显示成已经存好了，'
+            '免得重启应用后发现白填一遍。',
+      ]),
+    ],
+  ),
+  ChangelogEntry(
     version: '1.5.17',
     date: '2026-12-04',
     groups: [
