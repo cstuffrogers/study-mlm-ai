@@ -28,6 +28,8 @@ class _DiagnosticTestScreenState extends State<DiagnosticTestScreen> {
   final Random _rng = Random();
   final Map<String, List<int>> _optOrder = {}; // itemId -> 展示顺序（origAt）
   int _index = 0;
+  /// 题卡在滚动区里：翻页要回到题首，否则上一题滚了一半，下一题只剩半截。
+  final ScrollController _scrollCtl = ScrollController();
   bool _loading = true;
   Map<String, dynamic>? _result;
   /// 拉题失败的原文：不能一直转圈，也不能把「加载失败」说成「题库建设中」。
@@ -84,6 +86,19 @@ class _DiagnosticTestScreenState extends State<DiagnosticTestScreen> {
         _loading = false;
       });
     }
+  }
+
+  @override
+  void dispose() {
+    _scrollCtl.dispose();
+    super.dispose();
+  }
+
+  /// 翻页：题卡在滚动区里，翻完必须回题首（否则停在上一题的滚动偏移上）。
+  void _go(int next) {
+    if (next < 0 || next >= _items.length) return;
+    setState(() => _index = next);
+    if (_scrollCtl.hasClients) _scrollCtl.jumpTo(0);
   }
 
   Future<void> _submit() async {
@@ -196,133 +211,145 @@ class _DiagnosticTestScreenState extends State<DiagnosticTestScreen> {
               child: Padding(
                 padding: const EdgeInsets.all(20),
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      children: [
-                        Text(
-                          '第 ${_index + 1} / ${_items.length} 题',
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: AppColors.ink500,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        const Spacer(),
-                        Text(
-                          '${((_index + 1) / _items.length * 100).toStringAsFixed(0)}%',
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: AppColors.brand,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    AnimatedBar(value: (_index + 1) / _items.length, height: 8),
-                    const SizedBox(height: 22),
-                    AnimatedEntrance(
-                      key: ValueKey(_index),
-                      child: Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(AppRadius.card),
-                          border: Border.all(color: AppColors.line),
-                          boxShadow: AppShadows.soft,
-                        ),
+                    // 题卡必须能滚：低分辨率或题干/选项长的时候，原来「Column + Spacer
+                    // + 按钮行」会整页溢出，按钮被画到屏幕外，连点都点不到。
+                    Expanded(
+                      child: SingleChildScrollView(
+                        controller: _scrollCtl,
+                        padding: const EdgeInsets.only(bottom: 8),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
-                              it.stem,
-                              style: const TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w700,
-                                height: 1.5,
-                              ),
+                            Row(
+                              children: [
+                                Text(
+                                  '第 ${_index + 1} / ${_items.length} 题',
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    color: AppColors.ink500,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                const Spacer(),
+                                Text(
+                                  '${((_index + 1) / _items.length * 100).toStringAsFixed(0)}%',
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    color: AppColors.brand,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ],
                             ),
-                            const SizedBox(height: 16),
-                            // 选项卡外层是带背景色的 Container：RadioListTile 的水波纹只能画在
-                            // 最近的 Material 上，不垫这一层点击就没反馈（Debug 下还会 assert）。
-                            Material(
-                              type: MaterialType.transparency,
-                              child: RadioGroup<String>(
-                                groupValue: _answers[it.id],
-                                onChanged: (v) =>
-                                    setState(() => _answers[it.id] = v!),
+                            const SizedBox(height: 8),
+                            AnimatedBar(value: (_index + 1) / _items.length, height: 8),
+                            const SizedBox(height: 22),
+                            AnimatedEntrance(
+                              key: ValueKey(_index),
+                              child: Container(
+                                width: double.infinity,
+                                padding: const EdgeInsets.all(16),
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(AppRadius.card),
+                                  border: Border.all(color: AppColors.line),
+                                  boxShadow: AppShadows.soft,
+                                ),
                                 child: Column(
-                                  children: List.generate(it.options.length, (
-                                    pos,
-                                  ) {
-                                    final letter = String.fromCharCode(
-                                      65 + pos,
-                                    );
-                                    final order = _optOrder[it.id];
-                                    final optIdx =
-                                        (order != null && pos < order.length)
-                                        ? order[pos]
-                                        : pos;
-                                    final opt = it.options[optIdx].toString();
-                                    final selected = _answers[it.id] == letter;
-                                    return Padding(
-                                      padding: const EdgeInsets.only(bottom: 6),
-                                      child: InkWell(
-                                        borderRadius: BorderRadius.circular(10),
-                                        onTap: () => setState(
-                                          () => _answers[it.id] = letter,
-                                        ),
-                                        // 选中态的底色必须由 Material 画：如果放在 RadioListTile
-                                        // 上层的带色 Container/DecoratedBox 里，水波纹与点击反馈
-                                        // 会被盖住（Debug 下 Flutter 直接 assert）。
-                                        child: Material(
-                                          color: selected
-                                              ? AppColors.brandSoft.withValues(
-                                                  alpha: 0.5,
-                                                )
-                                              : Colors.transparent,
-                                          borderRadius: BorderRadius.circular(
-                                            10,
-                                          ),
-                                          child: Container(
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 6,
-                                              vertical: 2,
-                                            ),
-                                            decoration: BoxDecoration(
-                                              borderRadius:
-                                                  BorderRadius.circular(10),
-                                              border: Border.all(
-                                                color: selected
-                                                    ? AppColors.brand
-                                                          .withValues(
-                                                            alpha: 0.5,
-                                                          )
-                                                    : Colors.transparent,
-                                              ),
-                                            ),
-                                            child: RadioListTile<String>(
-                                              dense: true,
-                                              contentPadding:
-                                                  const EdgeInsets.symmetric(
-                                                    horizontal: 4,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      it.stem,
+                                      style: const TextStyle(
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.w700,
+                                        height: 1.5,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 16),
+                                    // 选项卡外层是带背景色的 Container：RadioListTile 的水波纹只能画在
+                                    // 最近的 Material 上，不垫这一层点击就没反馈（Debug 下还会 assert）。
+                                    Material(
+                                      type: MaterialType.transparency,
+                                      child: RadioGroup<String>(
+                                        groupValue: _answers[it.id],
+                                        onChanged: (v) =>
+                                            setState(() => _answers[it.id] = v!),
+                                        child: Column(
+                                          children: List.generate(it.options.length, (
+                                            pos,
+                                          ) {
+                                            final letter = String.fromCharCode(
+                                              65 + pos,
+                                            );
+                                            final order = _optOrder[it.id];
+                                            final optIdx =
+                                                (order != null && pos < order.length)
+                                                ? order[pos]
+                                                : pos;
+                                            final opt = it.options[optIdx].toString();
+                                            final selected = _answers[it.id] == letter;
+                                            return Padding(
+                                              padding: const EdgeInsets.only(bottom: 6),
+                                              child: InkWell(
+                                                borderRadius: BorderRadius.circular(10),
+                                                onTap: () => setState(
+                                                  () => _answers[it.id] = letter,
+                                                ),
+                                                // 选中态的底色必须由 Material 画：如果放在 RadioListTile
+                                                // 上层的带色 Container/DecoratedBox 里，水波纹与点击反馈
+                                                // 会被盖住（Debug 下 Flutter 直接 assert）。
+                                                child: Material(
+                                                  color: selected
+                                                      ? AppColors.brandSoft.withValues(
+                                                          alpha: 0.5,
+                                                        )
+                                                      : Colors.transparent,
+                                                  borderRadius: BorderRadius.circular(
+                                                    10,
                                                   ),
-                                              activeColor: AppColors.brand,
-                                              value: letter,
-                                              title: Text(
-                                                '$letter. $opt',
-                                                style: const TextStyle(
-                                                  fontSize: 14,
+                                                  child: Container(
+                                                    padding: const EdgeInsets.symmetric(
+                                                      horizontal: 6,
+                                                      vertical: 2,
+                                                    ),
+                                                    decoration: BoxDecoration(
+                                                      borderRadius:
+                                                          BorderRadius.circular(10),
+                                                      border: Border.all(
+                                                        color: selected
+                                                            ? AppColors.brand
+                                                                  .withValues(
+                                                                    alpha: 0.5,
+                                                                  )
+                                                            : Colors.transparent,
+                                                      ),
+                                                    ),
+                                                    child: RadioListTile<String>(
+                                                      dense: true,
+                                                      contentPadding:
+                                                          const EdgeInsets.symmetric(
+                                                            horizontal: 4,
+                                                          ),
+                                                      activeColor: AppColors.brand,
+                                                      value: letter,
+                                                      title: Text(
+                                                        '$letter. $opt',
+                                                        style: const TextStyle(
+                                                          fontSize: 14,
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  ),
                                                 ),
                                               ),
-                                            ),
-                                          ),
+                                            );
+                                          }),
                                         ),
                                       ),
-                                    );
-                                  }),
+                                    ),
+                                  ],
                                 ),
                               ),
                             ),
@@ -330,12 +357,11 @@ class _DiagnosticTestScreenState extends State<DiagnosticTestScreen> {
                         ),
                       ),
                     ),
-                    const Spacer(),
                     Row(
                       children: [
                         if (_index > 0)
                           OutlinedButton.icon(
-                            onPressed: () => setState(() => _index--),
+                            onPressed: () => _go(_index - 1),
                             icon: const Icon(Icons.chevron_left, size: 18),
                             label: const Text('上一题'),
                           ),
@@ -350,7 +376,7 @@ class _DiagnosticTestScreenState extends State<DiagnosticTestScreen> {
                                       borderRadius: BorderRadius.circular(12),
                                     ),
                                   ),
-                                  onPressed: () => setState(() => _index++),
+                                  onPressed: () => _go(_index + 1),
                                   icon: const Icon(
                                     Icons.chevron_right,
                                     size: 18,
