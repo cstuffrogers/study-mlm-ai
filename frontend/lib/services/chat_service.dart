@@ -134,6 +134,12 @@ class ChatService extends ChangeNotifier {
           role: role,
           content: '${m['content'] ?? ''}',
           mode: '${m['mode'] ?? currentMode.name}',
+          // 会话历史里的分片 id 必须带回来：不然「对话历史」页续读时，
+          // 旧消息上的「相关原文」入口会全部消失（之前就这样丢过一次）。
+          sourceChunks: ((m['source_chunks'] as List?) ?? const [])
+              .map((e) => '$e')
+              .where((e) => e.isNotEmpty)
+              .toList(),
           engine: '${m['engine'] ?? ''}',
         ));
       }

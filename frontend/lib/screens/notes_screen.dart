@@ -26,6 +26,10 @@ class _NotesScreenState extends State<NotesScreen> {
   bool _exporting = false;
   List<Map<String, dynamic>> _rows = const [];
   String _work = '';
+  /// 多选导出：存的是 `_rows` 里的下标（行本身没有稳定 id，下标在同一份
+  /// 读回的列表里唯一，切换著作筛选也不会错位）。
+  bool _selecting = false;
+  final Set<int> _selected = <int>{};
 
   @override
   void initState() {
@@ -61,6 +65,9 @@ class _NotesScreenState extends State<NotesScreen> {
     setState(() {
       _rows = rows;
       _loading = false;
+      // 重新读回后下标可能变（笔记在别处被删），越界的选中项直接丢掉。
+      _selected.removeWhere((i) => i < 0 || i >= rows.length);
+      if (_selected.isEmpty) _selecting = false;
     });
   }
 
@@ -78,29 +85,89 @@ class _NotesScreenState extends State<NotesScreen> {
       ? _rows
       : _rows.where((r) => '${r['work']}' == _work).toList();
 
+  /// 当前筛选下的行是不是都已勾选（全选按钮据此显示全选/取消全选）。
+  bool get _allSelected {
+    final vis = _visible;
+    if (vis.isEmpty) return false;
+    for (final r in vis) {
+      if (!_selected.contains(_rows.indexOf(r))) return false;
+    }
+    return true;
+  }
+
+  void _toggleSelectAll() {
+    final vis = _visible;
+    setState(() {
+      final all = _allSelected;
+      for (final r in vis) {
+        final i = _rows.indexOf(r);
+        if (i < 0) continue;
+        if (all) {
+          _selected.remove(i);
+        } else {
+          _selected.add(i);
+        }
+      }
+    });
+  }
+
   Future<void> _export() async {
     if (_exporting) return;
     setState(() => _exporting = true);
     try {
       final md = await LocalNotes.exportMarkdown(work: _work);
-      final dir = await getTemporaryDirectory();
-      final file = File('${dir.path}/${LocalNotes.exportFileName()}');
-      await file.writeAsString(md);
-      final res = await SharePlus.instance.share(
-        ShareParams(
-          files: [XFile(file.path, mimeType: 'text/markdown')],
-          text: '我的读书笔记',
-        ),
-      );
-      if (!mounted) return;
-      if (res.status != ShareResultStatus.success) {
-        _snack('已生成文件：${file.path}');
-      }
+      await _shareMarkdown(md, LocalNotes.exportFileName());
     } catch (e) {
       if (!mounted) return;
       _snack('导出失败：$e');
     } finally {
       if (mounted) setState(() => _exporting = false);
+    }
+  }
+
+  /// 只导出勾选的笔记（按 `_rows` 顺序，与全量导出同一种排版）。
+  Future<void> _exportSelected() async {
+    if (_exporting) return;
+    final picked = _rows
+        .asMap()
+        .entries
+        .where((e) => _selected.contains(e.key))
+        .map((e) => e.value)
+        .toList();
+    if (picked.isEmpty) {
+      _snack('先选一条要导出的笔记');
+      return;
+    }
+    setState(() => _exporting = true);
+    try {
+      final md = await LocalNotes.exportMarkdown(rows: picked);
+      await _shareMarkdown(md, LocalNotes.exportSelectedFileName(picked.length));
+      if (!mounted) return;
+      setState(() {
+        _selected.clear();
+        _selecting = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      _snack('导出失败：$e');
+    } finally {
+      if (mounted) setState(() => _exporting = false);
+    }
+  }
+
+  Future<void> _shareMarkdown(String md, String name) async {
+    final dir = await getTemporaryDirectory();
+    final file = File('${dir.path}/$name');
+    await file.writeAsString(md);
+    final res = await SharePlus.instance.share(
+      ShareParams(
+        files: [XFile(file.path, mimeType: 'text/markdown')],
+        text: '我的读书笔记',
+      ),
+    );
+    if (!mounted) return;
+    if (res.status != ShareResultStatus.success) {
+      _snack('已生成文件：${file.path}');
     }
   }
 
@@ -122,8 +189,31 @@ class _NotesScreenState extends State<NotesScreen> {
             title: '读书笔记',
             subtitle: _loading
                 ? '正在读取本机笔记…'
+                : _selecting
+                ? '已选 ${_selected.length} 条 · 可只导出其中一条或几条'
                 : '共 ${_rows.length} 条 · ${_works.length} 部著作',
             actions: [
+              if (!_loading && _rows.isNotEmpty)
+                IconButton(
+                  icon: Icon(
+                    _selecting ? Icons.close : Icons.checklist,
+                    color: Colors.white,
+                  ),
+                  tooltip: _selecting ? '退出多选' : '多选导出',
+                  onPressed: () => setState(() {
+                    _selecting = !_selecting;
+                    if (!_selecting) _selected.clear();
+                  }),
+                ),
+              if (_selecting)
+                IconButton(
+                  icon: Icon(
+                    _allSelected ? Icons.deselect : Icons.select_all,
+                    color: Colors.white,
+                  ),
+                  tooltip: _allSelected ? '取消全选' : '全选',
+                  onPressed: _toggleSelectAll,
+                ),
               IconButton(
                 icon: _exporting
                     ? const SizedBox(
@@ -135,8 +225,10 @@ class _NotesScreenState extends State<NotesScreen> {
                         ),
                       )
                     : const Icon(Icons.ios_share, color: Colors.white),
-                tooltip: '导出 Markdown',
-                onPressed: _rows.isEmpty || _exporting ? null : _export,
+                tooltip: _selecting ? '导出选中' : '导出 Markdown',
+                onPressed: _rows.isEmpty || _exporting
+                    ? null
+                    : (_selecting ? _exportSelected : _export),
               ),
             ],
           ),
@@ -226,95 +318,133 @@ class _NotesScreenState extends State<NotesScreen> {
         final tag = '${r['tag']}';
         final note = '${r['note']}';
         final chunkId = '${r['chunk_id']}';
+        final gi = _rows.indexOf(r);
+        final checked = _selected.contains(gi);
+        void toggle() {
+          if (gi < 0) return;
+          setState(() {
+            if (!_selecting) _selecting = true;
+            if (!_selected.remove(gi)) _selected.add(gi);
+          });
+        }
+
         return Padding(
           padding: const EdgeInsets.only(bottom: 10),
           child: Material(
-            color: Colors.white,
+            color: checked ? AppColors.brandSoft : Colors.white,
             borderRadius: BorderRadius.circular(14),
             child: InkWell(
               borderRadius: BorderRadius.circular(14),
-              onTap: chunkId.isEmpty
-                  ? null
-                  : () => Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => WorkReaderScreen(
-                          work: '${r['work']}',
-                          title: '${r['work']}',
-                          focusChunkId: chunkId,
-                        ),
-                      ),
-                    ),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            '${r['work']}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.brandDeep,
-                            ),
-                          ),
-                        ),
-                        if (tag.isNotEmpty)
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 7,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: AppColors.goldSoft,
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                            child: Text(
-                              tag,
-                              style: const TextStyle(
-                                fontSize: 11,
-                                color: AppColors.ink700,
+              onTap: _selecting
+                  ? toggle
+                  : (chunkId.isEmpty
+                        ? null
+                        : () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => WorkReaderScreen(
+                                work: '${r['work']}',
+                                title: '${r['work']}',
+                                // 带上分片 id：阅读器会直接翻到这段所在的页，
+                                // 并把这一段用底色标出来（不然翻过去了也找不到那条笔记的位置）。
+                                focusChunkId: chunkId,
                               ),
                             ),
+                          )),
+              // 长按也能入多选：不必先点右上角按钮
+              onLongPress: toggle,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (_selecting)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 6, top: 1),
+                        child: SizedBox(
+                          width: 22,
+                          height: 22,
+                          child: Checkbox(
+                            value: checked,
+                            onChanged: (_) => toggle(),
+                            materialTapTargetSize:
+                                MaterialTapTargetSize.shrinkWrap,
+                            visualDensity: VisualDensity.compact,
                           ),
-                      ],
-                    ),
-                    if (note.isNotEmpty) ...[
-                      const SizedBox(height: 6),
-                      Text(
-                        note,
-                        style: const TextStyle(
-                          fontSize: 14,
-                          height: 1.5,
-                          color: AppColors.ink900,
                         ),
                       ),
-                    ],
-                    if (chunkId.isNotEmpty) ...[
-                      const SizedBox(height: 8),
-                      Row(
-                        children: const [
-                          Icon(
-                            Icons.menu_book_outlined,
-                            size: 13,
-                            color: AppColors.ink400,
-                          ),
-                          SizedBox(width: 4),
-                          Text(
-                            '点开看原文',
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              color: AppColors.ink400,
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    '${r['work']}',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.brandDeep,
+                                    ),
+                                  ),
+                                ),
+                                if (tag.isNotEmpty)
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 7,
+                                      vertical: 2,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.goldSoft,
+                                      borderRadius: BorderRadius.circular(20),
+                                    ),
+                                    child: Text(
+                                      tag,
+                                      style: const TextStyle(
+                                        fontSize: 11,
+                                        color: AppColors.ink700,
+                                      ),
+                                    ),
+                                  ),
+                              ],
                             ),
-                          ),
+                            if (note.isNotEmpty) ...[
+                              const SizedBox(height: 6),
+                              Text(
+                                note,
+                                style: const TextStyle(
+                                  fontSize: 14,
+                                  height: 1.5,
+                                  color: AppColors.ink900,
+                                ),
+                              ),
+                            ],
+                            if (chunkId.isNotEmpty) ...[
+                              const SizedBox(height: 8),
+                              Row(
+                                children: const [
+                                  Icon(
+                                    Icons.menu_book_outlined,
+                                    size: 13,
+                                    color: AppColors.ink400,
+                                  ),
+                                  SizedBox(width: 4),
+                                  Text(
+                                    '点开看原文',
+                                    style: TextStyle(
+                                      fontSize: 11.5,
+                                      color: AppColors.ink400,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
                         ],
                       ),
-                    ],
+                    ),
                   ],
                 ),
               ),

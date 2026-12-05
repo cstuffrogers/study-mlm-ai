@@ -51,11 +51,21 @@ class _ConceptGraphScreenState extends State<ConceptGraphScreen> {
   Map<String, dynamic> _data = const {};
   Size? _size;
   Map<String, Offset> _pos = const {};
+  /// 缩放/平移：概念多时一屏塞不下，标签会叠在一起看不清，
+  /// 所以整张画布交给 InteractiveViewer，可双指放大、也可用右下角按钮放大。
+  final TransformationController _tx = TransformationController();
+  double _zoom = 1;
 
   @override
   void initState() {
     super.initState();
     _load();
+  }
+
+  @override
+  void dispose() {
+    _tx.dispose();
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -86,6 +96,9 @@ class _ConceptGraphScreenState extends State<ConceptGraphScreen> {
     _data = LocalConcepts.graph(category: _category, camp: _camp);
     _pos = const {};
     _selectedId = null;
+    // 换筛选等于换了一张图，旧的缩放/位移没有意义
+    _tx.value = Matrix4.identity();
+    _zoom = 1;
     setState(() {});
   }
 
@@ -233,20 +246,117 @@ class _ConceptGraphScreenState extends State<ConceptGraphScreen> {
           _size = size;
           _pos = _layout(nodes, edges, size);
         }
-        return GestureDetector(
-          onTapUp: (d) => _hitTest(d.localPosition, nodes, size),
-          child: CustomPaint(
-            painter: _GraphPainter(
-              nodes: nodes,
-              edges: edges,
-              pos: _pos,
-              selected: _selectedId,
+        return Stack(
+          children: [
+            Positioned.fill(
+              child: InteractiveViewer(
+                transformationController: _tx,
+                // 缩到最小时也能挪一点，免得贴边后图被挤在一角出不来
+                minScale: 0.6,
+                maxScale: 3.0,
+                boundaryMargin: const EdgeInsets.all(120),
+                onInteractionEnd: (_) => setState(
+                  () => _zoom = _tx.value.getMaxScaleOnAxis(),
+                ),
+                child: SizedBox(
+                  width: size.width,
+                  height: size.height,
+                  child: GestureDetector(
+                    // localPosition 是画布内坐标（缩放后的指针也被换算回去），
+                    // 所以放大后点选仍然落在对的节点上。
+                    onTapUp: (d) => _hitTest(d.localPosition, nodes, size),
+                    child: CustomPaint(
+                      painter: _GraphPainter(
+                        nodes: nodes,
+                        edges: edges,
+                        pos: _pos,
+                        selected: _selectedId,
+                      ),
+                      size: size,
+                    ),
+                  ),
+                ),
+              ),
             ),
-            size: size,
-          ),
+            Positioned(right: 8, bottom: 8, child: _zoomBar()),
+          ],
         );
       },
     );
+  }
+
+  Widget _zoomBar() {
+    Widget btn(IconData icon, String tip, VoidCallback? onTap) => Padding(
+          padding: const EdgeInsets.only(left: 6),
+          child: Tooltip(
+            message: tip,
+            child: Material(
+              color: Colors.white.withValues(alpha: 0.94),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+                side: BorderSide(color: AppColors.line),
+              ),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(10),
+                onTap: onTap,
+                child: SizedBox(
+                  width: 34,
+                  height: 34,
+                  child: Icon(icon, size: 18, color: AppColors.ink700),
+                ),
+              ),
+            ),
+          ),
+        );
+    final canZoom = !_loading && _pos.isNotEmpty;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        // 百分比只在放大过之后才有意义（让用户知道自己在哪一档）
+        if ((_zoom - 1).abs() > 0.02)
+          Container(
+            margin: const EdgeInsets.only(right: 2),
+            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.94),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: AppColors.line),
+            ),
+            child: Text(
+              '${(_zoom * 100).round()}%',
+              style: const TextStyle(
+                fontSize: 10.5,
+                fontWeight: FontWeight.w700,
+                color: AppColors.ink500,
+              ),
+            ),
+          ),
+        btn(Icons.remove, '缩小', canZoom ? () => _zoomBy(1 / 1.3) : null),
+        btn(Icons.add, '放大', canZoom ? () => _zoomBy(1.3) : null),
+        btn(Icons.fit_screen_outlined, '适应屏幕', canZoom ? _resetZoom : null),
+      ],
+    );
+  }
+
+  /// 以画布中心为锚点缩放：放大后视野不会跳走，用户能接着看刚才那块。
+  void _zoomBy(double factor) {
+    final size = _size;
+    if (size == null) return;
+    final s0 = _tx.value.getMaxScaleOnAxis();
+    final s1 = (s0 * factor).clamp(0.6, 3.0);
+    if ((s1 - s0).abs() < 1e-6) return;
+    final f = s1 / s0;
+    final c = Offset(size.width / 2, size.height / 2);
+    final around = Matrix4.translationValues(c.dx, c.dy, 0) *
+        Matrix4.diagonal3Values(f, f, 1) *
+        Matrix4.translationValues(-c.dx, -c.dy, 0);
+    _tx.value = around * _tx.value;
+    setState(() => _zoom = s1);
+  }
+
+  void _resetZoom() {
+    _tx.value = Matrix4.identity();
+    setState(() => _zoom = 1);
   }
 
   void _hitTest(Offset p, List<Map<String, dynamic>> nodes, Size size) {
@@ -266,51 +376,62 @@ class _ConceptGraphScreenState extends State<ConceptGraphScreen> {
   }
 
   Widget _legend() {
+    Widget swatch(Color c, String label) => Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(width: 14, height: 2.5, color: c),
+            const SizedBox(width: 5),
+            Text(
+              label,
+              style: const TextStyle(fontSize: 10.5, color: AppColors.ink500),
+            ),
+          ],
+        );
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(14, 8, 14, 14),
-      child: Wrap(
-        spacing: 12,
-        runSpacing: 6,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          for (final e in _relationColors.entries)
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(width: 14, height: 2.5, color: e.value),
-                const SizedBox(width: 5),
-                Text(
-                  _relationLabel(e.key),
-                  style: const TextStyle(
-                    fontSize: 10.5,
-                    color: AppColors.ink500,
-                  ),
-                ),
-              ],
-            ),
-          Row(
-            mainAxisSize: MainAxisSize.min,
+          Wrap(
+            spacing: 12,
+            runSpacing: 6,
             children: [
-              Container(
-                width: 12,
-                height: 12,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(color: AppColors.danger, width: 1.4),
-                ),
-                child: const Center(
-                  child: Text(
-                    '×',
-                    style: TextStyle(fontSize: 8, color: AppColors.danger),
+              for (final e in _relationColors.entries)
+                swatch(e.value, _relationLabel(e.key)),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 12,
+                    height: 12,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(color: AppColors.danger, width: 1.4),
+                    ),
+                    child: const Center(
+                      child: Text(
+                        '×',
+                        style: TextStyle(fontSize: 8, color: AppColors.danger),
+                      ),
+                    ),
                   ),
-                ),
-              ),
-              const SizedBox(width: 5),
-              const Text(
-                '批判对象',
-                style: TextStyle(fontSize: 10.5, color: AppColors.ink500),
+                  const SizedBox(width: 5),
+                  const Text(
+                    '批判对象',
+                    style: TextStyle(fontSize: 10.5, color: AppColors.ink500),
+                  ),
+                ],
               ),
             ],
+          ),
+          // 一屏放不下全部名字时会少画一些标签，这句告诉用户怎么看全
+          const Padding(
+            padding: EdgeInsets.only(top: 6),
+            child: Text(
+              '双指可放大看细节；名字太密时会先省略一部分，放大后再出现。',
+              style: TextStyle(fontSize: 10, color: AppColors.ink400),
+            ),
           ),
         ],
       ),
@@ -509,6 +630,10 @@ class _GraphPainter extends CustomPainter {
       }
     }
 
+    // 标签延后统一放（见下方 pending），这里只记下每个节点的落点与重要度
+    final nameOf = {for (final n in nodes) '${n['id']}': '${n['name']}'};
+    final pending = <({String id, Offset at, bool dim, int rank})>[];
+
     for (final n in nodes) {
       final id = '${n['id']}';
       final o = pos[id];
@@ -552,20 +677,44 @@ class _GraphPainter extends CustomPainter {
         tp.paint(canvas, o + Offset(-tp.width / 2, r + 1));
       }
 
-      final label = TextPainter(
+      // 重要度：选中的一定画；邻居次之；再按连接数从多到少
+      pending.add((
+        id: id,
+        at: o + Offset(0, r + 5),
+        dim: dim,
+        rank: id == sel ? 1 << 20 : (near.contains(id) ? 1000 : 0) + (deg[id] ?? 0),
+      ));
+    }
+
+    // 标签最后统一放：概念多的时候标签必然互相压住，全画出来就是一片糊。
+    // 按重要度依次放，放不下的这一档先不画（放大后自然会露出来），
+    // 节点本身一个都不少——点节点照样能看详情。
+    final occupied = <Rect>[];
+    pending.sort((a, b) => b.rank.compareTo(a.rank));
+    for (final p in pending) {
+      final isSel = p.rank >= (1 << 20);
+      final tp = TextPainter(
         text: TextSpan(
-          text: '${n['name']}',
+          text: nameOf[p.id] ?? '',
           style: TextStyle(
-            fontSize: id == sel ? 11.5 : 10,
-            fontWeight: id == sel ? FontWeight.w800 : FontWeight.w600,
-            color: dim ? AppColors.ink400 : AppColors.ink900,
+            fontSize: isSel ? 11.5 : 10,
+            fontWeight: isSel ? FontWeight.w800 : FontWeight.w600,
+            color: p.dim ? AppColors.ink400 : AppColors.ink900,
           ),
         ),
         textDirection: TextDirection.ltr,
         maxLines: 1,
         ellipsis: '…',
       )..layout(maxWidth: 84);
-      label.paint(canvas, o + Offset(-label.width / 2, r + 5));
+      final rect = Rect.fromLTWH(
+        p.at.dx - tp.width / 2,
+        p.at.dy,
+        tp.width,
+        tp.height,
+      );
+      if (occupied.any((r) => r.overlaps(rect.inflate(1.5)))) continue;
+      occupied.add(rect);
+      tp.paint(canvas, rect.topLeft);
     }
   }
 

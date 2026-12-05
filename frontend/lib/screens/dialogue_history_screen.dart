@@ -1,5 +1,13 @@
 // 功能中心 →「对话历史」：本机会话列表 + 消息回看。
 //
+// 读取本机会话 + 续聊：
+// · 数据源是本机 LocalDb.dialogues（单机版全部对话都存在 SharedPreferences）；
+// · 底部输入条直接接在这段会话上（ChatService → 本机引擎），回答同样落盘，
+//   与正文侧的追问、原书页的提问是同一条链，历史里接着看得到；
+// · 气泡从 ChatService.turns 渲染（历史由 connect() 读回、新消息由 send() 追加），
+//   不用发完再回存储读一遍；历史消息的分片 id 必须带回，否则旧消息上的
+//   「相关原文」入口会全部消失。
+
 // 数据源：**本机 LocalDb.dialogues**（单机版全部对话都存在 SharedPreferences）。
 // 早先这页读的是后端 `/api/dialogue/*`，单机包没有后端 → 列表永远空，
 // 于是出现「左右分栏、左边一片空白」的观感。
@@ -14,6 +22,7 @@ import 'package:flutter/material.dart';
 
 import '../models/message.dart';
 import '../offline/local_db.dart';
+import '../services/chat_service.dart';
 import '../widgets/anim.dart';
 import '../widgets/chat_markdown.dart';
 import '../widgets/related_original_button.dart';
@@ -36,10 +45,74 @@ class _DialogueHistoryScreenState extends State<DialogueHistoryScreen> {
   String? _openId;
   String? _selectedId;
 
+  /// 当前绑到哪一段会话的聊天服务：同一段会话复用同一个实例，
+  /// 切到别的会话时把旧的释放掉（它带在途计时器）。
+  ChatService? _chat;
+  String? _chatId;
+  final TextEditingController _input = TextEditingController();
+
   @override
   void initState() {
     super.initState();
     _load();
+  }
+
+  @override
+  void dispose() {
+    _chat?.removeListener(_onChat);
+    _chat?.dispose();
+    _input.dispose();
+    super.dispose();
+  }
+
+  /// 取（必要时新建）绑定到 [id] 的聊天服务。
+  ///
+  /// 先 `connect()` 再加监听：`connect()` 会把本机会话记录读回 turns 并
+  /// 通知一次，若监听已挂就只能在一个 build 里 setState。
+  ChatService _chatFor(String id) {
+    final cur = _chat;
+    if (cur != null && _chatId == id) return cur;
+    final s = ChatService(dialogueId: id)..connect();
+    s.addListener(_onChat);
+    cur?.removeListener(_onChat);
+    cur?.dispose();
+    _chat = s;
+    _chatId = id;
+    return s;
+  }
+
+  void _onChat() {
+    if (!mounted) return;
+    final wasPending = _chat?.pending ?? false;
+    setState(() {});
+    // 回复已经落盘：刷新左侧列表的「条数 / 刚刚」与排序（不转圈，也不闪页）。
+    if (!wasPending) _refreshQuiet();
+  }
+
+  /// 静默重读会话列表（不动 _loading，避免每发一条就闪一次进度圈）。
+  Future<void> _refreshQuiet() async {
+    try {
+      await LocalDb.ensure();
+      final docs = LocalDb.dialogues.values
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList()
+        ..sort((a, b) =>
+            '${b['updated_at'] ?? ''}'.compareTo('${a['updated_at'] ?? ''}'));
+      if (!mounted) return;
+      setState(() => _list = docs);
+    } catch (_) {
+      // 刷新失败不影响已展示的会话
+    }
+  }
+
+  void _send(String id) {
+    final text = _input.text.trim();
+    if (text.isEmpty) return;
+    final chat = _chatFor(id);
+    if (chat.pending) return;
+    _input.clear();
+    chat.send(content: text);
   }
 
   Future<void> _load() async {
@@ -98,6 +171,12 @@ class _DialogueHistoryScreenState extends State<DialogueHistoryScreen> {
     if (ok != true) return;
     LocalDb.dialogues.remove(id);
     await LocalDb.flushKey('dialogues');
+    if (_chatId == id) {
+      _chat?.removeListener(_onChat);
+      _chat?.dispose();
+      _chat = null;
+      _chatId = null;
+    }
     if (!mounted) return;
     setState(() {
       if (_openId == id) _openId = null;
@@ -292,10 +371,20 @@ class _DialogueHistoryScreenState extends State<DialogueHistoryScreen> {
       return const Center(
           child: Text('从列表里选一段会话', style: TextStyle(color: AppColors.ink400)));
     }
-    final msgs = ((doc['messages'] as List?) ?? const [])
-        .whereType<Map>()
-        .map((e) => Map<String, dynamic>.from(e))
+    final id = '${doc['id']}';
+    // 气泡统一从 ChatService.turns 渲染：历史消息由 connect() 读回，
+    // 新消息由 send() 追加，两者形状一致——这样发完不必回到本机存储再读一遍。
+    final chat = _chatFor(id);
+    final msgs = chat.turns
+        .map((t) => <String, dynamic>{
+              'role': t.role,
+              'content': t.content,
+              'mode': t.mode,
+              'source_chunks': t.sourceChunks,
+              'engine': t.engine,
+            })
         .toList();
+    final err = chat.lastError;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -320,7 +409,86 @@ class _DialogueHistoryScreenState extends State<DialogueHistoryScreen> {
                   ),
                 ),
         ),
+        if (err != null)
+          Container(
+            color: AppColors.danger.withValues(alpha: 0.06),
+            padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
+            child: Row(children: [
+              const Icon(Icons.error_outline, size: 16, color: AppColors.danger),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text('没能答上来：$err',
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 12, color: AppColors.danger)),
+              ),
+              TextButton(
+                onPressed: chat.pending ? null : chat.retryLast,
+                child: const Text('重试'),
+              ),
+            ]),
+          ),
+        _composer(id, chat),
       ],
+    );
+  }
+
+  /// 续聊输入条：这里的提问与正文侧的追问走同一条链（ChatService → 本机引擎），
+  /// 回答同样落进这段会话，历史里能接着看。
+  Widget _composer(String id, ChatService chat) {
+    final pending = chat.pending;
+    return Container(
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        border: Border(top: BorderSide(color: AppColors.line)),
+      ),
+      padding: const EdgeInsets.fromLTRB(12, 8, 6, 8),
+      child: SafeArea(
+        top: false,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _input,
+                minLines: 1,
+                maxLines: 4,
+                textInputAction: TextInputAction.send,
+                style: const TextStyle(fontSize: 14, color: AppColors.ink700),
+                decoration: InputDecoration(
+                  isDense: true,
+                  hintText: '继续这段对话…',
+                  hintStyle:
+                      const TextStyle(fontSize: 13.5, color: AppColors.ink400),
+                  contentPadding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(20),
+                    borderSide: const BorderSide(color: AppColors.line),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(20),
+                    borderSide: const BorderSide(color: AppColors.line),
+                  ),
+                ),
+                onSubmitted: (_) => _send(id),
+              ),
+            ),
+            const SizedBox(width: 4),
+            IconButton(
+              tooltip: pending ? '正在作答' : '发送',
+              onPressed: pending ? null : () => _send(id),
+              icon: pending
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.send_rounded, color: AppColors.brand),
+            ),
+          ],
+        ),
+      ),
     );
   }
 

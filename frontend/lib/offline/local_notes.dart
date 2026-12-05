@@ -165,8 +165,14 @@ class LocalNotes {
 
   // ------------------------------------------------------------ 导出
   /// 导出 Markdown。`work` 非空时只导这一部著作。
-  static Future<String> exportMarkdown({String work = ''}) async {
-    final rows = (await allNotes())
+  ///
+  /// `rows` 非空时只导这几条（笔记页的「导出选中」）：传的是 [allNotes()]
+  /// 里的原始行，形状与本方法内部一致；此时不再全量扫描本机笔记。
+  static Future<String> exportMarkdown({
+    String work = '',
+    List<Map<String, dynamic>>? rows,
+  }) async {
+    final picked = (rows ?? await allNotes())
         .where((r) => work.isEmpty || '${r['work']}' == work)
         .toList();
     final buf = StringBuffer();
@@ -179,11 +185,11 @@ class LocalNotes {
       '${two(stamp.hour)}:${two(stamp.minute)}',
     );
     buf.writeln();
-    if (rows.isEmpty) {
+    if (picked.isEmpty) {
       buf.writeln('_还没有写下任何笔记。_');
       return buf.toString();
     }
-    final shown = rows.take(maxExportNotes).toList();
+    final shown = picked.take(maxExportNotes).toList();
     var lastWork = '';
     for (final r in shown) {
       final w = '${r['work']}';
@@ -207,18 +213,27 @@ class LocalNotes {
         buf.writeln();
       }
     }
-    if (rows.length > shown.length) {
+    if (picked.length > shown.length) {
       buf.writeln();
-      buf.writeln('_（还有 ${rows.length - shown.length} 条笔记未包含在本文件里。）_');
+      buf.writeln('_（还有 ${picked.length - shown.length} 条笔记未包含在本文件里。）_');
     }
     return buf.toString();
   }
 
   /// 文件名：`读书笔记-YYYYMMDD-HHMM.md`（不带路径分隔符与冒号，安卓/iOS 都能存）。
-  static String exportFileName([DateTime? now]) {
+  static String exportFileName([DateTime? now]) => _fileName('读书笔记', now);
+
+  /// 「导出选中」用的文件名：`读书笔记-选中12条-YYYYMMDD-HHMM.md`。
+  ///
+  /// 单独开一个方法而不是给 [exportFileName] 加参数：Dart 不允许「可选位置参数 +
+  /// 命名参数」共存，而 `exportFileName(DateTime(...))` 已有测试在用。
+  static String exportSelectedFileName(int count, [DateTime? now]) =>
+      _fileName('读书笔记-选中$count条', now);
+
+  static String _fileName(String prefix, DateTime? now) {
     final t = now ?? DateTime.now();
     String two(int n) => n.toString().padLeft(2, '0');
-    return '读书笔记-${t.year}${two(t.month)}${two(t.day)}'
+    return '$prefix-${t.year}${two(t.month)}${two(t.day)}'
         '-${two(t.hour)}${two(t.minute)}.md';
   }
 

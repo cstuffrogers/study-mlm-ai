@@ -491,6 +491,8 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
         _pendingAskMode = widget.askMode;
         _building = false;
       });
+      // 从笔记/检索跳进来：明确告诉用户「已经到了」，不用自己在一页里找。
+      if (focusPara != null) _hintLocated();
       _flushPendingAsk();
     } catch (e) {
       if (!mounted) return;
@@ -499,6 +501,19 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
         _loading = false;
       });
     }
+  }
+
+  /// 定位成功的一句提示（软底已把段落标出来，这里只用一行字说明为什么标）。
+  void _hintLocated() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        const SnackBar(
+          content: Text('已定位到这条笔记所在的段落'),
+          duration: Duration(seconds: 3),
+        ),
+      );
+    });
   }
 
   /// 把「打开时带过来的问题」发出去（只发一次）。
@@ -1605,6 +1620,9 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
         // 按**解析后的页**过滤：只比存下的页码的话，改字号/转屏重新分页后
         // 划线会整批从视图里消失（存在，但看不见）。
         highlights: _highlights.where((h) => _pageOfAnno(h.page, h.para) == i).toList(),
+        // 从笔记页点进来时定位到的那一段：加一层底色，否则用户已经翻到对的位置
+        // 也不知道该看哪句。
+        focusPara: _focusPara,
         onCopy: _copyText,
         onAsk: _ask,
         onAnnotate: (para, s, e) => _editAnnotations(i, para, selStart: s, selEnd: e),
@@ -2072,6 +2090,8 @@ class _AnnotatedPage extends StatelessWidget {
   final TextStyle style;
   final EdgeInsets padding;
   final List<_Highlight> highlights;
+  /// 需要标出来的段落下标（笔记 / 检索跳转定位用；null = 不标）。
+  final int? focusPara;
   final Future<void> Function(String) onCopy;
   final void Function(String text, String mode) onAsk;
   final void Function(int para, int start, int end) onAnnotate;
@@ -2079,7 +2099,7 @@ class _AnnotatedPage extends StatelessWidget {
   final void Function(_Highlight h) onEditHighlight;
   final void Function(_Highlight h) onDeleteHighlight;
 
-  const _AnnotatedPage({required this.page, required this.item, required this.style, required this.padding, required this.highlights, required this.onCopy, required this.onAsk, required this.onAnnotate, required this.onSelectionChanged, required this.onEditHighlight, required this.onDeleteHighlight});
+  const _AnnotatedPage({required this.page, required this.item, required this.style, required this.padding, required this.highlights, this.focusPara, required this.onCopy, required this.onAsk, required this.onAnnotate, required this.onSelectionChanged, required this.onEditHighlight, required this.onDeleteHighlight});
 
   int _paraForBlock(String block, List<int> paraIndexes, int order) {
     // 每页的 block 顺序大致对应 paraIndexes 顺序；用长度匹配更稳
@@ -2103,10 +2123,21 @@ class _AnnotatedPage extends StatelessWidget {
       final hls = hlByPara[paraIdx] ?? const <_Highlight>[];
       // 段落内含标注时，用可直接选中文字的 Text.rich 逐段渲染（黄底 + 下划线 + 悬停备注）
       final Widget body = hls.isEmpty ? Text(block, style: style) : _richPara(block, paraIdx, hls);
+      // 定位高亮只用底色（不加 padding / border）：分页是按纯文本测量的，
+      // 任何会改变段落内框尺寸的装饰都会让最后一页多出几行被裁掉。
+      final isFocus = focusPara != null && paraIdx == focusPara;
       children.add(
         GestureDetector(
           onLongPress: () => _showParaActions(context, block, paraIdx),
-          child: Container(width: double.infinity, padding: const EdgeInsets.symmetric(horizontal: ReaderPaginator.blockPaddingH, vertical: ReaderPaginator.blockPaddingV), child: body),
+          child: Container(
+            width: double.infinity,
+            decoration: isFocus
+                ? BoxDecoration(
+                    color: AppColors.gold.withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(6),
+                  )
+                : null,
+            padding: const EdgeInsets.symmetric(horizontal: ReaderPaginator.blockPaddingH, vertical: ReaderPaginator.blockPaddingV), child: body),
         ),
       );
       if (k != blocks.length - 1) {
