@@ -168,6 +168,12 @@ class DataCompat {
         LocalStoreKeys.settings: settings,
         LocalStoreKeys.signals: LocalDb.signals,
         LocalStoreKeys.badges: LocalDb.badges,
+        // 学习成长包（spec 002）：笔记索引 / 学习计划 / 写作草稿与批改记录。
+        // 这些也是用户数据，且本机是唯一副本，备份必须带上。
+        LocalStoreKeys.notesIndex: LocalDb.notesIndex,
+        LocalStoreKeys.plans: LocalDb.plans,
+        LocalStoreKeys.writingDrafts: LocalDb.writingDrafts,
+        LocalStoreKeys.writingSubmissions: LocalDb.writingSubmissions,
       },
       'reader': (await _readerValues())
         ..removeWhere((k, v) => v == null || (v is String && v.isEmpty)),
@@ -314,6 +320,11 @@ class DataCompat {
         LocalStoreKeys.dialogues, LocalDb.dialogues, docs[LocalStoreKeys.dialogues]);
 
     mergeMap(LocalStoreKeys.badges, LocalDb.badges, docs[LocalStoreKeys.badges]);
+    mergeMap(
+        LocalStoreKeys.notesIndex, LocalDb.notesIndex, docs[LocalStoreKeys.notesIndex]);
+    mergeMap(LocalStoreKeys.plans, LocalDb.plans, docs[LocalStoreKeys.plans]);
+    mergeMap(LocalStoreKeys.writingDrafts, LocalDb.writingDrafts,
+        docs[LocalStoreKeys.writingDrafts]);
 
     final settingsIn = docs[LocalStoreKeys.settings];
     if (settingsIn is Map) {
@@ -333,12 +344,18 @@ class DataCompat {
       counts[LocalStoreKeys.settings] = incoming.length;
     }
 
-    for (final key in [LocalStoreKeys.attempts, LocalStoreKeys.signals]) {
+    for (final key in [
+      LocalStoreKeys.attempts,
+      LocalStoreKeys.signals,
+      LocalStoreKeys.writingSubmissions,
+    ]) {
       final incoming = docs[key];
       if (incoming is! List) continue;
-      final current = key == LocalStoreKeys.attempts
-          ? LocalDb.attempts
-          : LocalDb.signals;
+      final current = switch (key) {
+        LocalStoreKeys.attempts => LocalDb.attempts,
+        LocalStoreKeys.signals => LocalDb.signals,
+        _ => LocalDb.writingSubmissions,
+      };
       // 按内容去重合并，顺序保留（本机在前、备份在后），不丢任一侧。
       // 只接受 Map 条目：非对象条目（字符串/数字等伪造数据）直接丢弃，
       // 避免脏条目混进作答/信号流水，拖垮后续按 Map 读取的统计。

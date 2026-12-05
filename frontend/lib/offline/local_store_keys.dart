@@ -34,6 +34,22 @@ class LocalStoreKeys {
   /// 勋章授予记录：badgeId -> {award_id, badge_id, awarded_at, source_event, read_flag}
   static const String badges = 'off_badges';
 
+  // —— 学习成长包（spec 002）新增文档 ——
+  /// 笔记汇总索引：{version, last_updated, works: {著作名: 条数}, total}
+  /// 只记「哪部著作有多少条笔记」，笔记正文仍在各著作自己的 `reader_<著作>_nt` 键里。
+  /// 为什么要这份索引：汇总页需要知道「去哪几部著作里找笔记」，
+  /// 而遍历 229 部著作的键既慢又容易把别人的键扫进来。
+  static const String notesIndex = 'off_notes_index';
+
+  /// 学习计划：{active_id, items: {planId: 计划对象}}
+  static const String plans = 'off_plans';
+
+  /// 写作草稿：promptId -> {prompt_id, content, saved_at, char_count}
+  static const String writingDrafts = 'off_writing_drafts';
+
+  /// 写作提交与批改记录（列表，最新在后）
+  static const String writingSubmissions = 'off_writing_submissions';
+
   // —— 朗读设置（SharedPreferences 直读，早于 LocalDb 初始化）——
   /// 朗读风格预设 id（见 services/tts_settings.dart::TtsPresets）
   static const String ttsPreset = 'off_tts_preset';
@@ -67,6 +83,10 @@ class LocalStoreKeys {
     settings,
     signals,
     badges,
+    notesIndex,
+    plans,
+    writingDrafts,
+    writingSubmissions,
   ];
 
   // —— 原文阅读器：每部著作一份 ——

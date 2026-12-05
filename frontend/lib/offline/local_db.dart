@@ -23,6 +23,10 @@ class LocalDb {
   static const String _kSettings = LocalStoreKeys.settings;
   static const String _kSignals = LocalStoreKeys.signals;
   static const String _kBadges = LocalStoreKeys.badges;
+  static const String _kNotesIndex = LocalStoreKeys.notesIndex;
+  static const String _kPlans = LocalStoreKeys.plans;
+  static const String _kWritingDrafts = LocalStoreKeys.writingDrafts;
+  static const String _kWritingSubmissions = LocalStoreKeys.writingSubmissions;
 
   static SharedPreferences? _prefs;
   static bool _memoryOnly = false;
@@ -102,6 +106,14 @@ class LocalDb {
   static List<dynamic> signals = [];
   /// 勋章授予记录：badgeId -> {award_id, badge_id, awarded_at, source_event, read_flag}
   static Map<String, dynamic> badges = {};
+  /// 笔记汇总索引：{version, last_updated, works: {著作名: 条数}, total}
+  static Map<String, dynamic> notesIndex = {};
+  /// 学习计划：{active_id, items: {planId: 计划对象}}
+  static Map<String, dynamic> plans = {};
+  /// 写作草稿：promptId -> {prompt_id, content, saved_at, char_count}
+  static Map<String, dynamic> writingDrafts = {};
+  /// 写作提交与批改记录（列表，最新在后）
+  static List<dynamic> writingSubmissions = [];
 
   /// 独立小键（不属于七份文档）的运行时副本，`ensure()` 时一次读进内存。
   /// 用途：存那些「不能跟大文档一起丢」的小东西（目前只有大模型配置的冗余副本）。
@@ -133,6 +145,9 @@ class LocalDb {
   // 保留最近 3000 条作答、500 条信号，落盘前裁剪，够覆盖正常使用的多年数据。
   static const int maxAttempts = 3000;
   static const int maxSignals = 500;
+  /// 写作提交记录上限：批改记录带全文与评分，条目比作答流水大得多，
+  /// 留 300 条足够回顾一整年的写作训练，也不至于把本机存储撑到几十 MB。
+  static const int maxWritingSubmissions = 300;
 
   static String get userId => kDemoUserId;
 
@@ -159,6 +174,10 @@ class LocalDb {
       settings = _readMap(_kSettings);
       signals = _readList(_kSignals);
       badges = _readMap(_kBadges);
+      notesIndex = _readMap(_kNotesIndex);
+      plans = _readMap(_kPlans);
+      writingDrafts = _readMap(_kWritingDrafts);
+      writingSubmissions = _readList(_kWritingSubmissions);
       // 独立小键（跨文档冗余副本）：启动时一次读进内存，供同步读取方（如
       // LlmConfigStore.load）在 settings 读坏时自愈使用。
       _extras.clear();
@@ -227,6 +246,10 @@ class LocalDb {
     await p.setString(_kSettings, jsonEncode(settings));
     await p.setString(_kSignals, jsonEncode(signals));
     await p.setString(_kBadges, jsonEncode(badges));
+    await p.setString(_kNotesIndex, jsonEncode(notesIndex));
+    await p.setString(_kPlans, jsonEncode(plans));
+    await p.setString(_kWritingDrafts, jsonEncode(writingDrafts));
+    await p.setString(_kWritingSubmissions, jsonEncode(writingSubmissions));
   }
 
   /// 只刷某个文档（写操作后调用，避免每次都整库序列化）
@@ -262,6 +285,18 @@ class LocalDb {
         break;
       case 'badges':
         await p.setString(_kBadges, jsonEncode(badges));
+        break;
+      case 'notesIndex':
+        await p.setString(_kNotesIndex, jsonEncode(notesIndex));
+        break;
+      case 'plans':
+        await p.setString(_kPlans, jsonEncode(plans));
+        break;
+      case 'writingDrafts':
+        await p.setString(_kWritingDrafts, jsonEncode(writingDrafts));
+        break;
+      case 'writingSubmissions':
+        await p.setString(_kWritingSubmissions, jsonEncode(writingSubmissions));
         break;
     }
   }
@@ -367,6 +402,10 @@ class LocalDb {
     if (signals.length > maxSignals) {
       signals = signals.sublist(signals.length - maxSignals);
     }
+    if (writingSubmissions.length > maxWritingSubmissions) {
+      writingSubmissions =
+          writingSubmissions.sublist(writingSubmissions.length - maxWritingSubmissions);
+    }
   }
 
   static Map<String, dynamic>? dialogue(String id) =>
@@ -381,6 +420,10 @@ class LocalDb {
     settings = {};
     signals = [];
     badges = {};
+    notesIndex = {};
+    plans = {};
+    writingDrafts = {};
+    writingSubmissions = [];
     // 独立小键也要清：否则「清空本机数据」后 AI 密钥还会从冗余副本里活回来。
     for (final key in LocalStoreKeys.extras) {
       await setExtra(key, null);
@@ -405,6 +448,10 @@ class LocalDb {
     dialogues = {};
     signals = [];
     badges = {};
+    notesIndex = {};
+    plans = {};
+    writingDrafts = {};
+    writingSubmissions = [];
     corruptedOnLoad.clear();
     await flush();
   }
@@ -426,6 +473,10 @@ class LocalDb {
     settings = {};
     signals = [];
     badges = {};
+    notesIndex = {};
+    plans = {};
+    writingDrafts = {};
+    writingSubmissions = [];
     _extras.clear();
     corruptedOnLoad.clear();
   }

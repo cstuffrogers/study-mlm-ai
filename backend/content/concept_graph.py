@@ -1,0 +1,696 @@
+"""概念关系图 — spec 002 US2（概念知识图谱）
+
+与 `content/knowledge_graph.py` **彻底分离**，两者不共享数据也不互相引用：
+
+- `knowledge_graph.KNOWLEDGE_NODES` 是「章节 → 知识点」的教学索引（用于路线图、
+  测验、学情统计），粒度为考点，无概念之间的关系；
+- 本模块是「概念 ↔ 概念」的**语义关系图**（决定/派生、对立/批判、等价、从属），
+  用于可视化与概念详情页。
+
+**内容红线**：每条关系都必须能落到真实原文出处（`source` 字段为分片 id）。
+没有出处的边一律不入库 —— 宁缺毋滥，不做「看起来合理」的推断。所以下面的
+`source` 全部取自该关系在原著中确实被表述的那一段（即概念节点的
+`source_chunk_id`，见 `knowledge_graph.py` 中同名知识点）。
+
+概念定义（`definition`）为教学口径的规范表述，不是原文引用；原文引用在
+`concept_graph_service.detail()` 里**从真实分片文本中截取**，不做改写。
+"""
+from __future__ import annotations
+
+CATEGORIES: tuple[str, ...] = (
+    "唯物论",
+    "辩证法",
+    "认识论",
+    "历史观",
+    "政治经济学",
+    "科学社会主义",
+)
+
+RELATION_TYPES: tuple[dict, ...] = (
+    {"type": "determines", "label": "决定/派生"},
+    {"type": "opposes", "label": "对立/批判"},
+    {"type": "equivalent", "label": "等价/同义"},
+    {"type": "form_of", "label": "从属/形式"},
+    {"type": "derives", "label": "源出"},
+)
+
+# camp：primary = 马克思主义自身范畴；criticized = 【批判对象·非借鉴】
+# （界面必须带此标记，避免把被批判的立场当成结论学走）
+_CONCEPTS: tuple[dict, ...] = (
+    # ---------------- 唯物论 ----------------
+    dict(
+        id="C-物质",
+        name="物质",
+        definition="不依赖于人的意识而存在、并能为人的意识所反映的客观实在；世界的本原是物质。",
+        category="唯物论",
+        camp="primary",
+        authority_score=1.0,
+        source_chunk_id="CH-DZ-096",
+    ),
+    dict(
+        id="C-意识",
+        name="意识",
+        definition="人脑的机能，是客观世界的主观映象；由物质决定，又对物质具有能动的反作用。",
+        category="唯物论",
+        camp="primary",
+        authority_score=1.0,
+        source_chunk_id="CH-DZ-096",
+    ),
+    dict(
+        id="C-哲学基本问题",
+        name="哲学基本问题",
+        definition="思维与存在的关系问题；其第一方面是二者何者为本原，第二方面是思维能否认识现实世界。",
+        category="唯物论",
+        camp="primary",
+        authority_score=1.0,
+        source_chunk_id="CH-FEBH-025",
+    ),
+    dict(
+        id="C-唯物主义",
+        name="唯物主义",
+        definition="主张物质第一性、意识第二性的哲学路线，在历史领域贯彻到底即历史唯物主义。",
+        category="唯物论",
+        camp="primary",
+        authority_score=1.0,
+        source_chunk_id="CH-SDL-013",
+    ),
+    dict(
+        id="C-唯心主义",
+        name="唯心主义",
+        definition="主张意识第一性、物质第二性的哲学路线；把观念、精神当作世界的本原。",
+        category="唯物论",
+        camp="criticized",
+        authority_score=1.0,
+        source_chunk_id="CH-DZ-032",
+    ),
+    # ---------------- 辩证法 ----------------
+    dict(
+        id="C-辩证法",
+        name="辩证法",
+        definition="关于自然、社会和思维运动一般规律的科学，本质上是批判的、革命的；与形而上学相对立。",
+        category="辩证法",
+        camp="primary",
+        authority_score=1.0,
+        source_chunk_id="CH-SDL-004",
+    ),
+    dict(
+        id="C-对立统一规律",
+        name="对立统一规律",
+        definition="矛盾双方既对立又统一、并在一定条件下相互转化，是辩证法的核心与根本规律。",
+        category="辩证法",
+        camp="primary",
+        authority_score=1.0,
+        source_chunk_id="CH-ZXBJ-150",
+    ),
+    dict(
+        id="C-矛盾",
+        name="矛盾",
+        definition="事物内部诸要素之间既对立又统一的关系；同一性是相对的，斗争性是绝对的。",
+        category="辩证法",
+        camp="primary",
+        authority_score=1.0,
+        source_chunk_id="CH-LM-015",
+    ),
+    dict(
+        id="C-矛盾的普遍性与特殊性",
+        name="矛盾的普遍性与特殊性",
+        definition="矛盾无处不在、无时不有；具体事物的矛盾各有其特点。特殊性是认识事物、解决问题的依据。",
+        category="辩证法",
+        camp="primary",
+        authority_score=1.0,
+        source_chunk_id="CH-MDL-045",
+    ),
+    dict(
+        id="C-主要矛盾",
+        name="主要矛盾",
+        definition="在复杂事物的多个矛盾中居于支配地位、决定事物性质的矛盾；其另一方面是矛盾的主要方面。",
+        category="辩证法",
+        camp="primary",
+        authority_score=1.0,
+        source_chunk_id="CH-MDL-049",
+    ),
+    # ---------------- 认识论 ----------------
+    dict(
+        id="C-实践",
+        name="实践",
+        definition="人改造客观世界的感性的、对象性的物质活动；是认识的基础、动力、检验标准和目的。",
+        category="认识论",
+        camp="primary",
+        authority_score=1.0,
+        source_chunk_id="CH-MLTH-001",
+    ),
+    dict(
+        id="C-认识",
+        name="认识",
+        definition="主体对客体的能动反映；从感性认识上升到理性认识，再回到实践接受检验。",
+        category="认识论",
+        camp="primary",
+        authority_score=1.0,
+        source_chunk_id="CH-DZ-127",
+    ),
+    dict(
+        id="C-能动的反映论",
+        name="能动的反映论",
+        definition="认识是主体在实践基础上对客体的能动反映：既不是直观的映照，也不是主观自生。",
+        category="认识论",
+        camp="primary",
+        authority_score=1.0,
+        source_chunk_id="CH-ZXBJ-299",
+    ),
+    dict(
+        id="C-实践标准",
+        name="实践标准",
+        definition="真理的检验标准只能是社会实践；离开实践去争论思维的真理性是经院哲学的问题。",
+        category="认识论",
+        camp="primary",
+        authority_score=1.0,
+        source_chunk_id="CH-MLTH-002",
+    ),
+    dict(
+        id="C-思维的此岸性",
+        name="思维的此岸性",
+        definition="思维不超出现实可达的范围、能在实践中被检验和实现的性质；与不可知论的彼岸性相对。",
+        category="认识论",
+        camp="primary",
+        authority_score=1.0,
+        source_chunk_id="CH-MLTH-002",
+    ),
+    dict(
+        id="C-直观",
+        name="直观",
+        definition="把认识理解为对对象的被动观照、把人理解为环境产物的立场，脱离实践与主体活动。",
+        category="认识论",
+        camp="criticized",
+        authority_score=1.0,
+        source_chunk_id="CH-MLTH-005",
+    ),
+    dict(
+        id="C-调查研究",
+        name="调查研究",
+        definition="从实际情况出发、系统搜集并分析材料的工作方法；是形成判断和决定的前提。",
+        category="认识论",
+        camp="primary",
+        authority_score=1.0,
+        source_chunk_id="CH-FDBB-020",
+    ),
+    dict(
+        id="C-实事求是",
+        name="实事求是",
+        definition="从客观存在的事实出发，引出其固有的规律，作为行动的向导；与主观主义相对立。",
+        category="认识论",
+        camp="primary",
+        authority_score=1.0,
+        source_chunk_id="CH-GZ-013",
+    ),
+    dict(
+        id="C-群众路线",
+        name="群众路线",
+        definition="一切为了群众、一切依靠群众，从群众中来、到群众中去；是认识与实践相统一的领导方法。",
+        category="认识论",
+        camp="primary",
+        authority_score=1.0,
+        source_chunk_id="CH-HLDZ-013",
+    ),
+    dict(
+        id="C-本本主义",
+        name="本本主义",
+        definition="把书本结论当作现成答案、脱离实际情况的教条主义倾向。",
+        category="认识论",
+        camp="criticized",
+        authority_score=1.0,
+        source_chunk_id="CH-FDBB-001",
+    ),
+    dict(
+        id="C-主观主义",
+        name="主观主义",
+        definition="从主观愿望或抽象原则出发而不从实际出发的思想方法，表现为教条主义与经验主义。",
+        category="认识论",
+        camp="criticized",
+        authority_score=1.0,
+        source_chunk_id="CH-GZ-001",
+    ),
+    # ---------------- 历史观 ----------------
+    dict(
+        id="C-社会存在",
+        name="社会存在",
+        definition="社会生活的物质方面，首先是物质生产及在其中形成的社会关系，决定社会意识。",
+        category="历史观",
+        camp="primary",
+        authority_score=1.0,
+        source_chunk_id="CH-DYZT-026",
+    ),
+    dict(
+        id="C-社会意识",
+        name="社会意识",
+        definition="社会存在的反映，包括政治法律思想、道德、艺术、宗教、哲学等，具有相对独立性。",
+        category="历史观",
+        camp="primary",
+        authority_score=1.0,
+        source_chunk_id="CH-DYZT-026",
+    ),
+    dict(
+        id="C-生产力",
+        name="生产力",
+        definition="人类改造自然、获取物质生活资料的实际能力，由劳动者、劳动资料与劳动对象构成。",
+        category="历史观",
+        camp="primary",
+        authority_score=1.0,
+        source_chunk_id="CH-DYZT-096",
+    ),
+    dict(
+        id="C-生产关系",
+        name="生产关系",
+        definition="人们在生产过程中结成的社会关系，以生产资料所有制为基础，由生产力所决定并反作用于生产力。",
+        category="历史观",
+        camp="primary",
+        authority_score=1.0,
+        source_chunk_id="CH-DYZT-096",
+    ),
+    dict(
+        id="C-经济基础",
+        name="经济基础",
+        definition="由社会一定发展阶段的生产力所决定的生产关系的总和，是上层建筑赖以建立的基础。",
+        category="历史观",
+        camp="primary",
+        authority_score=1.0,
+        source_chunk_id="CH-DZJX-299",
+    ),
+    dict(
+        id="C-上层建筑",
+        name="上层建筑",
+        definition="建立在经济基础之上的政治法律制度及其设施与社会意识形态；由经济基础决定又反作用于它。",
+        category="历史观",
+        camp="primary",
+        authority_score=1.0,
+        source_chunk_id="CH-DZJX-299",
+    ),
+    dict(
+        id="C-生产方式",
+        name="生产方式",
+        definition="生产力与生产关系的统一，是社会发展的决定力量，制约着整个社会生活与精神生活。",
+        category="历史观",
+        camp="primary",
+        authority_score=1.0,
+        source_chunk_id="CH-DZJX-267",
+    ),
+    dict(
+        id="C-阶级",
+        name="阶级",
+        definition="在生产关系中处于不同地位的社会集团，其中一个集团能够占有另一个集团的劳动。",
+        category="历史观",
+        camp="primary",
+        authority_score=1.0,
+        source_chunk_id="CH-XY-013",
+    ),
+    dict(
+        id="C-阶级斗争",
+        name="阶级斗争",
+        definition="阶级社会发展的直接动力；集中表现为夺取政权与变革生产关系的斗争。",
+        category="历史观",
+        camp="primary",
+        authority_score=1.0,
+        source_chunk_id="CH-XY-013",
+    ),
+    dict(
+        id="C-人民群众",
+        name="人民群众",
+        definition="推动社会历史发展的决定性力量，是物质财富与精神财富的创造者。",
+        category="历史观",
+        camp="primary",
+        authority_score=1.0,
+        source_chunk_id="CH-DZJX-426",
+    ),
+    dict(
+        id="C-人的本质",
+        name="人的本质",
+        definition="在其现实性上是一切社会关系的总和；不是单个人所固有的抽象物。",
+        category="历史观",
+        camp="primary",
+        authority_score=1.0,
+        source_chunk_id="CH-MLTH-007",
+    ),
+    dict(
+        id="C-国家",
+        name="国家",
+        definition="阶级矛盾不可调和的产物与表现，是阶级压迫的工具；将随阶级的消亡而消亡。",
+        category="历史观",
+        camp="primary",
+        authority_score=1.0,
+        source_chunk_id="CH-FLNZ-020",
+    ),
+    dict(
+        id="C-社会革命",
+        name="社会革命",
+        definition="先进阶级推翻反动阶级统治、变革社会制度的斗争，是阶级矛盾激化的产物，不是请客吃饭。",
+        category="历史观",
+        camp="primary",
+        authority_score=1.0,
+        source_chunk_id="CH-HN-009",
+    ),
+    dict(
+        id="C-异化劳动",
+        name="异化劳动",
+        definition="劳动产品与劳动者相异己的四重规定：产品异化、劳动过程异化、人的类本质异化、人与人相异化。",
+        category="历史观",
+        camp="primary",
+        authority_score=1.0,
+        source_chunk_id="CH-SG-196",
+    ),
+    dict(
+        id="C-私有制",
+        name="私有制",
+        definition="生产资料归私人占有的形式；异化劳动与私有财产互为因果，是阶级对立的经济根源。",
+        category="历史观",
+        camp="primary",
+        authority_score=1.0,
+        source_chunk_id="CH-SG-157",
+    ),
+    # ---------------- 政治经济学 ----------------
+    dict(
+        id="C-商品",
+        name="商品",
+        definition="用来交换的劳动产品，具有使用价值与价值二因素，根源在于生产它的劳动二重性。",
+        category="政治经济学",
+        camp="primary",
+        authority_score=1.0,
+        source_chunk_id="CH-ZBL-001",
+    ),
+    dict(
+        id="C-剩余价值",
+        name="剩余价值",
+        definition="雇佣工人所创造的、被资本家无偿占有的超过劳动力价值的价值；是资本增殖的秘密。",
+        category="政治经济学",
+        camp="primary",
+        authority_score=1.0,
+        source_chunk_id="CH-ZBL-365",
+    ),
+    dict(
+        id="C-资本积累",
+        name="资本积累",
+        definition="剩余价值转化为资本、资本规模不断扩大的过程；其一般规律是财富积累与贫困积累的两极。",
+        category="政治经济学",
+        camp="primary",
+        authority_score=1.0,
+        source_chunk_id="CH-ZBL-908",
+    ),
+    dict(
+        id="C-垄断",
+        name="垄断",
+        definition="生产与资本集中到一定程度形成的少数大企业控制生产和市场的状态，是帝国主义的经济基础。",
+        category="政治经济学",
+        camp="primary",
+        authority_score=1.0,
+        source_chunk_id="CH-DGZY-148",
+    ),
+    dict(
+        id="C-帝国主义",
+        name="帝国主义",
+        definition="资本主义的垄断阶段，具有垄断、金融资本统治、资本输出、瓜分世界与列强重新瓜分等基本特征。",
+        category="政治经济学",
+        camp="primary",
+        authority_score=1.0,
+        source_chunk_id="CH-DGZY-035",
+    ),
+    dict(
+        id="C-过渡时期",
+        name="过渡时期",
+        definition="从资本主义社会到共产主义社会之间的革命转变时期，其国家只能是无产阶级的革命专政。",
+        category="政治经济学",
+        camp="primary",
+        authority_score=1.0,
+        source_chunk_id="CH-GDGB-085",
+    ),
+    dict(
+        id="C-按劳分配",
+        name="按劳分配",
+        definition="共产主义第一阶段（社会主义）的分配原则：以劳动为尺度分配消费资料，尚存事实上的不平等。",
+        category="政治经济学",
+        camp="primary",
+        authority_score=1.0,
+        source_chunk_id="CH-GDGB-050",
+    ),
+    # ---------------- 科学社会主义 ----------------
+    dict(
+        id="C-无产阶级",
+        name="无产阶级",
+        definition="不占有生产资料、靠出卖劳动力为生的雇佣劳动者阶级；资本主义的掘墓人与社会主义的建设者。",
+        category="科学社会主义",
+        camp="primary",
+        authority_score=1.0,
+        source_chunk_id="CH-XY-099",
+    ),
+    dict(
+        id="C-无产阶级专政",
+        name="无产阶级专政",
+        definition="无产阶级通过国家政权对资产阶级实行统治并领导全体劳动群众走向社会主义的国家形式。",
+        category="科学社会主义",
+        camp="primary",
+        authority_score=1.0,
+        source_chunk_id="CH-RMZ-010",
+    ),
+    dict(
+        id="C-人民民主专政",
+        name="人民民主专政",
+        definition="对人民实行民主、对反动派实行专政的国家制度，实质是无产阶级专政在中国的具体形式。",
+        category="科学社会主义",
+        camp="primary",
+        authority_score=1.0,
+        source_chunk_id="CH-RMZ-010",
+    ),
+    dict(
+        id="C-工农联盟",
+        name="工农联盟",
+        definition="工人阶级与农民阶级在共同利益基础上的政治联盟，是无产阶级领导权得以实现的基础。",
+        category="科学社会主义",
+        camp="primary",
+        authority_score=1.0,
+        source_chunk_id="CH-RMZ-034",
+    ),
+    dict(
+        id="C-新民主主义",
+        name="新民主主义",
+        definition="无产阶级领导的、人民大众的、反帝反封建反官僚资本的社会形态，是走向社会主义的必经阶段。",
+        category="科学社会主义",
+        camp="primary",
+        authority_score=1.0,
+        source_chunk_id="CH-XMZ-040",
+    ),
+    dict(
+        id="C-打碎旧国家机器",
+        name="打碎旧国家机器",
+        definition="无产阶级革命不能简单掌握现成的国家机器，而必须打碎它并以新的国家形式代替。",
+        category="科学社会主义",
+        camp="primary",
+        authority_score=1.0,
+        source_chunk_id="CH-GJGM-121",
+    ),
+    dict(
+        id="C-巴黎公社",
+        name="巴黎公社",
+        definition="1871 年巴黎工人建立的政权，是历史上第一次无产阶级掌握政权的尝试，提供了打碎旧机器后的政治形式。",
+        category="科学社会主义",
+        camp="primary",
+        authority_score=1.0,
+        source_chunk_id="CH-FLNZ-107",
+    ),
+    dict(
+        id="C-灌输论",
+        name="灌输论",
+        definition="社会主义意识不能在工人运动中自发产生，须由先锋队从外部灌输到工人运动中去。",
+        category="科学社会主义",
+        camp="primary",
+        authority_score=1.0,
+        source_chunk_id="CH-ZMB-072",
+    ),
+    dict(
+        id="C-先锋队",
+        name="先锋队",
+        definition="由职业革命家组成的、以科学理论武装的政党，是阶级意识与阶级斗争的组织形式。",
+        category="科学社会主义",
+        camp="primary",
+        authority_score=1.0,
+        source_chunk_id="CH-ZMB-097",
+    ),
+    dict(
+        id="C-共产主义",
+        name="共产主义",
+        definition="消灭私有制与阶级、人的自由而全面的发展得以实现的社会形态；是异化劳动的积极扬弃。",
+        category="科学社会主义",
+        camp="primary",
+        authority_score=1.0,
+        source_chunk_id="CH-GDGB-049",
+    ),
+)
+
+# (from, to, type, note, source)。source = 该关系在原著中被表述的分片 id。
+_RELATIONS: tuple[tuple, ...] = (
+    # 唯物论
+    ("C-物质", "C-意识", "determines", "物质决定意识，意识是物质的反映", "CH-DZ-096"),
+    ("C-意识", "C-物质", "derives", "意识的能动作用以物质为前提，不能脱离物质", "CH-DZ-096"),
+    ("C-唯物主义", "C-哲学基本问题", "form_of", "唯物主义是哲学基本问题第一方面的唯物回答", "CH-SDL-013"),
+    ("C-唯心主义", "C-哲学基本问题", "form_of", "唯心主义是同一问题的相反回答", "CH-DZ-032"),
+    ("C-唯物主义", "C-唯心主义", "opposes", "两大阵营在何者第一性上根本对立", "CH-DZ-032"),
+    # 辩证法
+    ("C-对立统一规律", "C-辩证法", "form_of", "对立统一是辩证法的核心规律", "CH-ZXBJ-150"),
+    ("C-矛盾", "C-对立统一规律", "form_of", "矛盾是这一规律的对象化表述", "CH-LM-015"),
+    ("C-矛盾的普遍性与特殊性", "C-矛盾", "form_of", "普遍性与特殊性是矛盾的两种属性", "CH-MDL-045"),
+    ("C-主要矛盾", "C-矛盾的普遍性与特殊性", "derives", "抓主要矛盾是特殊性原理的方法论结论", "CH-MDL-049"),
+    # 认识论
+    ("C-实践", "C-认识", "determines", "实践决定认识：是认识的来源、动力、标准与目的", "CH-DZ-127"),
+    ("C-认识", "C-实践", "derives", "认识回到实践接受检验并指导实践", "CH-DZ-127"),
+    ("C-实践", "C-实践标准", "determines", "实践是检验真理的唯一标准", "CH-MLTH-002"),
+    ("C-实践标准", "C-思维的此岸性", "derives", "思维的现实性由实践的检验来证明", "CH-MLTH-002"),
+    ("C-直观", "C-实践", "opposes", "直观脱离对象性活动，把认识当作被动观照", "CH-MLTH-005"),
+    ("C-能动的反映论", "C-直观", "opposes", "能动反映论反对直观的、被动的反映观", "CH-ZXBJ-299"),
+    ("C-能动的反映论", "C-实践", "derives", "能动性来自实践基础上主体的对象性活动", "CH-ZXBJ-299"),
+    ("C-调查研究", "C-实践", "form_of", "调查研究是实践观点在领导工作中的具体化", "CH-FDBB-020"),
+    ("C-实事求是", "C-调查研究", "derives", "实事求是以系统的调查研究为前提", "CH-GZ-013"),
+    ("C-群众路线", "C-实事求是", "derives", "从群众中来、到群众中去是实事求是的组织化路径", "CH-HLDZ-013"),
+    ("C-本本主义", "C-实事求是", "opposes", "本本主义以书本代替实际，背离实事求是", "CH-FDBB-001"),
+    ("C-主观主义", "C-实事求是", "opposes", "主观主义是实事求是的直接对立面", "CH-GZ-001"),
+    ("C-本本主义", "C-主观主义", "form_of", "教条主义是主观主义的一种表现", "CH-GZ-001"),
+    # 历史观
+    ("C-社会存在", "C-社会意识", "determines", "社会存在决定社会意识", "CH-DYZT-026"),
+    ("C-社会意识", "C-社会存在", "derives", "社会意识具有相对独立性并反作用于社会存在", "CH-DYZT-026"),
+    ("C-生产力", "C-生产关系", "determines", "生产力决定生产关系", "CH-DYZT-096"),
+    ("C-生产关系", "C-生产力", "derives", "生产关系反作用于生产力", "CH-DYZT-096"),
+    ("C-生产关系", "C-经济基础", "equivalent", "占统治地位的生产关系总和即经济基础", "CH-DZJX-299"),
+    ("C-经济基础", "C-上层建筑", "determines", "经济基础决定上层建筑", "CH-DZJX-299"),
+    ("C-上层建筑", "C-经济基础", "derives", "上层建筑反作用于经济基础", "CH-DZJX-299"),
+    ("C-生产方式", "C-生产力", "form_of", "生产方式以生产力为其物质内容", "CH-DZJX-267"),
+    ("C-生产方式", "C-生产关系", "form_of", "生产方式以生产关系为其社会形式", "CH-DZJX-267"),
+    ("C-生产方式", "C-社会存在", "derives", "物质生产方式是社会存在与发展的基础", "CH-DZJX-267"),
+    ("C-阶级", "C-生产关系", "derives", "阶级划分的根据在生产关系中的地位", "CH-XY-013"),
+    ("C-阶级斗争", "C-阶级", "derives", "阶级斗争是阶级之间利益对立的展开", "CH-XY-013"),
+    ("C-阶级斗争", "C-社会革命", "determines", "阶级斗争集中表现为社会革命", "CH-HN-009"),
+    ("C-社会革命", "C-国家", "derives", "革命的核心问题是国家政权问题", "CH-HN-009"),
+    ("C-国家", "C-阶级", "derives", "国家是阶级矛盾不可调和的产物", "CH-FLNZ-020"),
+    ("C-人民群众", "C-阶级斗争", "form_of", "人民群众是阶级斗争与历史创造的主体承担者", "CH-DZJX-426"),
+    ("C-人的本质", "C-生产关系", "derives", "人的本质由社会关系（首先是生产关系）总和规定", "CH-MLTH-007"),
+    ("C-异化劳动", "C-私有制", "determines", "异化劳动产生私有财产，二者互为因果", "CH-SG-157"),
+    ("C-私有制", "C-阶级", "derives", "私有制是阶级对立的经济根源", "CH-SG-157"),
+    # 政治经济学
+    ("C-商品", "C-生产关系", "derives", "商品是特定生产关系下的劳动产品形式", "CH-ZBL-001"),
+    ("C-剩余价值", "C-商品", "derives", "剩余价值在生产与交换商品的过程中形成", "CH-ZBL-365"),
+    ("C-资本积累", "C-剩余价值", "derives", "剩余价值转化为资本即积累", "CH-ZBL-908"),
+    ("C-垄断", "C-资本积累", "derives", "积累与集中发展到一定阶段产生垄断", "CH-DGZY-148"),
+    ("C-帝国主义", "C-垄断", "form_of", "垄断是帝国主义的经济实质", "CH-DGZY-035"),
+    ("C-帝国主义", "C-阶级斗争", "derives", "帝国主义使阶级矛盾与民族矛盾尖锐化", "CH-DGZY-035"),
+    # 科学社会主义
+    ("C-无产阶级", "C-阶级", "form_of", "无产阶级是近代阶级结构中的一方", "CH-XY-099"),
+    ("C-无产阶级", "C-剩余价值", "derives", "无产阶级的地位由雇佣劳动与剩余价值关系规定", "CH-ZBL-365"),
+    ("C-灌输论", "C-先锋队", "derives", "灌输须由先锋队来承担", "CH-ZMB-072"),
+    ("C-先锋队", "C-无产阶级", "form_of", "先锋队是无产阶级阶级意识与斗争的组织形式", "CH-ZMB-097"),
+    ("C-打碎旧国家机器", "C-国家", "derives", "国家的阶级性质决定了必须打碎旧机器", "CH-GJGM-121"),
+    ("C-巴黎公社", "C-打碎旧国家机器", "derives", "公社提供了打碎旧机器后的政治形式", "CH-GJGM-183"),
+    ("C-无产阶级专政", "C-过渡时期", "form_of", "过渡时期的国家只能是无产阶级的革命专政", "CH-GDGB-085"),
+    ("C-无产阶级专政", "C-国家", "form_of", "无产阶级专政是国家的最后形态之一", "CH-FLNZ-020"),
+    ("C-人民民主专政", "C-无产阶级专政", "equivalent", "人民民主专政实质上是无产阶级专政的具体形式", "CH-RMZ-010"),
+    ("C-工农联盟", "C-无产阶级专政", "derives", "工农联盟是无产阶级专政的阶级基础", "CH-RMZ-034"),
+    ("C-工农联盟", "C-人民群众", "form_of", "工农联盟是人民群众主体部分的联合", "CH-RMZ-034"),
+    ("C-新民主主义", "C-工农联盟", "derives", "新民主主义以工农联盟为阶级基础", "CH-XMZ-040"),
+    ("C-新民主主义", "C-过渡时期", "derives", "新民主主义是走向社会主义的过渡性社会形态", "CH-XMZ-040"),
+    ("C-共产主义", "C-私有制", "opposes", "共产主义是私有制的积极扬弃", "CH-SG-157"),
+    ("C-共产主义", "C-异化劳动", "opposes", "共产主义是异化劳动的积极扬弃", "CH-SG-239"),
+    ("C-按劳分配", "C-共产主义", "form_of", "按劳分配是共产主义第一阶段的分配原则", "CH-GDGB-050"),
+    ("C-过渡时期", "C-共产主义", "derives", "过渡时期通向共产主义的更高阶段", "CH-GDGB-049"),
+)
+
+
+def _relation_dicts() -> tuple[dict, ...]:
+    label = {t["type"]: t["label"] for t in RELATION_TYPES}
+    out = []
+    for frm, to, rtype, note, source in _RELATIONS:
+        out.append(
+            {
+                "from": frm,
+                "to": to,
+                "type": rtype,
+                "label": label.get(rtype, rtype),
+                "note": note,
+                "source": source,
+            }
+        )
+    return tuple(out)
+
+
+CONCEPTS: tuple[dict, ...] = _CONCEPTS
+RELATIONS: tuple[dict, ...] = _relation_dicts()
+
+_BY_ID = {c["id"]: c for c in CONCEPTS}
+_BY_NAME = {c["name"]: c for c in CONCEPTS}
+
+
+def concept_names() -> tuple[str, ...]:
+    return tuple(c["name"] for c in CONCEPTS)
+
+
+def by_id(cid: str) -> dict | None:
+    return _BY_ID.get(cid)
+
+
+def by_name(name: str) -> dict | None:
+    return _BY_NAME.get((name or "").strip())
+
+
+def neighbors(cid: str) -> list[dict]:
+    """双向邻居：出边与入边都算，类型与说明按边本身的语义给出。"""
+    out = []
+    for r in RELATIONS:
+        if r["from"] == cid:
+            other = by_id(r["to"])
+            if other:
+                out.append(
+                    {
+                        "id": other["id"],
+                        "name": other["name"],
+                        "category": other["category"],
+                        "type": r["type"],
+                        "label": r["label"],
+                        "note": r["note"],
+                        "direction": "out",
+                        "source": r["source"],
+                    }
+                )
+        elif r["to"] == cid:
+            other = by_id(r["from"])
+            if other:
+                out.append(
+                    {
+                        "id": other["id"],
+                        "name": other["name"],
+                        "category": other["category"],
+                        "type": r["type"],
+                        "label": r["label"],
+                        "note": r["note"],
+                        "direction": "in",
+                        "source": r["source"],
+                    }
+                )
+    return out
+
+
+def graph() -> dict:
+    return {
+        "concepts": [dict(c) for c in CONCEPTS],
+        "relations": [dict(r) for r in RELATIONS],
+        "categories": list(CATEGORIES),
+        "relation_types": [dict(t) for t in RELATION_TYPES],
+    }
+
+
+def search(q: str) -> list[dict]:
+    term = (q or "").strip()
+    if not term:
+        return []
+    exact, prefix, contains = [], [], []
+    for c in CONCEPTS:
+        name = c["name"]
+        row = {"id": c["id"], "name": name, "category": c["category"]}
+        if name == term:
+            exact.append(row)
+        elif name.startswith(term):
+            prefix.append(row)
+        elif term in name or term in c["definition"]:
+            contains.append(row)
+    return exact + prefix + contains

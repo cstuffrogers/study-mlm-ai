@@ -25,6 +25,7 @@ import 'package:marxism_reader/offline/offline_content.dart';
 import 'package:marxism_reader/screens/about_screen.dart';
 import 'package:marxism_reader/screens/analytics_dashboard.dart';
 import 'package:marxism_reader/screens/badge_screen.dart';
+import 'package:marxism_reader/screens/concept_graph_screen.dart';
 import 'package:marxism_reader/screens/chapter_guide_screen.dart';
 import 'package:marxism_reader/screens/chapter_test.dart';
 import 'package:marxism_reader/screens/data_backup_screen.dart';
@@ -32,13 +33,18 @@ import 'package:marxism_reader/screens/dialogue_history_screen.dart';
 import 'package:marxism_reader/screens/home_screen.dart';
 import 'package:marxism_reader/screens/legal_screen.dart';
 import 'package:marxism_reader/screens/llm_config_screen.dart';
+import 'package:marxism_reader/screens/notes_screen.dart';
+import 'package:marxism_reader/screens/plan_screen.dart';
 import 'package:marxism_reader/screens/profile_dashboard.dart';
 import 'package:marxism_reader/screens/route_map.dart';
+import 'package:marxism_reader/screens/search_screen.dart';
 import 'package:marxism_reader/screens/source_browser_screen.dart';
 import 'package:marxism_reader/screens/test_history_screen.dart';
+import 'package:marxism_reader/screens/timeline_screen.dart';
 import 'package:marxism_reader/screens/tools_screen.dart';
 import 'package:marxism_reader/screens/tts_settings_screen.dart';
 import 'package:marxism_reader/screens/work_reader_screen.dart';
+import 'package:marxism_reader/screens/writing_screen.dart';
 import 'package:marxism_reader/services/chat_service.dart';
 import 'package:marxism_reader/services/sync_controller.dart';
 import 'package:marxism_reader/theme/app_theme.dart';
@@ -98,6 +104,12 @@ void main() {
     '语音包设置': () => const TtsSettingsScreen(),
     '本机数据': () => const DataBackupScreen(),
     '对话历史': () => const DialogueHistoryScreen(),
+    '概念图谱': () => const ConceptGraphScreen(),
+    '思想史脉络': () => const TimelineScreen(),
+    '学习计划': () => const PlanScreen(routeId: 'route_A'),
+    '全文搜索': () => const SearchScreen(),
+    '写作训练': () => const WritingScreen(),
+    '读书笔记': () => const NotesScreen(),
   };
 
   for (final screen in screens.entries) {

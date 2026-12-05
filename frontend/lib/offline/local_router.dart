@@ -10,6 +10,11 @@ import 'local_insight.dart';
 import 'local_mastery.dart';
 import 'local_badge.dart';
 import 'local_quiz.dart';
+import 'local_concepts.dart';
+import 'local_plans.dart';
+import 'local_search.dart';
+import 'local_timeline.dart';
+import 'local_writing.dart';
 
 export 'local_api_exception.dart';
 
@@ -77,10 +82,207 @@ class LocalRouter {
         return _llmConfig(method, rest, body);
       case 'badges':
         return _badges(method, rest, query, body, routeId);
+      case 'concepts':
+        return _concepts(method, rest, query, body);
+      case 'timeline':
+        return _timeline(method, rest, query, body);
+      case 'plans':
+        return _plans(method, rest, query, body, routeId);
+      case 'search':
+        return _search(method, rest, query, body);
+      case 'writing':
+        return _writing(method, rest, query, body);
       case 'auth':
         return _auth(method, rest, body);
       default:
         throw LocalApiException(404, '单机版未实现该接口: $path');
+    }
+  }
+
+  // ------------------------------------------------------------ concepts（概念图谱）
+  static Future<Map<String, dynamic>> _concepts(
+    String method,
+    List<String> rest,
+    Map<String, String> query,
+    Map<String, dynamic> body,
+  ) async {
+    await LocalConcepts.ensure();
+    if (rest.length < 2) {
+      throw LocalApiException(404, '未知接口: concepts');
+    }
+    switch (rest[1]) {
+      case 'graph':
+        return LocalConcepts.graph(
+          category: query['category'] ?? '',
+          camp: query['camp'] ?? '',
+          q: query['q'] ?? '',
+        );
+      case 'search':
+        return LocalConcepts.search(query['q'] ?? '');
+      case 'detail':
+        final detail = await LocalConcepts.detail(query['name'] ?? '');
+        if (detail == null) {
+          throw LocalApiException(404, '未找到该概念');
+        }
+        return detail;
+      default:
+        throw LocalApiException(404, '未知接口: ${rest.join('/')}');
+    }
+  }
+
+  // ------------------------------------------------------------ timeline（思想史）
+  static Future<Map<String, dynamic>> _timeline(
+    String method,
+    List<String> rest,
+    Map<String, String> query,
+    Map<String, dynamic> body,
+  ) async {
+    await LocalTimeline.ensure();
+    if (rest.length < 2) throw LocalApiException(404, '未知接口: timeline');
+    switch (rest[1]) {
+      case 'works':
+        return LocalTimeline.worksPayload();
+      case 'events':
+        return LocalTimeline.eventsPayload();
+      case 'stats':
+        return LocalTimeline.stats();
+      default:
+        throw LocalApiException(404, '未知接口: ${rest.join('/')}');
+    }
+  }
+
+  // ------------------------------------------------------------ plans（学习计划）
+  static Future<Map<String, dynamic>> _plans(
+    String method,
+    List<String> rest,
+    Map<String, String> query,
+    Map<String, dynamic> body,
+    String routeId,
+  ) async {
+    await LocalPlans.ensure();
+    if (rest.length < 2) throw LocalApiException(404, '未知接口: plans');
+    switch (rest[1]) {
+      case 'templates':
+        return LocalPlans.templates();
+      case 'current':
+        return LocalPlans.current();
+      case 'create':
+        final created = await LocalPlans.create(
+          '${body['template_id'] ?? ''}',
+          startDate: '${body['start_date'] ?? ''}',
+          replaceActive: body['replace_active'] == true,
+          routeId: routeId,
+        );
+        if (created['error'] == 'active_exists') {
+          throw LocalApiException(409, '${created['detail']}');
+        }
+        if (created['error'] != null) {
+          throw LocalApiException(400, '${created['detail']}');
+        }
+        return created;
+      case 'checkin':
+        final cur = LocalPlans.current()['plan'] as Map<String, dynamic>?;
+        final res = await LocalPlans.checkIn(
+          '${body['plan_id'] ?? cur?['plan_id'] ?? ''}',
+          day: '${body['date'] ?? ''}',
+        );
+        if (res['error'] != null) {
+          throw LocalApiException(404, '${res['detail']}');
+        }
+        return res;
+      case 'section-done':
+        final cur = LocalPlans.current()['plan'] as Map<String, dynamic>?;
+        final res = await LocalPlans.sectionDone(
+          '${body['plan_id'] ?? cur?['plan_id'] ?? ''}',
+          '${body['section_id'] ?? ''}',
+        );
+        if (res['error'] != null) {
+          throw LocalApiException(400, '${res['detail']}');
+        }
+        return res;
+      case 'status':
+        final cur = LocalPlans.current()['plan'] as Map<String, dynamic>?;
+        final res = await LocalPlans.setStatus(
+          '${body['plan_id'] ?? cur?['plan_id'] ?? ''}',
+          '${body['status'] ?? ''}',
+        );
+        if (res['error'] != null) {
+          throw LocalApiException(400, '${res['detail']}');
+        }
+        return res;
+      default:
+        throw LocalApiException(404, '未知接口: ${rest.join('/')}');
+    }
+  }
+
+  // ------------------------------------------------------------ search（全文检索）
+  static Future<Map<String, dynamic>> _search(
+    String method,
+    List<String> rest,
+    Map<String, String> query,
+    Map<String, dynamic> body,
+  ) async {
+    // 契约上主路径是 `/api/search?q=`，也兼容 `/api/search/query?q=`
+    // （后端 search_routes 用的是后者，两边都认，免得前端改路径）。
+    await LocalSearch.ensure();
+    if (rest.length > 1 && rest[1] == 'status') return LocalSearch.status;
+    if (rest.length > 1 && rest[1] != 'query') {
+      throw LocalApiException(404, '未知接口: ${rest.join('/')}');
+    }
+    final limit = int.tryParse(query['limit'] ?? '') ?? LocalSearch.defaultLimit;
+    final offset = int.tryParse(query['offset'] ?? '') ?? 0;
+    return LocalSearch.search(
+      query['q'] ?? '',
+      work: query['work'] ?? '',
+      limit: limit,
+      offset: offset,
+    );
+  }
+
+  // ------------------------------------------------------------ writing（写作训练）
+  static Future<Map<String, dynamic>> _writing(
+    String method,
+    List<String> rest,
+    Map<String, String> query,
+    Map<String, dynamic> body,
+  ) async {
+    await LocalWriting.ensure();
+    if (rest.length < 2) throw LocalApiException(404, '未知接口: writing');
+    switch (rest[1]) {
+      case 'prompts':
+        return LocalWriting.promptsPayload();
+      case 'submit':
+        final res = await LocalWriting.submit(
+          '${body['prompt_id'] ?? ''}',
+          '${body['text'] ?? ''}',
+        );
+        if (res['error'] != null) {
+          throw LocalApiException(400, '${res['detail']}');
+        }
+        return res;
+      case 'draft':
+        final pid = query['prompt_id'] ?? '${body['prompt_id'] ?? ''}';
+        if (method == 'POST') {
+          final res = await LocalWriting.saveDraft(pid, '${body['text'] ?? ''}');
+          if (res['error'] != null) {
+            throw LocalApiException(400, '${res['detail']}');
+          }
+          return res;
+        }
+        return LocalWriting.draft(pid);
+      case 'history':
+        return LocalWriting.history(query['prompt_id'] ?? '');
+      case 'rubric':
+        final pid = query['prompt_id'] ?? '${body['prompt_id'] ?? ''}';
+        final res = LocalWriting.rubricFor(pid);
+        if (res['error'] != null) {
+          throw LocalApiException(404, '${res['detail']}');
+        }
+        return res;
+      case 'stats':
+        return LocalWriting.stats();
+      default:
+        throw LocalApiException(404, '未知接口: ${rest.join('/')}');
     }
   }
 

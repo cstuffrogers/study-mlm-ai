@@ -68,11 +68,16 @@ void main() {
   });
 
   group('更新日志', () {
-    test('发出去的更新说明也不许承诺搜索', () {
+    test('全文搜索上线后，更新说明如实写明，且不夸大成阅读器内搜索', () {
+      // spec 002 US5 已上线全文搜索：更新说明必须如实写清楚这条新功能。
       final changelog = _src('lib/config/changelog.dart');
-      for (final line in changelog.split('\n')) {
-        expect(line.contains('搜索'), isFalse,
-            reason: '更新日志是读者可见文案：$line');
+      expect(changelog, contains('全文搜索'),
+          reason: '全文搜索已上线，更新说明应写明');
+      // 搜索是功能中心的独立入口，阅读器画面里没有搜索框：
+      // 更新说明不许承诺「阅读器内搜索」。
+      for (final line in changelog.split(String.fromCharCode(10))) {
+        expect(line.contains('阅读器内搜索') || line.contains('阅读器里搜索'),
+            isFalse, reason: '更新日志是读者可见文案：$line');
       }
     });
   });

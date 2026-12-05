@@ -32,6 +32,7 @@ class OfflineContent {
   static final Map<String, Map<String, dynamic>> _sectionCache = {};
   static final Map<String, Map<String, dynamic>> _sectionMetaById = {};
   static final Map<String, List<Map<String, dynamic>>> _nodesBySection = {};
+
   /// 节点 id → 节点定义。`node()` 是作答归属解析、错题回填、复习队列的
   /// 热路径（每条作答都可能查一次），用 Map 索引把 O(节点数) 的线性扫描
   /// 降为 O(1)，避免大数据量下分析页整链被拖慢。
@@ -49,6 +50,7 @@ class OfflineContent {
   static Map<String, String> _chunkWork = const {};
   static bool _indexReady = false;
   static Future<void>? _indexLoading;
+
   /// 每个著作的加载 Future，防止并发请求重复加载同一文件
   static final Map<String, Future<void>> _workLoading = {};
 
@@ -73,8 +75,9 @@ class OfflineContent {
       _meta = metaRaw == null ? const {} : _decodeMap(metaRaw);
       _knowledge = knowledgeRaw == null ? const {} : _decodeMap(knowledgeRaw);
       if (indexRaw != null) {
-        _workSections = _decodeMap(indexRaw).map(
-            (work, rows) => MapEntry(work, _list(rows)));
+        _workSections = _decodeMap(
+          indexRaw,
+        ).map((work, rows) => MapEntry(work, _list(rows)));
       }
       for (final s in _list(_meta['sections'])) {
         _sectionMetaById[s['id'] as String] = s;
@@ -100,8 +103,11 @@ class OfflineContent {
         return;
       }
       final root = _decodeMap(raw);
-      _workFile = (root['works'] as Map?)?.cast<String, Map<String, dynamic>>() ?? const {};
-      _chunkWork = (root['chunk_work'] as Map?)?.cast<String, String>() ?? const {};
+      _workFile =
+          (root['works'] as Map?)?.cast<String, Map<String, dynamic>>() ??
+          const {};
+      _chunkWork =
+          (root['chunk_work'] as Map?)?.cast<String, String>() ?? const {};
       _indexReady = true;
     }();
   }
@@ -155,7 +161,10 @@ class OfflineContent {
     await _ensureIndex();
     final works = _workFile.keys.toList();
     await Future.wait([for (final w in works) ensureChunksForWork(w)]);
-    _chunks = [for (final w in works) for (final c in _chunksByWork[w] ?? const []) c];
+    _chunks = [
+      for (final w in works)
+        for (final c in _chunksByWork[w] ?? const []) c,
+    ];
   }
 
   static Future<void> ensureChunks() {
@@ -174,10 +183,17 @@ class OfflineContent {
     return _quizLoading ??= () async {
       await ensureMeta();
       final rawText = await _load('quiz.json');
-      final root = rawText == null ? const <String, dynamic>{} : _decodeMap(rawText);
-      final secs = (root['sections'] as Map?)?.cast<String, dynamic>() ?? const {};
+      final root = rawText == null
+          ? const <String, dynamic>{}
+          : _decodeMap(rawText);
+      final secs =
+          (root['sections'] as Map?)?.cast<String, dynamic>() ?? const {};
       _quiz = secs.map(
-          (k, v) => MapEntry(k, _list(v).map((e) => (e as Map).cast<String, dynamic>()).toList()));
+        (k, v) => MapEntry(
+          k,
+          _list(v).map((e) => (e as Map).cast<String, dynamic>()).toList(),
+        ),
+      );
       _quizById = null; // 重建 id 索引
       _quizReady = true;
     }();
@@ -189,7 +205,9 @@ class OfflineContent {
   }
 
   static List<Map<String, dynamic>> _list(dynamic v) =>
-      ((v as List?) ?? const []).map((e) => (e as Map).cast<String, dynamic>()).toList();
+      ((v as List?) ?? const [])
+          .map((e) => (e as Map).cast<String, dynamic>())
+          .toList();
 
   // ---------------------------------------------------------------- 查询
   static List<Map<String, dynamic>> get routes =>
@@ -220,7 +238,8 @@ class OfflineContent {
 
   static List<Map<String, dynamic>> get works => _list(_meta['works']);
 
-  static Map<String, dynamic>? sectionMeta(String sectionId) => _sectionMetaById[sectionId];
+  static Map<String, dynamic>? sectionMeta(String sectionId) =>
+      _sectionMetaById[sectionId];
 
   /// 某部原著在学习路线里出现在哪些章（主线主书在前，延伸阅读在后）。
   /// 无索引数据时返回空列表（旧资产兼容）。
@@ -229,7 +248,9 @@ class OfflineContent {
 
   static List<Map<String, dynamic>> sectionsOf(String routeId) {
     final out = allSections.where((s) => s['route_id'] == routeId).toList();
-    out.sort((a, b) => (a['order_index'] as num).compareTo(b['order_index'] as num));
+    out.sort(
+      (a, b) => (a['order_index'] as num).compareTo(b['order_index'] as num),
+    );
     return out;
   }
 
@@ -240,7 +261,9 @@ class OfflineContent {
 
   static double thresholdOf(String sectionId) {
     final t = sectionMeta(sectionId)?['unlock_threshold'];
-    return (t as num?)?.toDouble() ?? (config['unlock_threshold'] as num?)?.toDouble() ?? 0.8;
+    return (t as num?)?.toDouble() ??
+        (config['unlock_threshold'] as num?)?.toDouble() ??
+        0.8;
   }
 
   /// 章节导读包（与后端 /guide 接口同构，构建期已算好 source_links）
@@ -250,9 +273,16 @@ class OfflineContent {
     await ensureMeta();
     Map<String, dynamic> out;
     try {
-      out = _decodeMap(await rootBundle.loadString('$_dir/sections/$sectionId.json'));
+      out = _decodeMap(
+        await rootBundle.loadString('$_dir/sections/$sectionId.json'),
+      );
     } catch (_) {
-      out = <String, dynamic>{'section_id': sectionId, 'guide': {}, 'nodes': [], 'extensions': []};
+      out = <String, dynamic>{
+        'section_id': sectionId,
+        'guide': {},
+        'nodes': [],
+        'extensions': [],
+      };
     }
     return _sectionCache[sectionId] = out;
   }
@@ -285,7 +315,9 @@ class OfflineContent {
       _chunkWork[chunkId] ?? chunk(chunkId)?['source'] as String? ?? '';
 
   static List<Map<String, dynamic>> chunksForParagraph(String paragraphId) =>
-      List<Map<String, dynamic>>.from(_chunksByParagraph[paragraphId] ?? const []);
+      List<Map<String, dynamic>>.from(
+        _chunksByParagraph[paragraphId] ?? const [],
+      );
 
   static List<Map<String, dynamic>> quizItems(String sectionId) =>
       List<Map<String, dynamic>>.from(_quiz[sectionId] ?? const []);
@@ -318,13 +350,247 @@ class OfflineContent {
     return out;
   }
 
-  static List<Map<String, dynamic>> get conceptList => _list(_knowledge['concepts']);
+  static List<Map<String, dynamic>> get conceptList =>
+      _list(_knowledge['concepts']);
 
   static Map<String, dynamic> nodeTerms(String nodeId) =>
-      ((_knowledge['node_terms'] as Map?)?[nodeId] as Map?)?.cast<String, dynamic>() ?? const {};
+      ((_knowledge['node_terms'] as Map?)?[nodeId] as Map?)
+          ?.cast<String, dynamic>() ??
+      const {};
 
   static Map<String, dynamic> get guard =>
       (_knowledge['guard'] as Map?)?.cast<String, dynamic>() ?? const {};
 
   static String get stageLabelOfAuto => '';
+
+  // ------------------------------------------------------------ 成长套件资产
+  // spec 002 新增四类只读资产：概念图谱、思想史时间线、全文检索语料、计划模板
+  // 与写作题库。共同约定（与 US2–US6 的降级要求一致）：
+  //   · 懒加载，只有打开对应页面才解析；
+  //   · 资产缺失/损坏时返回空结构并把 available 置 false，**绝不抛异常**，
+  //     页面显示「本机数据待更新」而不是白屏或崩；
+  //   · 只读，用户数据仍全部在 LocalDb。
+
+  static Map<String, dynamic> _conceptGraph = const {};
+  static bool _conceptGraphReady = false;
+  static Future<void>? _conceptGraphLoading;
+  static final Map<String, Map<String, dynamic>> _conceptById = {};
+  static List<Map<String, dynamic>> _conceptRelations = const [];
+
+  static Map<String, dynamic> _worksTimeline = const {};
+  static bool _timelineReady = false;
+  static Future<void>? _timelineLoading;
+  static final Map<String, List<Map<String, dynamic>>> _worksByEra = {};
+  static final Map<String, Map<String, dynamic>> _timelineWorkByName = {};
+
+  static Map<String, dynamic> _searchIndex = const {};
+  static String _searchCorpus = '';
+  static bool _searchReady = false;
+  static Future<void>? _searchLoading;
+
+  static Map<String, dynamic> _writing = const {};
+  static bool _writingReady = false;
+  static Future<void>? _writingLoading;
+  static final Map<String, Map<String, dynamic>> _writingPromptById = {};
+
+  static Map<String, dynamic> _planTemplates = const {};
+  static bool _planReady = false;
+  static Future<void>? _planLoading;
+  static final Map<String, Map<String, dynamic>> _planTemplateById = {};
+
+  static Future<Map<String, dynamic>> _loadGrowth(String name) async {
+    final raw = await _load(name);
+    if (raw == null) return const {};
+    try {
+      return _decodeMap(raw);
+    } catch (e) {
+      // ignore: avoid_print
+      print('OfflineContent 资产损坏 $name: $e');
+      return const {};
+    }
+  }
+
+  static Future<void> ensureConceptGraph() {
+    if (_conceptGraphReady) return Future.value();
+    return _conceptGraphLoading ??= () async {
+      final root = await _loadGrowth('concepts.json');
+      _conceptGraph = root;
+      for (final c in _list(root['concepts'])) {
+        final id = c['id'] as String? ?? '';
+        if (id.isNotEmpty) _conceptById[id] = c;
+      }
+      _conceptRelations = _list(root['relations']);
+      _conceptGraphReady = true;
+    }();
+  }
+
+  static Map<String, dynamic> get conceptGraph => _conceptGraph;
+  static bool get conceptGraphAvailable => _conceptById.isNotEmpty;
+  static List<Map<String, dynamic>> get graphConcepts =>
+      _list(_conceptGraph['concepts']);
+  static List<Map<String, dynamic>> get conceptRelations => _conceptRelations;
+  static Map<String, dynamic>? concept(String id) => _conceptById[id];
+
+  /// 分类就是一组中文字面量（与后端 `graph()` 同形）
+  static List<String> get conceptCategories {
+    final raw = _conceptGraph['categories'];
+    if (raw is! List) return const [];
+    return [
+      for (final c in raw)
+        if (c is Map) '${c['label'] ?? c['id'] ?? ''}' else '$c',
+    ];
+  }
+
+  static List<Map<String, dynamic>> get conceptRelationTypes =>
+      _list(_conceptGraph['relation_types']);
+
+  static List<Map<String, dynamic>> conceptNeighbors(String id) {
+    final out = <Map<String, dynamic>>[];
+    for (final r in _conceptRelations) {
+      if (r['from'] == id || r['to'] == id) out.add(r);
+    }
+    return out;
+  }
+
+  static Future<void> ensureWorksTimeline() {
+    if (_timelineReady) return Future.value();
+    return _timelineLoading ??= () async {
+      final root = await _loadGrowth('works_timeline.json');
+      _worksTimeline = root;
+      for (final w in _list(root['works'])) {
+        final era = w['era_id'] as String? ?? '';
+        if (era.isNotEmpty) {
+          (_worksByEra[era] ??= <Map<String, dynamic>>[]).add(w);
+        }
+        final name = w['work'] as String? ?? '';
+        if (name.isNotEmpty) _timelineWorkByName[name] = w;
+      }
+      _timelineReady = true;
+    }();
+  }
+
+  static Map<String, dynamic> get worksTimeline => _worksTimeline;
+  static bool get worksTimelineAvailable => _timelineWorkByName.isNotEmpty;
+  static List<Map<String, dynamic>> get timelineEras =>
+      _list(_worksTimeline['eras']);
+  static List<Map<String, dynamic>> get timelineWorks =>
+      _list(_worksTimeline['works']);
+  static List<Map<String, dynamic>> get timelineEvents =>
+      _list(_worksTimeline['events']);
+  static List<Map<String, dynamic>> worksInEra(String eraId) =>
+      List<Map<String, dynamic>>.from(_worksByEra[eraId] ?? const []);
+  static Map<String, dynamic>? timelineWork(String work) =>
+      _timelineWorkByName[work];
+  static int get timelineUnknownCount =>
+      (_worksTimeline['unknown_era_count'] as num?)?.toInt() ??
+      timelineWorks.where((w) => w['precision'] == 'unknown').length;
+
+  /// 全文检索资产：定位表 + 一整块语料。语料是 5.76 MB 正文（UTF-8 约 17 MB），
+  /// 解析成 String 后常驻内存；只在用户真的搜索时加载。
+  static Future<void> ensureSearchIndex() {
+    if (_searchReady) return Future.value();
+    return _searchLoading ??= () async {
+      final root = await _loadGrowth('search_index.json');
+      _searchIndex = root;
+      final corpus = await _load('search_corpus.txt');
+      _searchCorpus = corpus ?? '';
+      _searchReady = true;
+    }();
+  }
+
+  static Map<String, dynamic> get searchIndex => _searchIndex;
+  static String get searchCorpus => _searchCorpus;
+  static bool get searchAvailable =>
+      _searchCorpus.isNotEmpty && searchChunkRows.isNotEmpty;
+
+  /// [著作下标, 出处, chunk_id] 三元组，顺序与语料分段一一对应。
+  static List<List> get searchChunkRows {
+    final raw = _searchIndex['chunks'];
+    if (raw is! List) return const [];
+    return [
+      for (final r in raw)
+        if (r is List && r.length >= 3) r,
+    ];
+  }
+
+  static List<String> get searchWorks {
+    final raw = _searchIndex['works'];
+    if (raw is! List) return const [];
+    return [for (final w in raw) w.toString()];
+  }
+
+  static Map<String, dynamic> get searchMatchRules =>
+      (_searchIndex['match'] as Map?)?.cast<String, dynamic>() ?? const {};
+
+  static Future<void> ensureWritingPrompts() {
+    if (_writingReady) return Future.value();
+    return _writingLoading ??= () async {
+      final root = await _loadGrowth('writing_prompts.json');
+      _writing = root;
+      for (final p in _list(root['items'])) {
+        final id = p['id'] as String? ?? '';
+        if (id.isNotEmpty) _writingPromptById[id] = p;
+      }
+      _writingReady = true;
+    }();
+  }
+
+  static Map<String, dynamic> get writingAsset => _writing;
+  static bool get writingAvailable => _writingPromptById.isNotEmpty;
+  static List<Map<String, dynamic>> get writingPrompts =>
+      _list(_writing['items']);
+  static Map<String, dynamic>? writingPrompt(String id) =>
+      _writingPromptById[id];
+  static Map<String, double> get writingDimensionWeights {
+    final raw = (_writing['dimension_weights'] as Map?) ?? const {};
+    return {
+      for (final e in raw.entries)
+        '${e.key}': ((e.value as num?) ?? 0).toDouble(),
+    };
+  }
+
+  static Future<void> ensurePlanTemplates() {
+    if (_planReady) return Future.value();
+    return _planLoading ??= () async {
+      final root = await _loadGrowth('plan_templates.json');
+      _planTemplates = root;
+      for (final t in _list(root['items'])) {
+        final id = t['id'] as String? ?? '';
+        if (id.isNotEmpty) _planTemplateById[id] = t;
+      }
+      _planReady = true;
+    }();
+  }
+
+  static Map<String, dynamic> get planTemplatesAsset => _planTemplates;
+  static bool get planTemplatesAvailable => _planTemplateById.isNotEmpty;
+  static List<Map<String, dynamic>> get planTemplates =>
+      _list(_planTemplates['items']);
+  static Map<String, dynamic>? planTemplate(String id) => _planTemplateById[id];
+
+  /// 清空所有懒加载缓存（仅测试用：d2xx 门禁要在同一进程里换资产验证降级）。
+  static void resetGrowthCacheForTests() {
+    _conceptGraph = const {};
+    _conceptGraphReady = false;
+    _conceptGraphLoading = null;
+    _conceptById.clear();
+    _conceptRelations = const [];
+    _worksTimeline = const {};
+    _timelineReady = false;
+    _timelineLoading = null;
+    _worksByEra.clear();
+    _timelineWorkByName.clear();
+    _searchIndex = const {};
+    _searchCorpus = '';
+    _searchReady = false;
+    _searchLoading = null;
+    _writing = const {};
+    _writingReady = false;
+    _writingLoading = null;
+    _writingPromptById.clear();
+    _planTemplates = const {};
+    _planReady = false;
+    _planLoading = null;
+    _planTemplateById.clear();
+  }
 }

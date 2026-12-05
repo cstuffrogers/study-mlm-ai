@@ -15,6 +15,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/message.dart';
+import '../offline/local_notes.dart';
 import '../offline/local_store_keys.dart';
 import '../offline/offline_content.dart';
 import '../services/chat_service.dart';
@@ -65,9 +66,19 @@ class _Note {
   final int createdAt;
   /// 锚定段落（同 [_Bookmark.para]，旧数据为 null）。
   final int? para;
-  _Note({required this.page, required this.note, required this.tag, required this.color, required this.createdAt, this.para});
-  Map<String, dynamic> toJson() =>
-      {'p': page, 'n': note, 'g': tag, 'c': color, 't': createdAt, if (para != null) 'i': para};
+  /// 这段正文来自哪个分片（spec 002 US1）。有了它，笔记能反查到概念图谱 /
+  /// 全文检索里的同一段原文；旧数据没有这个字段，按段落定位照旧可用。
+  final String chunkId;
+  _Note({required this.page, required this.note, required this.tag, required this.color, required this.createdAt, this.para, this.chunkId = ''});
+  Map<String, dynamic> toJson() => {
+        'p': page,
+        'n': note,
+        'g': tag,
+        'c': color,
+        't': createdAt,
+        if (para != null) 'i': para,
+        if (chunkId.isNotEmpty) 'ci': chunkId,
+      };
   factory _Note.fromJson(Map<String, dynamic> j) => _Note(
         page: (j['p'] as num?)?.toInt() ?? 0,
         note: (j['n'] ?? '').toString(),
@@ -75,6 +86,7 @@ class _Note {
         color: (j['c'] as num?)?.toInt() ?? 0,
         createdAt: (j['t'] as num?)?.toInt() ?? 0,
         para: (j['i'] as num?)?.toInt(),
+        chunkId: (j['ci'] ?? '').toString(),
       );
 }
 
@@ -365,6 +377,10 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
   List<_Note> _notes = [];
   List<_Highlight> _highlights = [];
 
+  /// 段落 → 分片 id（与 `_paragraphs` 一一对应）。笔记靠它记住「这段来自哪一片」，
+  /// 从而能被概念图谱 / 全文检索反查（spec 002 US1）。
+  List<String> _chunkIds = const [];
+
   /// 这本书在学习路线里出现在哪几章（离线索引 work_sections.json）。
   List<Map<String, dynamic>> _routeRows = const [];
 
@@ -465,6 +481,7 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
       if (!mounted) return;
       setState(() {
         _paragraphs = list;
+        _chunkIds = ids;
         _focusPara = focusPara;
         _loading = false;
         _doc = null;
@@ -538,6 +555,9 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
         jsonEncode(_notes.map((e) => e.toJson()).toList()));
     await sp.setString(_k(LocalStoreKeys.readerHighlights),
         jsonEncode(_highlights.map((e) => e.toJson()).toList()));
+    // 汇总索引：笔记列表页不必把每本书的笔记全读一遍（spec 002 US1）。
+    // 失败不影响本次保存 —— 索引读不到时会按需重建。
+    unawaited(LocalNotes.setWorkCount(widget.work, _notes.length));
   }
 
   /// 只写字号（改字号时用）。
@@ -936,7 +956,17 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
           _highlights.add(_Highlight(page: page, para: para, start: selStart, end: selEnd, color: color, label: lbl, note: nt, createdAt: DateTime.now().millisecondsSinceEpoch));
         }
         if (nt.isNotEmpty || lbl.isNotEmpty) {
-          _notes.add(_Note(page: page, note: nt, tag: lbl, color: color, para: para, createdAt: DateTime.now().millisecondsSinceEpoch));
+          _notes.add(_Note(
+            page: page,
+            note: nt,
+            tag: lbl,
+            color: color,
+            para: para,
+            chunkId: (para >= 0 && para < _chunkIds.length)
+                ? _chunkIds[para]
+                : '',
+            createdAt: DateTime.now().millisecondsSinceEpoch,
+          ));
         }
       }
     });

@@ -4,7 +4,8 @@
 `chat_service.dart` 也不再连 WebSocket。后端只剩 `/api/tts/speak` 一个端点
 被 App 真正调用（Web 端朗读走后端微软神经语音）。其余 12 个学习域路由
 （dialogue / chunk / route / quiz / mastery / recommendation / sync /
-review / analytics / motivation / badge / llm-config）保留在此，**默认不挂载**，
+review / analytics / motivation / badge / llm-config / concept / timeline / plan / search / writing）
+保留在此，**默认不挂载**，
 仅供开发调试、测试，或将来恢复「服务端模式」时复用。
 
 启用方式：设环境变量 `LEGACY_ROUTERS=1`，`app.py` 会在创建应用时调用
@@ -19,15 +20,20 @@ from api.legacy import (
     analytics_routes,
     badge_routes,
     chunk_routes,
+    concept_routes,
     dialogue_routes,
     llm_config_routes,
     mastery_routes,
     motivation_routes,
+    plan_routes,
     quiz_routes,
     recommendation_routes,
     review_routes,
     route_routes,
+    search_routes,
     sync_routes,
+    timeline_routes,
+    writing_routes,
 )
 
 # (router, 前缀, 标签) 三元组：与 app.py 原先的 include_router 一一对应。
@@ -44,6 +50,11 @@ _LEGACY_ROUTERS: list[tuple] = [
     (motivation_routes.router, "/api/motivation", "motivation"),
     (badge_routes.router, "/api/badges", "badges"),
     (llm_config_routes.router, "/api/llm-config", "llm-config"),
+    (concept_routes.router, "/api/concepts", "concepts"),
+    (timeline_routes.router, "/api/timeline", "timeline"),
+    (plan_routes.router, "/api/plans", "plans"),
+    (search_routes.router, "/api/search", "search"),
+    (writing_routes.router, "/api/writing", "writing"),
 ]
 
 
