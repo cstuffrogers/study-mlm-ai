@@ -432,16 +432,24 @@ void main() {
     await tester.pump();
     await tester.pumpAndSettle();
     // 看板是懒加载 ListView：屏外的卡片不会被建出来，必须滚到可见处再断言。
-    final scrollable = find.byType(Scrollable).first;
-    for (final txt in const [
+    // 三张卡的先后位置会随功能增补变化（D263 之后加了「分类掌握」），所以边滚
+    // 边收：哪一条在视口里就记下来，滚到底再统一核对，不依赖卡片的相对位置。
+    const wanted = [
       '五级按掌握度得分划分',
       '保持率按记忆半衰期衰减估算',
       '维度得分 = 该维度已评估知识点的掌握度均值',
-    ]) {
-      await tester.scrollUntilVisible(find.textContaining(txt), 200,
-          scrollable: scrollable);
-      expect(find.textContaining(txt), findsOneWidget, reason: '缺口径说明：$txt');
+    ];
+    final scrollable = find.byType(Scrollable).first;
+    final seen = <String>{};
+    for (var i = 0; i < 25 && seen.length < wanted.length; i++) {
+      for (final txt in wanted) {
+        if (find.textContaining(txt).evaluate().isNotEmpty) seen.add(txt);
+      }
+      await tester.drag(scrollable, const Offset(0, -200));
+      await tester.pump(const Duration(milliseconds: 50));
     }
+    expect(seen, containsAll(wanted),
+        reason: '三张卡都该有计算口径说明，实际只看到 $seen');
   });
 
   testWidgets('口径说明·学情档案：雷达卡标注维度得分口径', (tester) async {

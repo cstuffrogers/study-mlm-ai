@@ -18,6 +18,7 @@ import '../models/message.dart';
 import '../offline/local_concepts.dart';
 import '../offline/local_notes.dart';
 import '../offline/local_store_keys.dart';
+import '../offline/local_timeline.dart';
 import '../offline/offline_content.dart';
 import '../services/chat_service.dart';
 import '../services/content_service_api.dart';
@@ -1411,23 +1412,38 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
       // 抬升，不依赖 Scaffold resize。
       resizeToAvoidBottomInset: false,
       appBar: AppBar(
-        title: widget.scopeTitle.isEmpty
-            ? Text(widget.title, maxLines: 1, overflow: TextOverflow.ellipsis)
-            : Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(widget.title,
-                      maxLines: 1, overflow: TextOverflow.ellipsis),
-                  Text('${widget.scopeKind} · ${widget.scopeTitle}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w400,
-                          color: AppColors.ink400)),
-                ],
+        title: InkWell(
+          onTap: _openAboutSheet,
+          borderRadius: BorderRadius.circular(8),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                child: widget.scopeTitle.isEmpty
+                    ? Text(widget.title, maxLines: 1, overflow: TextOverflow.ellipsis)
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(widget.title,
+                              maxLines: 1, overflow: TextOverflow.ellipsis),
+                          Text('${widget.scopeKind} · ${widget.scopeTitle}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w400,
+                                  color: AppColors.ink400)),
+                        ],
+                      ),
               ),
+              // 小提示图标：告诉用户标题可以点（不占 actions 的宽度，
+              // AppBar 那一行已经有 6 个动作）。
+              const SizedBox(width: 4),
+              const Icon(Icons.info_outline, size: 15, color: AppColors.ink400),
+            ],
+          ),
+        ),
         actions: [
           IconButton(
             tooltip: _night ? '白天模式' : '夜间阅读',
@@ -1621,6 +1637,165 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
       ],
     ),
   );
+
+  /// 「关于这本书」（D262）：写作年代 + 同期在写什么 + 同期发生了什么。
+  ///
+  /// 为什么不做成底栏新增一格：底栏高度一变就会触发整本重新分页（见本页
+  /// 头部注释里那条坑），而这段信息是「偶尔看一眼」的内容，塞进底栏还会
+  /// 挤掉页码。所以挂在标题上：点标题弹一张小表，看完即关，不影响排版。
+  ///
+  /// 口径：年代一律按语料登记如实显示（D8），不推定、不四舍五入；
+  /// 「同期」= **同一段年代带**里的其他著作，年代带标签一起显示出来，
+  /// 用户看到的就是「1840s 里还有这些」，而不是我们替他猜的「前后五年」。
+  Future<void> _openAboutSheet() async {
+    try {
+      await LocalTimeline.ensure();
+    } catch (e) {
+      debugPrint('时间线资产不可用：$e');
+    }
+    if (!mounted) return;
+    final yearLabel = LocalTimeline.yearLabelOf(widget.work);
+    final era = LocalTimeline.eraOfWork(widget.work);
+    final peers = LocalTimeline.contemporariesOfWork(widget.work);
+    final events = LocalTimeline.eventRowsOfWork(widget.work);
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.white,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (ctx) => SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(ctx).size.height * 0.72,
+          ),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(widget.title,
+                    style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.ink900)),
+                const SizedBox(height: 6),
+                Text(
+                  yearLabel.isEmpty || yearLabel == '年代待考'
+                      ? '写作年代：这部著作的年代待考，暂时排不进时间线。'
+                      : '写作年代：$yearLabel',
+                  style: const TextStyle(
+                      fontSize: 12.5, height: 1.6, color: AppColors.ink500),
+                ),
+                if (era != null && peers.isNotEmpty) ...[
+                  const SizedBox(height: 14),
+                  Text(
+                    '同期在写什么 · ${era['label'] ?? ''}',
+                    style: const TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.ink700),
+                  ),
+                  const SizedBox(height: 2),
+                  const Text(
+                    '同一段年代带里的其他著作，点开就能读；只是一张同期书目，'
+                    '不代表它们之间有什么传承关系。',
+                    style: TextStyle(
+                        fontSize: 11, height: 1.5, color: AppColors.ink400),
+                  ),
+                  const SizedBox(height: 4),
+                  for (final p in peers)
+                    InkWell(
+                      onTap: () {
+                        final name = '${p['work'] ?? ''}';
+                        if (name.isEmpty) return;
+                        Navigator.of(ctx).pop();
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) =>
+                                WorkReaderScreen(work: name, title: name),
+                          ),
+                        );
+                      },
+                      borderRadius: BorderRadius.circular(8),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 9),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                '《${p['work'] ?? ''}》',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                    fontSize: 13, color: AppColors.ink900),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              LocalTimeline.yearLabel(p),
+                              style: const TextStyle(
+                                  fontSize: 11.5, color: AppColors.ink400),
+                            ),
+                            const Icon(Icons.chevron_right,
+                                size: 16, color: AppColors.ink400),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+                if (events.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  const Text(
+                    '同期发生了什么',
+                    style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.ink700),
+                  ),
+                  const SizedBox(height: 4),
+                  for (final e in events)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 3),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${e['year'] ?? ''}',
+                            style: const TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.ink500),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              '${e['title'] ?? ''}',
+                              style: const TextStyle(
+                                  fontSize: 12.5,
+                                  height: 1.5,
+                                  color: AppColors.ink700),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+                const SizedBox(height: 14),
+                const Text(
+                  '年代按原著语料里登记的信息如实显示，不做推定；'
+                  '年代待考的著作只标「年代待考」，不硬凑一个年份。',
+                  style: TextStyle(
+                      fontSize: 11, height: 1.5, color: AppColors.ink400),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
   Widget _buildReader() {
     final doc = _doc!;

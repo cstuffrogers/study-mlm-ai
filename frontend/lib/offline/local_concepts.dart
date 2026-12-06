@@ -9,6 +9,7 @@
 //
 // 图谱**不复用** `knowledge.json` 的知识点数据：那是「章节 → 考点」索引，
 // 两者粒度与用途不同（research.md D5/D6）。
+import 'local_mastery.dart';
 import 'offline_content.dart';
 
 class LocalConcepts {
@@ -187,6 +188,73 @@ class LocalConcepts {
       if (len == best) hits.add(<String, dynamic>{...c, 'how': 'contains'});
     }
     return hits.length <= 3 ? hits : hits.take(3).toList();
+  }
+
+  /// 分类掌握（D263）：把能对上概念的**知识点**按 6 个概念分类摊开。
+  ///
+  /// 为什么以知识点为单位、不以概念为单位：掌握度本来就记在知识点上，
+  /// 55 个概念里只有 16 个有同名知识点（剩下 39 个没有考点，永远算不出掌握，
+  /// 画进进度条只会永远是「未动」）；反过来 108 条知识点里有 71 条能字面对上
+  /// 概念，摊到 6 个分类上分布均匀。对不上概念的 37 条**不计入**，
+  /// 返回值里的 `unmapped` 如实报数，界面须写明，不许拿它们凑满 108。
+  ///
+  /// 对上多个概念的知识点（如「物质与意识」）按 [nodeConcepts] 的第一个口径
+  /// 只算一次（D261 的长标记优先），否则分类计数会互相重复。
+  ///
+  /// 三档状态只在掌握度的五级上归并，**不改写掌握度**：
+  ///   · `mastered`  proficient / mastered（已经学稳）；
+  ///   · `learning`  有记录但未到 proficient（入门 / 熟悉 / 复习过）；
+  ///   · `untouched` 从没作答过（无记录，或记录为空壳）。
+  static Map<String, dynamic> categoryMastery(String routeId) {
+    final buckets = <String, Map<String, dynamic>>{};
+    for (final c in OfflineContent.conceptCategories) {
+      buckets[c] = {
+        'category': c,
+        'mastered': 0,
+        'learning': 0,
+        'untouched': 0,
+        'nodes': 0,
+      };
+    }
+    final mastery = LocalMastery.masteryMap(routeId);
+    var classified = 0;
+    var unmapped = 0;
+    for (final n in OfflineContent.allNodes) {
+      final hits = nodeConcepts('${n['name'] ?? ''}');
+      if (hits.isEmpty) {
+        unmapped++;
+        continue;
+      }
+      final cat = '${hits.first['category'] ?? ''}';
+      final row = buckets[cat];
+      if (row == null) {
+        unmapped++;
+        continue;
+      }
+      final state = _stateOf(mastery['${n['id']}']);
+      row[state] = (row[state] as int) + 1;
+      row['nodes'] = (row['nodes'] as int) + 1;
+      classified++;
+    }
+    return {
+      'categories': [
+        for (final c in OfflineContent.conceptCategories) buckets[c]!,
+      ],
+      'classified': classified,
+      'unmapped': unmapped,
+      'nodes_total': OfflineContent.allNodes.length,
+    };
+  }
+
+  static String _stateOf(Object? rec) {
+    if (rec is! Map) return 'untouched';
+    final level = '${rec['level'] ?? 'unseen'}';
+    if (level == 'proficient' || level == 'mastered') return 'mastered';
+    final score = (rec['score'] as num?)?.toDouble() ?? 0;
+    final reviews = (rec['review_count'] as num?)?.toInt() ?? 0;
+    // 空壳记录（只建了 key 没作答）算没动过，否则第一次打开页面全变「在学」。
+    if (level == 'unseen' && score <= 0 && reviews == 0) return 'untouched';
+    return 'learning';
   }
 
   /// 「考这个概念」：概念 → 知识点 → **同一章**的一小组题。

@@ -95,4 +95,78 @@ class LocalTimeline {
     }
     return out;
   }
+
+  /// 一部著作关联的历史事件（带年份），阅读器「关于这本书」用。
+  static List<Map<String, dynamic>> eventRowsOfWork(String work) {
+    final w = work.trim();
+    final out = <Map<String, dynamic>>[];
+    for (final e in OfflineContent.timelineEvents) {
+      final rel = e['related_works'];
+      if (rel is List && rel.any((x) => '$x' == w)) {
+        out.add({
+          'year': (e['year'] as num?)?.toInt(),
+          'title': '${e['title'] ?? ''}',
+        });
+      }
+    }
+    out.sort((a, b) {
+      final ya = (a['year'] as num?)?.toInt() ?? 0;
+      final yb = (b['year'] as num?)?.toInt() ?? 0;
+      if (ya != yb) return ya.compareTo(yb);
+      return '${a['title']}'.compareTo('${b['title']}');
+    });
+    return out;
+  }
+
+  /// 著作所在年代带；年代待考（`precision == unknown`）或未登记的著作返回 null。
+  static Map<String, dynamic>? eraOfWork(String work) {
+    final row = OfflineContent.timelineWork(work.trim());
+    if (row == null) return null;
+    if ('${row['precision'] ?? 'unknown'}' == 'unknown') return null;
+    final eraId = '${row['era_id'] ?? ''}';
+    if (eraId.isEmpty) return null;
+    for (final e in OfflineContent.timelineEras) {
+      if ('${e['id']}' == eraId) return e;
+    }
+    return null;
+  }
+
+  /// 「同期在写什么」（D262）：同一**年代带**里、除自己以外的其他著作。
+  ///
+  /// 为什么按年代带而不是按 ±N 年：语料里的年代本身是分档记载的
+  /// （`exact/approx/decade/unknown`），跨档凑「前后五年」等于替用户推定年份，
+  /// 那是 D8 明令不许的。年代带是内容层已有的分档，边界就是档的边界，
+  /// 界面把年代带标签一起显示出来，用户看到的就是「1840s 里还有这些」。
+  ///
+  /// 只从**已登记年代**的著作里挑（`precision == unknown` 的排除），
+  /// 保证界面上每个书名都带得出年份；自己年代待考时返回空（没有同期可说）。
+  /// 排序：与该著作年代距离近的在前，同距离按年份、再按书名，保证每次一致。
+  static List<Map<String, dynamic>> contemporariesOfWork(
+    String work, {
+    int limit = 3,
+  }) {
+    final row = OfflineContent.timelineWork(work.trim());
+    if (row == null || limit <= 0) return const [];
+    if ('${row['precision'] ?? 'unknown'}' == 'unknown') return const [];
+    final self = '${row['work'] ?? ''}';
+    final eraId = '${row['era_id'] ?? ''}';
+    if (eraId.isEmpty) return const [];
+    final year = (row['year_start'] as num?)?.toInt() ?? 0;
+    final others = <Map<String, dynamic>>[];
+    for (final w in OfflineContent.worksInEra(eraId)) {
+      final name = '${w['work'] ?? ''}';
+      if (name.isEmpty || name == self) continue;
+      if ('${w['precision'] ?? 'unknown'}' == 'unknown') continue;
+      others.add(w);
+    }
+    others.sort((a, b) {
+      final da = ((a['year_start'] as num?)?.toInt() ?? 0) - year;
+      final db = ((b['year_start'] as num?)?.toInt() ?? 0) - year;
+      if (da.abs() != db.abs()) return da.abs().compareTo(db.abs());
+      if (da != db) return da.compareTo(db);
+      return '${a['work']}'.compareTo('${b['work']}');
+    });
+    // 与 `year` 的距离近的在前，同距离按年份、再按书名，保证每次一致。
+    return others.length <= limit ? others : others.sublist(0, limit);
+  }
 }

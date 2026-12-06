@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 
 import '../widgets/rich_bold.dart';
+import '../offline/local_concepts.dart';
 import '../offline/local_db.dart';
 import '../offline/local_quiz.dart';
 import '../services/analytics_service_api.dart';
@@ -72,6 +73,11 @@ class _AnalyticsDashboardScreenState extends State<AnalyticsDashboardScreen> {
   bool _loadingDone = false;
   bool _busyWeak = false;
   bool _busyReset = false;
+  // 分类掌握（D263）：6 个概念分类的已掌握 / 在学 / 未动条数，进页面时算一次。
+  List<Map<String, dynamic>> _categories = const [];
+  int _catClassified = 0;
+  int _catUnmapped = 0;
+  int _catNodesTotal = 0;
 
   @override
   void initState() {
@@ -106,6 +112,11 @@ class _AnalyticsDashboardScreenState extends State<AnalyticsDashboardScreen> {
         _loading = false;
         _loadingDone = true;
       });
+      // 分类掌握单独一段异步（D263）：它要读概念图谱资产，塞进上面的
+      // await 链会让整页卡在加载圈上（d161 用 pumpAndSettle 等页面静止，会超时）；
+      // 看板主体本来不依赖它，读到再补上屏。
+      // ignore: discarded_futures
+      _loadCategories();
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -217,6 +228,8 @@ class _AnalyticsDashboardScreenState extends State<AnalyticsDashboardScreen> {
           ]),
         ),
         const SizedBox(height: 12),
+        AnimatedEntrance(delayMs: 80, child: _categoryCard()),
+        const SizedBox(height: 12),
         AnimatedEntrance(
           delayMs: 100,
           child: _sectionCard('记忆与复习', [
@@ -292,6 +305,152 @@ class _AnalyticsDashboardScreenState extends State<AnalyticsDashboardScreen> {
       ],
     );
   }
+
+  /// 读概念图谱资产，算出 6 个分类的三档条数。
+  ///
+  /// 失败只记一条 debugPrint 并整块不显示 —— 概念图谱是可选资产，
+  /// 缺了不该拦学情看板（但也绝不静默吞错，d198 门禁按这条口径卡）。
+  Future<void> _loadCategories() async {
+    Map<String, dynamic> cats;
+    try {
+      await LocalConcepts.ensure();
+      cats = LocalConcepts.categoryMastery(widget.routeId);
+    } catch (e) {
+      debugPrint('分类掌握不可用：$e');
+      return;
+    }
+    if (!mounted) return;
+    setState(() {
+      _categories =
+          (cats['categories'] as List?)?.cast<Map<String, dynamic>>() ??
+              const [];
+      _catClassified = (cats['classified'] as num?)?.toInt() ?? 0;
+      _catUnmapped = (cats['unmapped'] as num?)?.toInt() ?? 0;
+      _catNodesTotal = (cats['nodes_total'] as num?)?.toInt() ?? 0;
+    });
+  }
+
+  /// 分类掌握（D263）：71 条能对上概念的知识点按 6 个分类摊开。
+  ///
+  /// 为什么按知识点算而不是按概念算：掌握度本来记在知识点上，55 个概念里
+  /// 只有 16 个有同名知识点，按概念算会有 39 个格子永远是「未动」；
+  /// 108 条知识点里 71 条能字面对上概念，摊到 6 个分类上才看得出哪一块偏弱。
+  /// 对不上概念的 37 条**不计入**，卡片底部如实报数，不拿它们凑满 108。
+  ///
+  /// 三档只在掌握度五级上归并（不改写掌握度）：绿=已掌握（proficient /
+  /// mastered）、橙=在学（有记录未到 proficient）、灰=还没开始。
+  Widget _categoryCard() {
+    if (_categories.isEmpty) return const SizedBox.shrink();
+    return _sectionCard('分类掌握', [
+      const Text(
+        '把能对上概念的知识点按 6 个分类摊开：绿=已掌握，橙=在学，灰=还没开始。'
+        '掌握度照旧记在知识点上，这里只做归并，不改分数。',
+        style: TextStyle(fontSize: 12, height: 1.6, color: AppColors.ink500),
+      ),
+      const SizedBox(height: 10),
+      Row(
+        children: [
+          _catLegend(AppColors.success, '已掌握'),
+          const SizedBox(width: 12),
+          _catLegend(AppColors.warning, '在学'),
+          const SizedBox(width: 12),
+          _catLegend(AppColors.ink400, '未动'),
+        ],
+      ),
+      const SizedBox(height: 8),
+      ..._categories.map((c) {
+        final m = (c['mastered'] as num?)?.toInt() ?? 0;
+        final l = (c['learning'] as num?)?.toInt() ?? 0;
+        final u = (c['untouched'] as num?)?.toInt() ?? 0;
+        final n = (c['nodes'] as num?)?.toInt() ?? 0;
+        return Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Tooltip(
+            message: '${c['category']}：已掌握 $m · 在学 $l · 未动 $u（共 $n 条知识点）',
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 72,
+                  child: Text(
+                    '${c['category'] ?? ''}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 12, color: AppColors.ink700),
+                  ),
+                ),
+                Expanded(
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(5),
+                    child: SizedBox(
+                      height: 9,
+                      child: n == 0
+                          ? const ColoredBox(color: AppColors.line)
+                          : Row(
+                              children: [
+                                if (m > 0)
+                                  Expanded(
+                                    flex: m,
+                                    child: const ColoredBox(
+                                        color: AppColors.success),
+                                  ),
+                                if (l > 0)
+                                  Expanded(
+                                    flex: l,
+                                    child: const ColoredBox(
+                                        color: AppColors.warning),
+                                  ),
+                                if (u > 0)
+                                  Expanded(
+                                    flex: u,
+                                    child: const ColoredBox(
+                                        color: AppColors.ink400),
+                                  ),
+                              ],
+                            ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                SizedBox(
+                  width: 58,
+                  child: Text(
+                    '$m·$l·$u',
+                    textAlign: TextAlign.right,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.ink500),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      }),
+      const SizedBox(height: 8),
+      Text(
+        '知识点总数 $_catNodesTotal 条，其中 $_catClassified 条能对上概念并计入'
+        '（同一条对上多个概念时只算一次）；其余 $_catUnmapped 条暂无对应概念。',
+        style: const TextStyle(fontSize: 11, height: 1.5, color: AppColors.ink400),
+      ),
+    ]);
+  }
+
+  Widget _catLegend(Color c, String label) => Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(color: c, shape: BoxShape.circle),
+          ),
+          const SizedBox(width: 4),
+          Text(label,
+              style: const TextStyle(fontSize: 11, color: AppColors.ink500)),
+        ],
+      );
 
   /// 学习年报（A4）：把这一年已经发生的事数一遍，不新增功能中心入口。
   Widget _yearReviewCard() {
