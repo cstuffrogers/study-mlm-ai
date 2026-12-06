@@ -50,6 +50,18 @@ class ChangelogEntry {
 /// 更新说明正文。**最新版本在最前面。**
 const List<ChangelogEntry> kChangelog = [
   ChangelogEntry(
+    version: '1.6.8',
+    date: '2026-12-06',
+    groups: [
+      ChangelogGroup('变化', [
+        '概念图谱右上角的搜索现在就在图里找：输入概念名，选一条就直接放大到'
+            '它在图上的位置并圈出来，还能顺着原著里的说法找（比如按「社会关系的'
+            '总和」找到「人的本质」）。以前点它会跳到全文搜索，得另一页再搜一遍。',
+      ]),
+    ],
+  ),
+
+  ChangelogEntry(
     version: '1.6.7',
     date: '2026-12-06',
     groups: [

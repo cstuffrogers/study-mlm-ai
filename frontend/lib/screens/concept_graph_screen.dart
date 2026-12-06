@@ -18,7 +18,6 @@ import '../theme/app_theme.dart';
 import '../widgets/anim.dart';
 import 'chapter_test.dart';
 import 'concept_path_screen.dart';
-import 'search_screen.dart';
 import 'work_reader_screen.dart';
 
 const _categoryColors = <String, Color>{
@@ -50,6 +49,14 @@ class _ConceptGraphScreenState extends State<ConceptGraphScreen> {
   String _category = '';
   String _camp = '';
   String? _selectedId;
+
+  /// 搜索定位到的概念（画一个醒目圈并把它挪到视野中央）。
+  /// 与 `_selectedId` 分开：定位是「带你找到它」，选中是「你要看它的详情」。
+  String? _focusId;
+  String _focusName = '';
+
+  /// 布局算完之后要居中的那个 id（布局在 build 里发生，居中只能等下一帧）。
+  String? _pendingFocus;
   Map<String, dynamic> _data = const {};
   Size? _size;
   Map<String, Offset> _pos = const {};
@@ -98,6 +105,8 @@ class _ConceptGraphScreenState extends State<ConceptGraphScreen> {
     _data = LocalConcepts.graph(category: _category, camp: _camp);
     _pos = const {};
     _selectedId = null;
+    _focusId = null;
+    _focusName = '';
     // 换筛选等于换了一张图，旧的缩放/位移没有意义
     _tx.value = Matrix4.identity();
     _zoom = 1;
@@ -133,6 +142,69 @@ class _ConceptGraphScreenState extends State<ConceptGraphScreen> {
     );
   }
 
+  /// 图内检索：只查本机收录的概念（名字、原文别名、分类、定义），点了就定位。
+  ///
+  /// 以前这里的放大镜是跳「全文搜索」页——要在原文里翻句子就回那页，
+  /// 在图谱里点它的人想要的是「这个知识点在图上的哪」，不是换个页面再搜一遍。
+  Future<void> _openConceptSearch() async {
+    final picked = await showModalBottomSheet<Map<String, dynamic>>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => const _ConceptLocateSheet(),
+    );
+    if (!mounted || picked == null) return;
+    await _locate('${picked['id']}', '${picked['name']}');
+  }
+
+  /// 把某个概念定位到视野中央并圈出来。
+  ///
+  /// 当前筛选下看不到它就先把筛选清空（它是「全部」视图里的点），
+  /// 否则会出现「搜到了却没放大到任何地方」——那比搜不到还奇怪。
+  Future<void> _locate(String id, String name) async {
+    var visible = _nodes.any((n) => '${n['id']}' == id);
+    if (!visible) {
+      _category = '';
+      _camp = '';
+      _data = LocalConcepts.graph(category: '', camp: '');
+      _pos = const {};
+      _size = null;
+      visible = _nodes.any((n) => '${n['id']}' == id);
+    }
+    if (!visible) return;
+    setState(() {
+      _focusId = id;
+      _focusName = name;
+      _selectedId = null;
+    });
+    _pendingFocus = id;
+    // 触发重建：画布发现 `_pos` 为空会重排一次，排完下一帧居中。
+    setState(() {});
+  }
+
+  void _centerOn(String id) {
+    final size = _size;
+    final at = _pos[id];
+    if (size == null || at == null) return;
+    final s = 1.6;
+    _tx.value = Matrix4.identity()
+      ..translateByDouble(
+        size.width / 2 - at.dx * s,
+        size.height / 2 - at.dy * s,
+        0,
+        1,
+      )
+      ..scaleByDouble(s, s, 1, 1);
+    setState(() => _zoom = s);
+  }
+
+  void _clearFocus() {
+    setState(() {
+      _focusId = null;
+      _focusName = '';
+    });
+  }
+
   void _openOnce(String idOrName) {
     final node = LocalConcepts.byName(idOrName);
     if (node == null) return;
@@ -159,11 +231,8 @@ class _ConceptGraphScreenState extends State<ConceptGraphScreen> {
             actions: [
               IconButton(
                 icon: const Icon(Icons.search, color: Colors.white),
-                tooltip: '查概念',
-                onPressed: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => const SearchScreen()),
-                ),
+                tooltip: '在图里找概念',
+                onPressed: _openConceptSearch,
               ),
             ],
           ),
@@ -174,6 +243,7 @@ class _ConceptGraphScreenState extends State<ConceptGraphScreen> {
                   : Column(
                       children: [
                         _filters(),
+                        if (_focusId != null) _focusBar(),
                         Expanded(
                           child: nodes.isEmpty
                               ? const Center(
@@ -228,6 +298,39 @@ class _ConceptGraphScreenState extends State<ConceptGraphScreen> {
     );
   }
 
+  /// 定位后的提示：告诉用户「找到了、就圈在那里」，并给一个退出口。
+  Widget _focusBar() {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(12, 0, 12, 6),
+      padding: const EdgeInsets.fromLTRB(10, 4, 4, 4),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.92),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: AppColors.brandSoft),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.my_location, size: 15, color: AppColors.brand),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              '已定位到「$_focusName」',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 12, color: AppColors.ink700),
+            ),
+          ),
+          IconButton(
+            tooltip: '取消定位',
+            visualDensity: VisualDensity.compact,
+            icon: const Icon(Icons.close, size: 15, color: AppColors.ink400),
+            onPressed: _clearFocus,
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _chip(String label, bool selected, VoidCallback onTap) {
     return Padding(
       padding: const EdgeInsets.only(right: 8),
@@ -254,6 +357,14 @@ class _ConceptGraphScreenState extends State<ConceptGraphScreen> {
         if (_size != size || _pos.isEmpty) {
           _size = size;
           _pos = _layout(nodes, edges, size);
+          final want = _pendingFocus;
+          if (want != null) {
+            _pendingFocus = null;
+            // 布局是在 build 里算的，居中要等这一帧画完
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted) _centerOn(want);
+            });
+          }
         }
         return Stack(
           children: [
@@ -280,6 +391,7 @@ class _ConceptGraphScreenState extends State<ConceptGraphScreen> {
                         edges: edges,
                         pos: _pos,
                         selected: _selectedId,
+                        focus: _focusId,
                       ),
                       size: size,
                     ),
@@ -714,6 +826,9 @@ class _GraphPainter extends CustomPainter {
   final List<Map<String, dynamic>> edges;
   final Map<String, Offset> pos;
   final String? selected;
+
+  /// 搜索定位到的点：多画一圈，一眼能找到。
+  final String? focus;
   Size? canvasSize;
 
   _GraphPainter({
@@ -721,6 +836,7 @@ class _GraphPainter extends CustomPainter {
     required this.edges,
     required this.pos,
     required this.selected,
+    this.focus,
   });
 
   @override
@@ -789,6 +905,25 @@ class _GraphPainter extends CustomPainter {
         ..style = PaintingStyle.stroke
         ..strokeWidth = id == sel ? 3.0 : 1.6;
       canvas.drawCircle(o, r, ring);
+
+      // 搜索定位：外两圈光晕，缩到 1.6 倍时也一眼看得到
+      if (id == focus) {
+        canvas.drawCircle(
+          o,
+          r + 9,
+          Paint()
+            ..color = AppColors.brand.withValues(alpha: 0.16)
+            ..style = PaintingStyle.fill,
+        );
+        canvas.drawCircle(
+          o,
+          r + 6,
+          Paint()
+            ..color = AppColors.brand.withValues(alpha: 0.9)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 2.0,
+        );
+      }
 
       if (criticized) {
         // 虚线外圈 = 批判对象（非借鉴）
@@ -872,7 +1007,252 @@ class _GraphPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _GraphPainter old) =>
-      old.selected != selected || old.pos != pos || old.edges != edges;
+      old.selected != selected ||
+      old.focus != focus ||
+      old.pos != pos ||
+      old.edges != edges;
+}
+
+/// 图内检索面板：输入即筛，点了返回那个概念（由调用方定位到图上）。
+///
+/// 只在**本机收录的概念**里找：名字、原文别名、分类、定义。搜不到就直说
+/// 「换一个说法试试」，不拿别的概念凑数。
+class _ConceptLocateSheet extends StatefulWidget {
+  const _ConceptLocateSheet();
+
+  @override
+  State<_ConceptLocateSheet> createState() => _ConceptLocateSheetState();
+}
+
+class _ConceptLocateSheetState extends State<_ConceptLocateSheet> {
+  final TextEditingController _ctl = TextEditingController();
+  String _q = '';
+
+  @override
+  void dispose() {
+    _ctl.dispose();
+    super.dispose();
+  }
+
+  /// 命中档位：0 = 名字完全一致，1 = 名字前缀，2 = 名字包含，3 = 别名/分类/定义
+  List<({Map<String, dynamic> row, int rank, String hit})> _hits() {
+    final term = _q.trim();
+    if (term.isEmpty) return const [];
+    final out = <({Map<String, dynamic> row, int rank, String hit})>[];
+    for (final c in OfflineContent.graphConcepts) {
+      final name = '${c['name'] ?? ''}';
+      if (name.isEmpty) continue;
+      final row = {
+        'id': c['id'],
+        'name': name,
+        'category': '${c['category'] ?? ''}',
+        'camp': '${c['camp'] ?? 'primary'}',
+      };
+      var rank = -1;
+      var hit = '';
+      if (name == term) {
+        rank = 0;
+      } else if (name.startsWith(term)) {
+        rank = 1;
+      } else if (name.contains(term)) {
+        rank = 2;
+      } else {
+        final alias = LocalConcepts.aliasesOf(name)
+            .firstWhere((a) => a.contains(term), orElse: () => '');
+        if (alias.isNotEmpty) {
+          rank = 3;
+          hit = alias;
+        } else if ('${c['category'] ?? ''}'.contains(term)) {
+          rank = 3;
+          hit = '${c['category']}';
+        } else if ('${c['definition'] ?? ''}'.contains(term)) {
+          rank = 3;
+        }
+      }
+      if (rank >= 0) out.add((row: row, rank: rank, hit: hit));
+    }
+    out.sort((a, b) {
+      final r = a.rank.compareTo(b.rank);
+      return r != 0 ? r : '${a.row['name']}'.compareTo('${b.row['name']}');
+    });
+    return out;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final hits = _hits();
+    final bottom = MediaQuery.viewInsetsOf(context).bottom;
+    return Container(
+      padding: EdgeInsets.only(bottom: bottom),
+      child: Material(
+        color: Colors.white,
+        clipBehavior: Clip.antiAlias,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+        ),
+        child: SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(height: 10),
+            Container(
+              width: 36,
+              height: 3.5,
+              decoration: BoxDecoration(
+                color: AppColors.line,
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+              child: Row(
+                children: [
+                  const Text(
+                    '在图里找概念',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.ink900,
+                    ),
+                  ),
+                  const Spacer(),
+                  TextButton(
+                    onPressed: () => Navigator.pop(context),
+                    child: const Text('关闭'),
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: TextField(
+                controller: _ctl,
+                autofocus: true,
+                textInputAction: TextInputAction.search,
+                onChanged: (v) => setState(() => _q = v),
+                style: const TextStyle(fontSize: 14, color: AppColors.ink900),
+                decoration: InputDecoration(
+                  isDense: true,
+                  filled: true,
+                  fillColor: AppColors.surface,
+                  hintText: '输入概念名，比如「矛盾」「实践」',
+                  hintStyle: const TextStyle(fontSize: 13, color: AppColors.ink400),
+                  prefixIcon:
+                      const Icon(Icons.search, size: 18, color: AppColors.ink400),
+                  prefixIconConstraints:
+                      const BoxConstraints(minWidth: 36, minHeight: 36),
+                  suffixIcon: _q.isEmpty
+                      ? null
+                      : IconButton(
+                          icon: const Icon(Icons.close, size: 16),
+                          tooltip: '清除',
+                          onPressed: () {
+                            _ctl.clear();
+                            setState(() => _q = '');
+                          },
+                        ),
+                  contentPadding: const EdgeInsets.symmetric(vertical: 10),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide.none,
+                  ),
+                ),
+              ),
+            ),
+            if (_q.trim().isEmpty)
+              const Padding(
+                padding: EdgeInsets.fromLTRB(18, 4, 18, 18),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    '选一个概念，会直接放大到它在图上的位置并圈出来。',
+                    style: TextStyle(fontSize: 12.5, color: AppColors.ink500),
+                  ),
+                ),
+              )
+            else if (hits.isEmpty)
+              const Padding(
+                padding: EdgeInsets.fromLTRB(18, 4, 18, 18),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    '本机收录的概念里没有这一项。换一个说法试试，'
+                    '比如教材里的写法或原著里的说法。',
+                    style: TextStyle(fontSize: 12.5, color: AppColors.ink500),
+                  ),
+                ),
+              )
+            else
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 320),
+                child: ListView.builder(
+                  shrinkWrap: true,
+                  padding: const EdgeInsets.only(bottom: 8),
+                  itemCount: hits.length,
+                  itemBuilder: (context, i) {
+                    final h = hits[i];
+                    final row = h.row;
+                    final crit = '${row['camp']}' == 'criticized';
+                    return ListTile(
+                      dense: true,
+                      leading: const Icon(Icons.place_outlined,
+                          size: 18, color: AppColors.brand),
+                      title: Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              '${row['name']}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.ink900,
+                              ),
+                            ),
+                          ),
+                          if (crit)
+                            Container(
+                              margin: const EdgeInsets.only(left: 6),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 5, vertical: 1),
+                              decoration: BoxDecoration(
+                                border: Border.all(
+                                    color:
+                                        AppColors.danger.withValues(alpha: 0.6)),
+                                borderRadius: BorderRadius.circular(5),
+                              ),
+                              child: const Text(
+                                '批判对象',
+                                style: TextStyle(
+                                  fontSize: 9.5,
+                                  color: AppColors.danger,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                      subtitle: Text(
+                        h.hit.isEmpty
+                            ? '${row['category']}'
+                            : '${row['category']} · 原文用词「${h.hit}」',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            fontSize: 11.5, color: AppColors.ink500),
+                      ),
+                      onTap: () => Navigator.pop(context, row),
+                    );
+                  },
+                ),
+              ),
+          ],
+        ),
+        ),
+      ),
+    );
+  }
 }
 
 /// 概念详情：定义 / 邻居 / 真实出处。出处只显示从真实分片截到的原句。
