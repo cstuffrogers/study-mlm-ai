@@ -126,3 +126,94 @@ def stats() -> dict:
         "relations": len(cg.RELATIONS),
         "categories": len(cg.CATEGORIES),
     }
+
+def _node_ref(concept: dict) -> dict:
+    return {
+        "id": concept["id"],
+        "name": concept["name"],
+        "category": concept.get("category", ""),
+        "camp": concept.get("camp", "primary"),
+    }
+
+
+def path(from_name: str, to_name: str, max_hops: int = 6) -> dict:
+    """两个概念之间的最短链路（无向）+ 每一步的真实原文出处。
+
+    教学上最常用的问法是「A 是怎么推到 B 的」，而图谱只给了散点关系。
+    这里在既有边上跑 BFS（层数优先，不按边类型加权 —— 边类型是语义标注，
+    不是「难易度」，加权反而会绕更远），**每条边都必须有真实分片出处**，
+    没有出处的边不参与连通；找不到就 `found=false`，绝不编造中间概念。
+    """
+    a = cg.by_name(from_name)
+    b = cg.by_name(to_name)
+    if a is None or b is None:
+        return {"found": False, "from": None, "to": None, "hops": 0, "steps": []}
+    start, goal = a["id"], b["id"]
+    base = {"from": _node_ref(a), "to": _node_ref(b)}
+    if start == goal:
+        return {**base, "found": True, "hops": 0, "steps": []}
+
+    adj: dict[str, list[tuple[str, dict]]] = {}
+    for rel in cg.RELATIONS:
+        if not rel.get("source"):
+            continue  # 无出处边不参与（宁可查不到，也不给一条没依据的链）
+        adj.setdefault(rel["from"], []).append((rel["to"], rel))
+        adj.setdefault(rel["to"], []).append((rel["from"], rel))
+
+    prev: dict[str, tuple[str, dict]] = {}
+    frontier = [start]
+    seen = {start}
+    hops = 0
+    while frontier and hops < max_hops:
+        hops += 1
+        nxt: list[str] = []
+        for cur in frontier:
+            for nid, rel in adj.get(cur, []):
+                if nid in seen:
+                    continue
+                seen.add(nid)
+                prev[nid] = (cur, rel)
+                if nid == goal:
+                    frontier = []
+                    break
+                nxt.append(nid)
+        if goal in seen:
+            break
+        frontier = nxt
+
+    if goal not in prev:
+        return {**base, "found": False, "hops": 0, "steps": []}
+
+    chain: list[tuple[str, dict]] = []
+    node = goal
+    while node != start:
+        cur, rel = prev[node]
+        chain.append((cur, rel))
+        node = cur
+    chain.reverse()
+
+    steps: list[dict] = []
+    for frm, rel in chain:
+        to = rel["to"] if rel["from"] == frm else rel["from"]
+        head, tail = cg.by_id(frm), cg.by_id(to)
+        step = {
+            "from": _node_ref(head) if head else {"id": frm, "name": frm},
+            "to": _node_ref(tail) if tail else {"id": to, "name": to},
+            "type": rel.get("type", ""),
+            "label": rel.get("label", ""),
+            "note": rel.get("note", ""),
+            "source": rel.get("source", ""),
+            "quote": "",
+            "locator": {},
+        }
+        chunk = _chunk_index().get(rel.get("source") or "")
+        if chunk:
+            step["locator"] = _locator(chunk)
+            for name in (step["from"]["name"], step["to"]["name"]):
+                q = _quote(chunk, name, cg.ALIASES.get(name, ()))
+                if q:
+                    step["quote"] = q
+                    break
+        steps.append(step)
+
+    return {**base, "found": True, "hops": len(steps), "steps": steps}

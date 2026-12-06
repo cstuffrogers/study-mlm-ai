@@ -82,18 +82,45 @@ class LocalPlans {
   // ---------------------------------------------------------------- 计划
   /// 新建计划。已有进行中的计划且 `replaceActive=false` 时返回
   /// `{'error':'active_exists'}`（后端等价于 409，界面据此弹「是否替换」）。
+  /// 按考试日期把模板的章节顺序压进剩下的周数（P3-12）。
+  ///
+  /// 模板给的是「四周读完某条线」的推荐节奏，但考试日期是死的：只剩 10 天就得
+  /// 10 天读完。排法只有一个原则 —— **顺序不动**（顺序是导读给的先后，改了就是
+  /// 乱读），把章节平均分到 `ceil(天数/7)` 周里，余数先给靠前的周。
+  static List<List<String>> squeezeWeeks(
+    List<List<String>> weeks,
+    DateTime start,
+    DateTime exam,
+  ) {
+    final flat = [for (final wk in weeks) ...wk];
+    if (flat.isEmpty) return const [];
+    final days = exam.difference(start).inDays;
+    var total = ((days + 6) ~/ 7).clamp(1, flat.length);
+    final base = flat.length ~/ total;
+    final extra = flat.length % total;
+    final out = <List<String>>[];
+    var i = 0;
+    for (var w = 0; w < total; w++) {
+      final take = base + (w < extra ? 1 : 0);
+      out.add(flat.sublist(i, i + take));
+      i += take;
+    }
+    return out;
+  }
+
   static Future<Map<String, dynamic>> create(
     String templateId, {
     String startDate = '',
     bool replaceActive = false,
     String routeId = '',
+    String examDate = '',
   }) async {
     await ensure();
     final tpl = OfflineContent.planTemplate(templateId);
     if (tpl == null) {
       return {'error': 'template_not_found', 'detail': '未找到该计划模板'};
     }
-    final weeks = [
+    var weeks = [
       for (final wk in (tpl['weeks'] as List? ?? const []))
         [for (final sid in (wk as List)) '$sid'],
     ];
@@ -103,6 +130,18 @@ class LocalPlans {
     final start = _isoDate(startDate.isEmpty ? today() : startDate);
     if (start == null) {
       return {'error': 'bad_date', 'detail': '开始日期格式不对'};
+    }
+    var exam = '';
+    if (examDate.isNotEmpty) {
+      final e = _isoDate(examDate);
+      if (e == null) {
+        return {'error': 'bad_date', 'detail': '考试日期格式不对'};
+      }
+      if (DateTime.parse(e).isBefore(DateTime.parse(start))) {
+        return {'error': 'bad_exam_date', 'detail': '考试日期不能早于开始日期'};
+      }
+      exam = e;
+      weeks = squeezeWeeks(weeks, DateTime.parse(start), DateTime.parse(e));
     }
     final cur = activeId;
     if (cur != null && planById(cur) != null) {
@@ -126,6 +165,7 @@ class LocalPlans {
       'title': '${tpl['title'] ?? ''}',
       'route_id': '${tpl['route_id'] ?? routeId}',
       'start_date': start,
+      'exam_date': exam,
       'weeks': weeks,
       'completed_sections': <String>[],
       'check_ins': <dynamic>[],

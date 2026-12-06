@@ -7,8 +7,9 @@
 // D235（用户实报「新增的笔记看不到」+ 要能搜能删）：
 //   · 阅读器里只挑了颜色 / 只写了标签的标注存在 `_hl`（标色），这一页以前
 //     只读 `_nt`，所以「刚标的看不到」。现在两者都收，同一处成对的去重；
-//   · 顶部加搜索框（著作 / 标签 / 笔记内容），副标题显示「匹配 N 条」；
+//   · 顶部加搜索框（著作 / 标签 / 笔记 / 原文段落），副标题显示「匹配 N 条」；
 //   · 每条可单独删、多选可批量删，删除时连配对的另一半一起删，并同步索引。
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -31,15 +32,27 @@ class NotesScreen extends StatefulWidget {
 class _NotesScreenState extends State<NotesScreen> {
   bool _loading = true;
   bool _exporting = false;
+
+  /// 宽屏右侧详情当前在看的那条（null = 还没点）。
+  Map<String, dynamic>? _picked;
+  String _pickedQuote = '';
+  bool _pickedLoading = false;
   List<Map<String, dynamic>> _rows = const [];
   String _work = '';
   /// 多选导出：存的是 `_rows` 里的下标（行本身没有稳定 id，下标在同一份
   /// 读回的列表里唯一，切换著作筛选也不会错位）。
   bool _selecting = false;
   final Set<int> _selected = <int>{};
-  /// 搜索词：匹配著作名 / 标签 / 笔记内容（不区分大小写）。
+  /// 搜索词：匹配著作名 / 标签 / 笔记内容 / 原文段落（不区分大小写）。
   String _query = '';
   final TextEditingController _searchCtl = TextEditingController();
+  /// D240：命中的**原文段落**（行下标 → 命中片段）。
+  ///
+  /// 之前只搜「著作名 / 标签 / 笔记文字」，用户记得的是原文那句话、却忘了自己
+  /// 有没有在那段写过标注，于是在笔记页搜不到 —— 检索口径比实际记忆口径窄。
+  /// 这里把笔记所在段落的原文也纳入，并回显命中片段（否则看不出为什么命中）。
+  final Map<int, String> _quoteHits = <int, String>{};
+  Timer? _quoteTimer;
 
   @override
   void initState() {
@@ -49,6 +62,7 @@ class _NotesScreenState extends State<NotesScreen> {
 
   @override
   void dispose() {
+    _quoteTimer?.cancel();
     _searchCtl.dispose();
     super.dispose();
   }
@@ -81,6 +95,8 @@ class _NotesScreenState extends State<NotesScreen> {
     setState(() {
       _rows = rows;
       _loading = false;
+      // 下标可能全变（笔记被删/新增），旧的原文命中缓存必须作废后重扫。
+      _quoteHits.clear();
       // 重新读回后下标可能变（笔记在别处被删），越界的选中项直接丢掉。
       _selected.removeWhere((i) => i < 0 || i >= rows.length);
       if (_selected.isEmpty) _selecting = false;
@@ -97,6 +113,65 @@ class _NotesScreenState extends State<NotesScreen> {
     return out;
   }
 
+  /// 搜索词变化后延迟扫原文：每敲一个字就全量取段落会卡，
+  /// 250ms 足够覆盖正常输入节奏。
+  void _scheduleQuoteScan() {
+    _quoteTimer?.cancel();
+    final q = _query.trim().toLowerCase();
+    if (q.isEmpty) {
+      if (_quoteHits.isNotEmpty) setState(_quoteHits.clear);
+      return;
+    }
+    if (q.length < 2) {
+      // 单字命中面太大（几乎每段都含），只搜笔记本身，免得整页都变「命中」。
+      if (_quoteHits.isNotEmpty) setState(_quoteHits.clear);
+      return;
+    }
+    _quoteTimer = Timer(const Duration(milliseconds: 250), _scanQuotes);
+  }
+
+
+  Future<void> _scanQuotes() async {
+    final q = _query.trim().toLowerCase();
+    if (q.length < 2) return;
+    final rows = List<Map<String, dynamic>>.from(_rows);
+    final hits = <int, String>{};
+    for (var i = 0; i < rows.length; i++) {
+      final r = rows[i];
+      if (_work.isNotEmpty && '${r['work']}' != _work) continue;
+      // 已经在笔记字段命中过的行不必再取原文（列表里本来就能看到）
+      final hay = ['${r['work']}', '${r['tag']}', '${r['note']}'].join(' ').toLowerCase();
+      if (hay.contains(q)) continue;
+      final chunkId = '${r['chunk_id'] ?? ''}';
+      if (chunkId.isEmpty) continue;
+      final text = await LocalNotes.paragraphText(chunkId, r['para'] as int?);
+      if (text.isEmpty) continue;
+      final snippet = _snippetOf(text, q);
+      if (snippet != null) hits[i] = snippet;
+    }
+    if (!mounted) return;
+    if (_query.trim().toLowerCase() != q) return; // 用户又改了词，这批结果作废
+    setState(() {
+      _quoteHits
+        ..clear()
+        ..addAll(hits);
+    });
+  }
+
+  /// 取命中位置前后的一段（保证命中词本身在里面，尽量在词边界起止）。
+  static String? _snippetOf(String text, String q) {
+    final flat = text.replaceAll(RegExp(r'\s+'), ' ').trim();
+    final at = flat.toLowerCase().indexOf(q);
+    if (at < 0) return null;
+    const span = 34;
+    var start = at - span;
+    var end = at + q.length + span;
+    if (start < 0) start = 0;
+    if (end > flat.length) end = flat.length;
+    final body = flat.substring(start, end).trim();
+    return '${start > 0 ? '…' : ''}$body${end < flat.length ? '…' : ''}';
+  }
+
   /// 当前可见的行：著作筛选 + 搜索词（都空则全部）。
   List<Map<String, dynamic>> get _visible {
     final q = _query.trim().toLowerCase();
@@ -104,7 +179,9 @@ class _NotesScreenState extends State<NotesScreen> {
       if (_work.isNotEmpty && '${r['work']}' != _work) return false;
       if (q.isEmpty) return true;
       final hay = '${r['work']}\n${r['tag']}\n${r['note']}'.toLowerCase();
-      return hay.contains(q);
+      // D240：笔记文字没提到，但这一段原文里提到，也算命中
+      if (hay.contains(q)) return true;
+      return _quoteHits.containsKey(_rows.indexOf(r));
     }).toList();
   }
 
@@ -134,12 +211,62 @@ class _NotesScreenState extends State<NotesScreen> {
     });
   }
 
+  /// 导出格式：Markdown 只能自己回看，Anki CSV 才能进记忆曲线复习（P3-13）。
+  Future<String?> _pickFormat() async {
+    return showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Container(
+        padding: EdgeInsets.fromLTRB(16, 12, 16, MediaQuery.of(ctx).viewInsets.bottom + 18),
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('导出成什么格式',
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: AppColors.ink900)),
+            const SizedBox(height: 4),
+            const Text('Markdown 适合自己回看或存档；Anki CSV 可以导进 Anki 按记忆曲线复习。',
+                style: TextStyle(fontSize: 12, height: 1.5, color: AppColors.ink500)),
+            const SizedBox(height: 10),
+            ListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.description_outlined, color: AppColors.brand),
+              title: const Text('Markdown（.md）', style: TextStyle(fontSize: 14)),
+              onTap: () => Navigator.pop(ctx, 'md'),
+            ),
+            ListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.style_outlined, color: AppColors.brand),
+              title: const Text('Anki CSV（.csv）', style: TextStyle(fontSize: 14)),
+              subtitle: const Text('正面是原文句子，背面是你的笔记与出处',
+                  style: TextStyle(fontSize: 11.5)),
+              onTap: () => Navigator.pop(ctx, 'anki'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Future<void> _export() async {
     if (_exporting) return;
+    final fmt = await _pickFormat();
+    if (fmt == null || !mounted) return;
     setState(() => _exporting = true);
     try {
-      final md = await LocalNotes.exportMarkdown(work: _work);
-      await _shareMarkdown(md, LocalNotes.exportFileName());
+      if (fmt == 'anki') {
+        final csv = await LocalNotes.exportAnkiCsv(work: _work);
+        await _shareFile(csv, LocalNotes.ankiFileName(), 'text/csv', '我的读书笔记（Anki）');
+      } else {
+        final md = await LocalNotes.exportMarkdown(work: _work);
+        await _shareMarkdown(md, LocalNotes.exportFileName());
+      }
     } catch (e) {
       if (!mounted) return;
       _snack('导出失败：$e');
@@ -161,10 +288,17 @@ class _NotesScreenState extends State<NotesScreen> {
       _snack('先选一条要导出的笔记');
       return;
     }
+    final fmt = await _pickFormat();
+    if (fmt == null || !mounted) return;
     setState(() => _exporting = true);
     try {
-      final md = await LocalNotes.exportMarkdown(rows: picked);
-      await _shareMarkdown(md, LocalNotes.exportSelectedFileName(picked.length));
+      if (fmt == 'anki') {
+        final csv = await LocalNotes.exportAnkiCsv(rows: picked);
+        await _shareFile(csv, LocalNotes.ankiFileName(), 'text/csv', '我的读书笔记（Anki）');
+      } else {
+        final md = await LocalNotes.exportMarkdown(rows: picked);
+        await _shareMarkdown(md, LocalNotes.exportSelectedFileName(picked.length));
+      }
       if (!mounted) return;
       setState(() {
         _selected.clear();
@@ -178,14 +312,18 @@ class _NotesScreenState extends State<NotesScreen> {
     }
   }
 
-  Future<void> _shareMarkdown(String md, String name) async {
+  Future<void> _shareMarkdown(String md, String name) =>
+      _shareFile(md, name, 'text/markdown', '我的读书笔记');
+
+  Future<void> _shareFile(
+      String body, String name, String mime, String label) async {
     final dir = await getTemporaryDirectory();
     final file = File('${dir.path}/$name');
-    await file.writeAsString(md);
+    await file.writeAsString(body);
     final res = await SharePlus.instance.share(
       ShareParams(
-        files: [XFile(file.path, mimeType: 'text/markdown')],
-        text: '我的读书笔记',
+        files: [XFile(file.path, mimeType: mime)],
+        text: label,
       ),
     );
     if (!mounted) return;
@@ -267,9 +405,7 @@ class _NotesScreenState extends State<NotesScreen> {
                       children: [
                         if (_works.length > 1) _workFilter(),
                         _searchBar(),
-                        Expanded(
-                          child: _visible.isEmpty ? _noMatch() : _list(),
-                        ),
+                        Expanded(child: _content()),
                         if (_selecting) _selectBar(),
                       ],
                     ),
@@ -343,13 +479,16 @@ class _NotesScreenState extends State<NotesScreen> {
       child: TextField(
         controller: _searchCtl,
         textInputAction: TextInputAction.search,
-        onChanged: (v) => setState(() => _query = v),
+        onChanged: (v) {
+          setState(() => _query = v);
+          _scheduleQuoteScan();
+        },
         style: const TextStyle(fontSize: 13.5, color: AppColors.ink900),
         decoration: InputDecoration(
           isDense: true,
           filled: true,
           fillColor: Colors.white,
-          hintText: '搜著作、标签或笔记内容',
+          hintText: '搜著作、标签、笔记或原文',
           hintStyle: const TextStyle(fontSize: 13, color: AppColors.ink400),
           prefixIcon: const Icon(Icons.search, size: 18, color: AppColors.ink400),
           prefixIconConstraints: const BoxConstraints(
@@ -363,7 +502,11 @@ class _NotesScreenState extends State<NotesScreen> {
                   tooltip: '清除搜索',
                   onPressed: () {
                     _searchCtl.clear();
-                    setState(() => _query = '');
+                    _quoteTimer?.cancel();
+                    setState(() {
+                      _query = '';
+                      _quoteHits.clear();
+                    });
                   },
                 ),
           contentPadding: const EdgeInsets.symmetric(vertical: 10),
@@ -387,7 +530,7 @@ class _NotesScreenState extends State<NotesScreen> {
             const Icon(Icons.search_off, size: 44, color: AppColors.ink400),
             const SizedBox(height: 12),
             const Text(
-              '没有匹配的笔记',
+              '没有匹配的笔记或原文',
               style: TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.w700,
@@ -535,7 +678,173 @@ class _NotesScreenState extends State<NotesScreen> {
     );
   }
 
-  Widget _list() {
+  /// 宽屏（平板 / 横屏）时列表与详情并排：左点右看，不必来回开关弹层。
+  Widget _content() {
+    if (_visible.isEmpty) return _noMatch();
+    return LayoutBuilder(
+      builder: (ctx, c) {
+        if (c.maxWidth < 900) return _list(wide: false);
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(flex: 4, child: _list(wide: true)),
+            Container(width: 1, color: AppColors.line),
+            Expanded(flex: 5, child: _wideDetail()),
+          ],
+        );
+      },
+    );
+  }
+
+  /// 宽屏点一条笔记：右侧就地显示这条笔记与它对应的原文那一段。
+  Future<void> _selectRow(Map<String, dynamic> r) async {
+    setState(() {
+      _picked = r;
+      _pickedQuote = '';
+      _pickedLoading = true;
+    });
+    final q = await LocalNotes.paragraphText('${r['chunk_id']}', r['para'] as int?);
+    if (!mounted || !identical(_picked, r)) return;
+    setState(() {
+      _pickedQuote = q;
+      _pickedLoading = false;
+    });
+  }
+
+  void _jumpTo(Map<String, dynamic> r) {
+    final chunkId = '${r['chunk_id']}';
+    if (chunkId.isEmpty) {
+      _snack('这条笔记没记下原文位置，只能在原文里自己找一下');
+      return;
+    }
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => WorkReaderScreen(
+          work: '${r['work']}',
+          title: '${r['work']}',
+          focusChunkId: chunkId,
+        ),
+      ),
+    );
+  }
+
+  Widget _wideDetail() {
+    final r = _picked;
+    if (r == null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(28),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.touch_app_outlined, size: 44, color: AppColors.ink400),
+              SizedBox(height: 12),
+              Text(
+                '点左边的笔记看详情',
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.ink900,
+                ),
+              ),
+              SizedBox(height: 6),
+              Text(
+                '左边列表、右边原文，不必来回开关弹层。',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 12.5, color: AppColors.ink500),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    final tag = '${r['tag']}';
+    final note = '${r['note']}';
+    final para = r['para'] as int?;
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+      children: [
+        Text(
+          '${r['work']}${para == null ? '' : ' · 第${para + 1}段'}',
+          style: const TextStyle(fontSize: 12.5, color: AppColors.ink500),
+        ),
+        if (tag.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 6,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: AppColors.brandSoft,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  tag,
+                  style: const TextStyle(fontSize: 11.5, color: AppColors.brandDeep),
+                ),
+              ),
+            ],
+          ),
+        ],
+        if (note.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          Text(
+            note,
+            style: const TextStyle(fontSize: 14, height: 1.7, color: AppColors.ink900),
+          ),
+        ],
+        const SizedBox(height: 14),
+        const Text(
+          '原文那一段',
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w800,
+            color: AppColors.ink900,
+          ),
+        ),
+        const SizedBox(height: 6),
+        if (_pickedLoading)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 12),
+            child: Text(
+              '正在读原文…',
+              style: TextStyle(fontSize: 12.5, color: AppColors.ink500),
+            ),
+          )
+        else
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: AppColors.line),
+            ),
+            child: Text(
+              _pickedQuote.isEmpty
+                  ? (r['chunk_id_inferred'] == true
+                      ? '位置是按当时的段落下标推算的，这一段本机暂时读不到。'
+                      : '这一段本机暂时读不到，去原文里找一下。')
+                  : _pickedQuote,
+              style: const TextStyle(fontSize: 13, height: 1.75, color: AppColors.ink700),
+            ),
+          ),
+        const SizedBox(height: 12),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: FilledButton.icon(
+            onPressed: () => _jumpTo(r),
+            icon: const Icon(Icons.menu_book_outlined, size: 18),
+            label: const Text('去原文阅读'),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _list({bool wide = false}) {
     final rows = _visible;
     return RefreshIndicator(
       // 在原文里又记了新笔记时，不必退出重进这一页
@@ -567,7 +876,9 @@ class _NotesScreenState extends State<NotesScreen> {
               borderRadius: BorderRadius.circular(14),
               child: InkWell(
                 borderRadius: BorderRadius.circular(14),
-                onTap: _selecting ? toggle : () => _openNote(r),
+                onTap: _selecting
+                    ? toggle
+                    : () => wide ? _selectRow(r) : _openNote(r),
                 // 长按也能入多选：不必先点右上角按钮
                 onLongPress: toggle,
                 child: Padding(
@@ -673,6 +984,41 @@ class _NotesScreenState extends State<NotesScreen> {
                                     fontSize: 14,
                                     height: 1.5,
                                     color: AppColors.ink900,
+                                  ),
+                                ),
+                              ],
+                              // D240：因原文命中而出现在列表里时，把命中的那段话说出来，
+                              // 否则用户会疑惑「这条笔记明明没提到这个词」。
+                              if (_quoteHits.containsKey(gi)) ...[
+                                const SizedBox(height: 6),
+                                Container(
+                                  padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.goldSoft,
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  child: Row(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      const Icon(
+                                        Icons.format_quote,
+                                        size: 14,
+                                        color: AppColors.warning,
+                                      ),
+                                      const SizedBox(width: 5),
+                                      Expanded(
+                                        child: Text(
+                                          '原文：${_quoteHits[gi]}',
+                                          maxLines: 3,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            fontSize: 11.5,
+                                            height: 1.45,
+                                            color: AppColors.ink700,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
                               ],

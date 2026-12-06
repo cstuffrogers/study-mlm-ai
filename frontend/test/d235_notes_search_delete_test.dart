@@ -147,7 +147,7 @@ void main() {
     // 搜不到时不能显示「还没有写过笔记」（会让人以为笔记被删了）
     await tester.enterText(find.byType(TextField).first, '不存在的词');
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('没有匹配的笔记'), findsOneWidget);
+    expect(find.text('没有匹配的笔记或原文'), findsOneWidget);
     expect(find.text('还没有写过笔记'), findsNothing);
 
     await tester.tap(find.text('清除搜索'));

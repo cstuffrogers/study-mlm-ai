@@ -15,6 +15,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/message.dart';
+import '../offline/local_concepts.dart';
 import '../offline/local_notes.dart';
 import '../offline/local_store_keys.dart';
 import '../offline/offline_content.dart';
@@ -27,6 +28,7 @@ import '../services/tts_autostop.dart';
 import '../theme/app_theme.dart';
 import '../utils/speech_text.dart';
 import 'chapter_guide_screen.dart';
+import 'concept_path_screen.dart';
 import '../widgets/floating_chat.dart';
 import '../widgets/related_original_button.dart';
 import '../widgets/speak_button.dart';
@@ -324,6 +326,15 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
   // 分页用的实际文本样式（含 DefaultTextStyle 合并进来的字距）；变了要重排
   TextStyle? _docStyle;
   double _fontSize = 18;
+
+  /// 夜间配色（P3-10）：原文阅读是高频夜间场景，只改这一页的底色与正文颜色，
+  /// 不动全库的 `AppColors`，也不碰其他页面的配色口径。
+  bool _night = false;
+
+  static const Color _dayBg = Color(0xFFFBF7F5);
+  static const Color _nightBg = Color(0xFF14100F);
+  static const Color _dayInk = Color(0xFF241C1A);
+  static const Color _nightInk = Color(0xFFE6DCD6);
   final double _lineHeight = 1.9;
   int? _keepPage; // 重排后要停留的页（分页数没变时用）
   /// 重排后要停留的段落：分页数变了（改字号 / 转屏）时用它重新定位。
@@ -437,7 +448,7 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
     super.dispose();
   }
 
-  TextStyle _textStyle() => TextStyle(fontSize: _fontSize, height: _lineHeight, color: const Color(0xFF241C1A), fontFamily: 'Deng', fontFamilyFallback: const ['Deng', 'Roboto', 'WarnSym']);
+  TextStyle _textStyle() => TextStyle(fontSize: _fontSize, height: _lineHeight, color: _night ? _nightInk : _dayInk, fontFamily: 'Deng', fontFamilyFallback: const ['Deng', 'Roboto', 'WarnSym']);
 
   /// 分页测量用的样式 = **Text 真正渲染时用的样式**。
   ///
@@ -536,9 +547,17 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
     });
   }
 
+  Future<void> _toggleNight() async {
+    final next = !_night;
+    setState(() => _night = next);
+    final sp = await SharedPreferences.getInstance();
+    await sp.setBool(LocalStoreKeys.readerNight, next);
+  }
+
   Future<void> _loadPrefs() async {
     final sp = await SharedPreferences.getInstance();
     _fontSize = sp.getDouble(_k(LocalStoreKeys.readerFontSize)) ?? 18;
+    _night = sp.getBool(LocalStoreKeys.readerNight) ?? false;
     _bookmarks =
         _decode(sp.getString(_k(LocalStoreKeys.readerBookmarks)), _Bookmark.fromJson);
     _notes = _decode(sp.getString(_k(LocalStoreKeys.readerNotes)), _Note.fromJson);
@@ -1386,7 +1405,7 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFFBF7F5),
+      backgroundColor: _night ? _nightBg : _dayBg,
       // 键盘弹收时不让 Scaffold 重排：IME 弹收会触发 body 尺寸变化 →
       // _buildDoc 重新分页（逐行测量整本书，卡）。浮窗自读 viewInsets
       // 抬升，不依赖 Scaffold resize。
@@ -1410,6 +1429,11 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
                 ],
               ),
         actions: [
+          IconButton(
+            tooltip: _night ? '白天模式' : '夜间阅读',
+            icon: Icon(_night ? Icons.light_mode_outlined : Icons.dark_mode_outlined),
+            onPressed: _toggleNight,
+          ),
           if (_routeRows.isNotEmpty)
             IconButton(
               tooltip: '这本书在路线里的哪几章',
@@ -2207,6 +2231,76 @@ class _AnnotatedPage extends StatelessWidget {
     return Text.rich(TextSpan(style: style, children: spans));
   }
 
+  /// 「这一段在讲哪个概念」：按概念名 + 原文别名在正文里真出现来匹配，
+  /// 匹配不到就直说匹配不到，**不做推理式贴标签**（贴错了比不贴更坏）。
+  Future<void> _showParaConcepts(BuildContext context, String block) async {
+    await LocalConcepts.ensure();
+    if (!context.mounted) return;
+    final hits = LocalConcepts.conceptsInText(block);
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (ctx) => Container(
+        padding: EdgeInsets.fromLTRB(16, 12, 16, MediaQuery.of(ctx).viewInsets.bottom + 20),
+        constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.7),
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('这一段提到的概念', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: AppColors.ink900)),
+            const SizedBox(height: 4),
+            const Text('按原文里的用词对上的，点开可以查它到别的概念的链路。', style: TextStyle(fontSize: 12, color: AppColors.ink500)),
+            const SizedBox(height: 10),
+            const Divider(height: 1),
+            if (hits.isEmpty)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 18),
+                child: Text(
+                  '这一段暂时没对上本机收录的概念。可以先顺着上下文读，或用「问 AI」让它把这段讲清楚。',
+                  style: TextStyle(fontSize: 12.5, height: 1.6, color: AppColors.ink500),
+                ),
+              )
+            else
+              Flexible(
+                child: ListView.builder(
+                  shrinkWrap: true,
+                  padding: const EdgeInsets.only(top: 8),
+                  itemCount: hits.length,
+                  itemBuilder: (_, i) {
+                    final c = hits[i];
+                    return ListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      title: Text('${c['name']}', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.ink900)),
+                      subtitle: Text(
+                        '${c['category']} · 原文用词「${c['hit']}」  ${c['definition']}',
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 11.5, height: 1.5, color: AppColors.ink500),
+                      ),
+                      trailing: const Icon(Icons.route, size: 18, color: AppColors.brand),
+                      onTap: () {
+                        Navigator.pop(ctx);
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(builder: (_) => ConceptPathScreen(fromName: '${c['name']}')),
+                        );
+                      },
+                    );
+                  },
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
   void _showParaActions(BuildContext context, String block, int paraIdx) {
     final sel = block.length > 60 ? '${block.substring(0, 60)}…' : block;
     showModalBottomSheet(
@@ -2250,6 +2344,14 @@ class _AnnotatedPage extends StatelessWidget {
                   onPressed: () {
                     Navigator.pop(ctx);
                     onAnnotate(paraIdx, 0, block.length);
+                  },
+                ),
+                ActionChip(
+                  avatar: const Icon(Icons.hub_rounded, size: 16, color: AppColors.info),
+                  label: const Text('看这一段的要点'),
+                  onPressed: () {
+                    Navigator.pop(ctx);
+                    _showParaConcepts(context, block);
                   },
                 ),
               ],

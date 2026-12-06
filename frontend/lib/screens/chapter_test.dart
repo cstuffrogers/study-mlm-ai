@@ -17,12 +17,22 @@ class ChapterTestScreen extends StatefulWidget {
   final String routeId;
   final String sectionId;
   final String sectionTitle;
+  /// D238：错题重练 / 同类重练时不重新抽题，只考这几道（空 = 正常章节测试）。
+  final List<String> retryItemIds;
+  /// P1-7：「考这个概念」用一套小卷，标题与卷首说明要按概念说，不能叫「重练」。
+  final String? titleOverride;
+  final String? introOverride;
   const ChapterTestScreen({
     super.key,
     required this.routeId,
     required this.sectionId,
     required this.sectionTitle,
+    this.retryItemIds = const [],
+    this.titleOverride,
+    this.introOverride,
   });
+
+  bool get isRetry => retryItemIds.isNotEmpty;
 
   @override
   State<ChapterTestScreen> createState() => _ChapterTestScreenState();
@@ -60,7 +70,10 @@ class _ChapterTestScreenState extends State<ChapterTestScreen> {
       });
     }
     try {
-      final r = await _api.start(widget.sectionId, routeId: widget.routeId);
+      final r = widget.isRetry
+          ? await _api.retryStart(widget.sectionId, widget.retryItemIds,
+              routeId: widget.routeId)
+          : await _api.start(widget.sectionId, routeId: widget.routeId);
       if (!mounted) return;
       setState(() {
         _testId = r.testId;
@@ -168,13 +181,20 @@ class _ChapterTestScreenState extends State<ChapterTestScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('本套 ${_items.length} 题 · 每个知识点一道',
+          Text(
+              widget.introOverride ??
+                  (widget.isRetry
+                      ? '重练 ${_items.length} 题 · 就是你刚才没做对的'
+                      : '本套 ${_items.length} 题 · 每个知识点一道'),
               style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
           const SizedBox(height: 6),
           Text(
-              '覆盖本章 ${_items.length} 个知识点'
-              '${challenge > 0 ? '（$objective 道选择题 + $challenge 道自己写）' : ''}，'
-              '重考会换同知识点的另一道题，不会原样重复。',
+              widget.isRetry
+                  ? '题目与解析都和第一次作答时相同${challenge > 0 ? '（其中 $challenge 道要自己写）' : ''}，'
+                      '这次答对会照常计入掌握度。'
+                  : '覆盖本章 ${_items.length} 个知识点'
+                      '${challenge > 0 ? '（$objective 道选择题 + $challenge 道自己写）' : ''}，'
+                      '重考会换同知识点的另一道题，不会原样重复。',
               style: TextStyle(fontSize: 11, color: AppColors.ink400, height: 1.5)),
         ],
       ),
@@ -205,7 +225,11 @@ class _ChapterTestScreenState extends State<ChapterTestScreen> {
     if (_result != null) return _buildResult();
     return Scaffold(
       backgroundColor: Colors.transparent,
-      appBar: AppBar(title: Text('测试 · ${widget.sectionTitle}')),
+      appBar: AppBar(
+          title: Text(widget.titleOverride ??
+              (widget.isRetry
+                  ? '重练 · ${widget.sectionTitle}'
+                  : '测试 · ${widget.sectionTitle}'))),
       body: AuroraBackground(
         child: ListView(
           padding: const EdgeInsets.all(16),

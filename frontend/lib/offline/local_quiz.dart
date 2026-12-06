@@ -8,6 +8,7 @@ import '../offline/local_api_exception.dart';
 import '../offline/local_guard.dart';
 import '../offline/offline_content.dart';
 import 'local_db.dart';
+import 'local_insight.dart';
 import 'local_mastery.dart';
 
 class LocalQuiz {
@@ -282,6 +283,115 @@ class LocalQuiz {
       'test_id': testId,
       'section_id': sectionId,
       'items': selected.map(publicItem).toList(),
+    };
+  }
+
+  /// 弱项专练（D239）：从薄弱知识点里挑出**能在同一章练**的一小组题。
+  ///
+  /// 为什么按章归组：一节课只考一章（`retry/start` 是章节级接口），而薄弱点往往散在
+  /// 好几章里。与其给用户「薄弱点 12 个，你自己去找题」，不如先把**薄弱点最集中的
+  /// 那一章**的题练掉 —— 练完再点一次，会落到下一个还有题的薄弱章节。
+  ///
+  /// 返回 null 表示「当前没有可练的薄弱题」（要么没有薄弱点，要么那几章没有题库），
+  /// 界面据此给提示而不是塞一张空卷。
+  static Future<
+      ({
+        String sectionId,
+        String sectionTitle,
+        List<String> itemIds,
+        List<String> nodeNames,
+        int weakTotal,
+      })?> weakPracticePlan(String routeId,
+      {int maxItems = 3, int scanWeak = 30}) async {
+    await OfflineContent.ensureQuiz();
+    await OfflineContent.ensureMeta();
+    final weak = ((LocalInsight.profile(routeId)['weak_points'] as List?) ?? const [])
+        .whereType<Map>()
+        .map((e) => e.cast<String, dynamic>())
+        .toList();
+    if (weak.isEmpty) return null;
+    // 章节 -> 该章可练的 (题号, 知识点名)；按薄弱点顺序（最弱在前）依次收
+    final bySection = <String, List<List<String>>>{};
+    final order = <String>[];
+    for (final w in weak.take(scanWeak)) {
+      final secId = '${w['section_id'] ?? ''}';
+      final nodeId = '${w['node_id'] ?? ''}';
+      if (secId.isEmpty || nodeId.isEmpty) continue;
+      final items = OfflineContent.quizItems(secId);
+      String? pick;
+      for (final it in items) {
+        if ('${it['node_id'] ?? ''}' != nodeId) continue;
+        if ('${it['id'] ?? ''}'.isEmpty) continue;
+        pick = '${it['id']}';
+        break;
+      }
+      if (pick == null) continue;
+      bySection.putIfAbsent(secId, () {
+        order.add(secId);
+        return <List<String>>[];
+      }).add([pick, '${w['name'] ?? ''}']);
+    }
+    if (bySection.isEmpty) return null;
+    // 挑「能练的题最多」的章节；并列取最薄弱的那一章（order 里先出现的）
+    String? best;
+    for (final sec in order) {
+      final n = bySection[sec]!.length;
+      if (best == null || n > bySection[best]!.length) best = sec;
+    }
+    final picked = bySection[best]!.take(maxItems).toList();
+    final sec = OfflineContent.sectionMeta(best!) ?? const {};
+    return (
+      sectionId: best,
+      sectionTitle: '${sec['title'] ?? best}',
+      itemIds: picked.map((e) => e[0]).toList(),
+      nodeNames: picked.map((e) => e[1]).toList(),
+      weakTotal: weak.length,
+    );
+  }
+
+  /// 错题重练 / 同类重练（D238）：按指定题号开一张小卷，不出新题。
+  ///
+  /// 与 `start()` 共用同一套提交流水（`submit()`）：重练成绩照常判分、写掌握度、
+  /// 记作答流水，所以错题本里再答对一次就能看到掌握度回升。
+  /// 题号在本章题库里找不到的（题库更新过）直接跳过；一个都不剩才报 409，
+  /// 免得界面上开出一张空的「重练」卷。
+  static Future<Map<String, dynamic>> startRetry(
+      String sectionId, List<String> itemIds, String routeId) async {
+    await OfflineContent.ensureQuiz();
+    await LocalDb.ensure();
+    final byId = <String, Map<String, dynamic>>{};
+    for (final it in OfflineContent.quizItems(sectionId)) {
+      byId['${it['id']}'] = it;
+    }
+    final chosen = <Map<String, dynamic>>[];
+    final seen = <String>{};
+    for (final iid in itemIds) {
+      final it = byId[iid];
+      if (it == null || seen.contains(iid)) continue;
+      if ('${it['source_chunk_id'] ?? ''}'.isEmpty) {
+        throw LocalApiException(422, '题目 $iid 缺少溯源 chunk_id，拒绝出题');
+      }
+      seen.add(iid);
+      chosen.add(it);
+    }
+    if (chosen.isEmpty) {
+      throw LocalApiException(409, '章节 $sectionId 里找不到可重练的题目');
+    }
+    final testId = 'local_${DateTime.now().microsecondsSinceEpoch}';
+    LocalDb.tests[testId] = {
+      'id': testId,
+      'section_id': sectionId,
+      'route_id': routeId,
+      'item_ids': chosen.map((e) => '${e['id']}').toList(),
+      'status': 'open',
+      'retry': true,
+      'created_at': nowIso(),
+    };
+    await LocalDb.flushKey('tests');
+    return {
+      'test_id': testId,
+      'section_id': sectionId,
+      'items': chosen.map(publicItem).toList(),
     };
   }
 

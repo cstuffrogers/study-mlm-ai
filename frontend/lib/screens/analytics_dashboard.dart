@@ -11,6 +11,7 @@ import '../services/review_service_api.dart';
 import '../services/sync_controller.dart';
 import '../widgets/motivation_banner.dart';
 import '../widgets/anim.dart';
+import 'chapter_test.dart';
 import '../theme/app_theme.dart';
 
 const _dimLabels = {
@@ -68,6 +69,7 @@ class _AnalyticsDashboardScreenState extends State<AnalyticsDashboardScreen> {
   bool _loading = true;
   String? _error;
   bool _loadingDone = false;
+  bool _busyWeak = false;
   bool _busyReset = false;
 
   @override
@@ -262,6 +264,22 @@ class _AnalyticsDashboardScreenState extends State<AnalyticsDashboardScreen> {
             const SizedBox(height: 8),
             const Text('维度得分 = 该维度已评估知识点的掌握度均值（未评估节点不记 0 分）。',
                 style: TextStyle(fontSize: 11, height: 1.5, color: AppColors.ink400)),
+            const SizedBox(height: 12),
+            // D239：短板看完不给「怎么补」的落点，等于只诊断不开方。
+            // 按「薄弱点最集中且这一章还有题」生成一小组专练，练完回来这里会重算。
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                onPressed: _busyWeak ? null : _weakPractice,
+                icon: _busyWeak
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Icon(Icons.bolt_rounded, size: 19),
+                label: Text(_busyWeak ? '正在挑题…' : '练一组薄弱点'),
+              ),
+            ),
           ]),
         ),
         const SizedBox(height: 12),
@@ -326,6 +344,38 @@ class _AnalyticsDashboardScreenState extends State<AnalyticsDashboardScreen> {
       setState(() => _busyReset = false);
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text('重置失败：$e')));
+    }
+  }
+
+  /// D239 薄弱点专练：挑出薄弱点最集中的那一章，练 3 道马上能练的题。
+  Future<void> _weakPractice() async {
+    setState(() => _busyWeak = true);
+    try {
+      final plan = await LocalQuiz.weakPracticePlan(widget.routeId);
+      if (!mounted) return;
+      setState(() => _busyWeak = false);
+      if (plan == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('暂时没有可练的薄弱题：薄弱知识点所在的章节还没配题，先去学几节再来。')));
+        return;
+      }
+      await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => ChapterTestScreen(
+            routeId: widget.routeId,
+            sectionId: plan.sectionId,
+            sectionTitle: plan.sectionTitle,
+            retryItemIds: plan.itemIds,
+          ),
+        ),
+      );
+      if (mounted) await _load();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _busyWeak = false);
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('暂时没能挑出题：$e')));
     }
   }
 

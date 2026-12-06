@@ -121,6 +121,126 @@ class LocalConcepts {
     return out;
   }
 
+  /// 概念 → 教学知识点（P1-7）。
+  ///
+  /// 只认**同名**与**原文别名**：实测「同现」匹配会把顺带提及的词也算上
+  /// （「实践」那段里有「直观」），那样「考这个概念」考的就未必是这个概念。
+  /// 55 个概念里 16 个有同名知识点，其余概念没有对应考点就明说没有。
+  static List<Map<String, dynamic>> nodesFor(String name) {
+    final concept = byName(name);
+    if (concept == null) return const [];
+    final cname = '${concept['name']}';
+    final aliases = aliasesOf(cname);
+    final out = <Map<String, dynamic>>[];
+    for (final n in OfflineContent.allNodes) {
+      final nodeName = '${n['name'] ?? ''}';
+      if (nodeName != cname && !aliases.contains(nodeName)) continue;
+      out.add({
+        'id': n['id'],
+        'name': nodeName,
+        'section_id': n['section_id'] ?? '',
+        'source_chunk_id': n['source_chunk_id'] ?? '',
+      });
+    }
+    return out;
+  }
+
+  /// 「考这个概念」：概念 → 知识点 → **同一章**的一小组题。
+  ///
+  /// 只在一章内挑题：重练接口是章节级的，跨章的小卷开不出来。没有知识点、
+  /// 或那几章没有可练的题时返回 `found: false`（界面据此不给按钮），绝不拿
+  /// 相邻概念的题凑数。
+  static Future<Map<String, dynamic>> quizPlan(
+    String name, {
+    int limit = 3,
+  }) async {
+    final concept = byName(name);
+    if (concept == null) {
+      return {'found': false, 'concept': null, 'reason': 'unknown_concept'};
+    }
+    final cname = '${concept['name']}';
+    final nodes = nodesFor(cname);
+    final ref = {'id': concept['id'], 'name': cname};
+    if (nodes.isEmpty) {
+      return {'found': false, 'concept': ref, 'reason': 'no_node'};
+    }
+    await OfflineContent.ensureQuiz();
+    final nodeIds = {for (final n in nodes) '${n['id']}'};
+    final bySection = <String, List<String>>{};
+    for (final n in nodes) {
+      final sec = '${n['section_id'] ?? ''}';
+      if (sec.isEmpty) continue;
+      for (final it in OfflineContent.quizItems(sec)) {
+        if (!nodeIds.contains('${it['node_id'] ?? ''}')) continue;
+        if ('${it['source_chunk_id'] ?? ''}'.isEmpty) continue;
+        final id = '${it['id'] ?? ''}';
+        if (id.isEmpty) continue;
+        bySection.putIfAbsent(sec, () => <String>[]).add(id);
+      }
+    }
+    if (bySection.isEmpty) {
+      return {'found': false, 'concept': ref, 'reason': 'no_item'};
+    }
+    final sections = bySection.keys.toList()..sort((a, b) {
+      final byCount = bySection[b]!.length.compareTo(bySection[a]!.length);
+      return byCount != 0 ? byCount : a.compareTo(b);
+    });
+    final section = sections.first;
+    final ids = (bySection[section]!..sort()).take(limit).toList();
+    return {
+      'found': true,
+      'concept': ref,
+      'section_id': section,
+      'node_ids': nodes.map((n) => '${n['id']}').toList(),
+      'node_names': nodes.map((n) => '${n['name']}').toList(),
+      'item_ids': ids,
+      'total': bySection[section]!.length,
+    };
+  }
+
+  /// 这一段话点到了哪些概念（名称或别名**真出现**在正文里，宁少勿滥）。
+  ///
+  /// 阅读器里「看这一段的要点」用：把「读到一段话不知道对应哪个概念」接上图谱。
+  /// 单字概念名不参与（几乎每段都含，纳入等于没有筛）。
+  static List<Map<String, dynamic>> conceptsInText(
+    String text, {
+    int limit = 8,
+  }) {
+    final t = text.replaceAll(RegExp(r'\s+'), ' ').trim();
+    if (t.isEmpty) return const [];
+    final hits = <Map<String, dynamic>>[];
+    for (final c in OfflineContent.graphConcepts) {
+      final name = '${c['name'] ?? ''}';
+      if (name.length < 2) continue;
+      final term = _termIn(t, name, aliasesOf(name));
+      if (term.length < 2) continue;
+      hits.add({
+        'id': c['id'],
+        'name': name,
+        'category': c['category'] ?? '',
+        'camp': c['camp'] ?? 'primary',
+        'definition': c['definition'] ?? '',
+        'hit': term,
+        'rank': term.length,
+      });
+    }
+    // 长的命中更具体：先「矛盾的普遍性与特殊性」再「矛盾」
+    hits.sort((a, b) {
+      final byRank = (b['rank'] as int).compareTo(a['rank'] as int);
+      if (byRank != 0) return byRank;
+      return '${a['name']}'.compareTo('${b['name']}');
+    });
+    final out = <Map<String, dynamic>>[];
+    final usedTerms = <String>{};
+    for (final h in hits) {
+      final term = '${h['hit']}';
+      if (!usedTerms.add(term)) continue;
+      out.add(Map<String, dynamic>.from(h)..remove('rank'));
+      if (out.length >= limit) break;
+    }
+    return out;
+  }
+
   /// 原文用词别名：概念名与原著表述不一致时（如教材说「能动的反映论」、原文写
   /// 「能动的革命的反映论」），引用按别名去同一段里找那句话，不编造、不改写。
   static List<String> aliasesOf(String name) {
@@ -220,5 +340,126 @@ class LocalConcepts {
       'neighbors': neighbors('${concept['id']}'),
       'sources': sources,
     };
+  }
+
+  static Map<String, dynamic> _ref(Map<String, dynamic> c) => {
+    'id': c['id'],
+    'name': c['name'],
+    'category': c['category'] ?? '',
+    'camp': c['camp'] ?? 'primary',
+  };
+
+  /// 两个概念之间的最短链路（无向 BFS）+ 每一步的真实原文出处。
+  ///
+  /// 教学上最常用的问法是「A 是怎么推到 B 的」，而图谱只给了散点关系。
+  /// 这里在既有边上跑 BFS（层数优先；边类型是语义标注不是「难易度」，
+  /// 加权反而会绕更远），**每条边都必须有真实分片出处**，没有出处的边
+  /// 不参与连通。查不到就 `found=false`，绝不编造中间概念。
+  static Future<Map<String, dynamic>> path(
+    String fromNameOrId,
+    String toNameOrId, {
+    int maxHops = 6,
+  }) async {
+    final a = byName(fromNameOrId);
+    final b = byName(toNameOrId);
+    if (a == null || b == null) {
+      return {
+        'found': false,
+        'from': null,
+        'to': null,
+        'hops': 0,
+        'steps': <dynamic>[],
+      };
+    }
+    final base = {'from': _ref(a), 'to': _ref(b)};
+    final start = '${a['id']}';
+    final goal = '${b['id']}';
+    if (start == goal) {
+      return {...base, 'found': true, 'hops': 0, 'steps': <dynamic>[]};
+    }
+
+    final adj = <String, List<(String, Map<String, dynamic>)>>{};
+    for (final r in OfflineContent.conceptRelations) {
+      if ('${r['source'] ?? ''}'.isEmpty) continue; // 无出处边不参与
+      final from = '${r['from']}';
+      final to = '${r['to']}';
+      adj.putIfAbsent(from, () => []).add((to, r));
+      adj.putIfAbsent(to, () => []).add((from, r));
+    }
+
+    final prev = <String, (String, Map<String, dynamic>)>{};
+    final seen = <String>{start};
+    var frontier = <String>[start];
+    var hops = 0;
+    while (frontier.isNotEmpty && hops < maxHops) {
+      hops++;
+      final next = <String>[];
+      var hit = false;
+      for (final cur in frontier) {
+        for (final edge in adj[cur] ?? const []) {
+          final nid = edge.$1;
+          if (seen.contains(nid)) continue;
+          seen.add(nid);
+          prev[nid] = (cur, edge.$2);
+          if (nid == goal) {
+            hit = true;
+            break;
+          }
+          next.add(nid);
+        }
+        if (hit) break;
+      }
+      if (hit) break;
+      frontier = next;
+    }
+    if (!prev.containsKey(goal)) {
+      return {...base, 'found': false, 'hops': 0, 'steps': <dynamic>[]};
+    }
+
+    final chain = <(String, Map<String, dynamic>)>[];
+    var node = goal;
+    while (node != start) {
+      final step = prev[node]!;
+      chain.add(step);
+      node = step.$1;
+    }
+    final ordered = chain.reversed.toList();
+
+    final steps = <Map<String, dynamic>>[];
+    for (final item in ordered) {
+      final frm = item.$1;
+      final rel = item.$2;
+      final to = '${rel['from']}' == frm ? '${rel['to']}' : '${rel['from']}';
+      final head = OfflineContent.concept(frm);
+      final tail = OfflineContent.concept(to);
+      final step = <String, dynamic>{
+        'from': head == null ? {'id': frm, 'name': frm} : _ref(head),
+        'to': tail == null ? {'id': to, 'name': to} : _ref(tail),
+        'type': rel['type'] ?? '',
+        'label': rel['label'] ?? '',
+        'note': rel['note'] ?? '',
+        'source': rel['source'] ?? '',
+        'quote': '',
+        'locator': <String, dynamic>{},
+      };
+      final cid = '${rel['source'] ?? ''}';
+      if (cid.isNotEmpty) {
+        await OfflineContent.ensureChunkForId(cid);
+        final chunk = OfflineContent.chunk(cid);
+        if (chunk != null) {
+          step['locator'] = _locator(chunk);
+          for (final name in ['${step['from']['name']}', '${step['to']['name']}']) {
+            final q = _quote(chunk, name, aliasesOf(name));
+            if (q.isNotEmpty) {
+              step['quote'] = q;
+              break;
+            }
+          }
+        }
+      }
+      steps.add(step);
+    }
+
+    return {...base, 'found': true, 'hops': steps.length, 'steps': steps};
   }
 }

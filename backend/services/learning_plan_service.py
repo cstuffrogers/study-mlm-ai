@@ -113,8 +113,31 @@ def templates() -> dict:
     return {"items": items, "total": len(items)}
 
 
+def squeeze_weeks(weeks: list[list[str]], start: date, exam: date) -> list[list[str]]:
+    """按考试日期把模板的章节顺序压进剩下的周数（P3-12）。
+
+    模板给的是「四周读完某条线」的推荐节奏，但考试日期是死的：只剩 10 天就得
+    10 天读完。排法只有一个原则 —— **顺序不动**（顺序是导读给的先后，改了就是
+    乱读），把章节平均分到 `ceil(天数/7)` 周里，余数先给靠前的周。
+    """
+    flat = [sid for wk in weeks for sid in wk]
+    if not flat:
+        return []
+    days = (exam - start).days
+    total = max(1, (days + 6) // 7)
+    total = min(total, len(flat))
+    base, extra = divmod(len(flat), total)
+    out: list[list[str]] = []
+    i = 0
+    for w in range(total):
+        take = base + (1 if w < extra else 0)
+        out.append(flat[i:i + take])
+        i += take
+    return out
+
+
 def create(user_id: str, template_id: str, start_date: str,
-           replace_active: bool = False) -> dict:
+           replace_active: bool = False, exam_date: str = "") -> dict:
     tpl = lpl.template_by_id(template_id or "")
     if tpl is None:
         return {"error": "template_not_found", "detail": "未找到该计划模板"}
@@ -124,6 +147,16 @@ def create(user_id: str, template_id: str, start_date: str,
         start = date.fromisoformat(start_date or today())
     except Exception:
         return {"error": "bad_date", "detail": "开始日期格式不对"}
+    weeks = [list(w) for w in tpl["weeks"]]
+    exam = None
+    if exam_date:
+        try:
+            exam = date.fromisoformat(exam_date)
+        except Exception:
+            return {"error": "bad_date", "detail": "考试日期格式不对"}
+        if exam < start:
+            return {"error": "bad_exam_date", "detail": "考试日期不能早于开始日期"}
+        weeks = squeeze_weeks(weeks, start, exam)
     u = _user(user_id)
     active_id = u.get("active_id")
     if active_id and active_id in u["plans"]:
@@ -139,7 +172,8 @@ def create(user_id: str, template_id: str, start_date: str,
         "title": tpl["title"],
         "route_id": tpl["route_id"],
         "start_date": start.isoformat(),
-        "weeks": [list(w) for w in tpl["weeks"]],
+        "exam_date": exam.isoformat() if exam else "",
+        "weeks": weeks,
         "completed_sections": [],
         "check_ins": [],
         "status": "active",

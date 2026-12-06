@@ -389,6 +389,61 @@ class LocalNotes {
     return buf.toString();
   }
 
+  /// 导出成 Anki 能直接导入的 CSV（P3-13）。
+  ///
+  /// 为什么单独一个格式：Markdown 只能自己回看，导进 Anki 才能按记忆曲线复习。
+  /// 版面约定：**正面 = 原文句子**（没有原文时退到「著作·段落」），**背面 = 我写
+  /// 的笔记 + 出处**，标签 = 著作名 + 笔记标签。这样卡片是「看原文想自己的理解」，
+  /// 而不是「看笔记背笔记」。
+  ///
+  /// 转义按 RFC 4180：整字段加双引号、内部双引号翻倍、换行改 `<br>`
+  /// （Anki 的字段是 HTML，留真换行会被拆成多行，导入时列会错位）。
+  static Future<String> exportAnkiCsv({
+    String work = '',
+    List<Map<String, dynamic>>? rows,
+  }) async {
+    final picked = (rows ?? await allNotes())
+        .where((r) => work.isEmpty || '${r['work']}' == work)
+        .take(maxExportNotes)
+        .toList();
+    String field(String s) {
+      final flat = s.replaceAll(RegExp(r"\s+"), " ").trim();
+      return '"${flat.replaceAll('"', '""')}"';
+    }
+    final buf = StringBuffer('#separator:Comma\n#html:true\n');
+    buf.writeln('正面,背面,标签');
+    for (final r in picked) {
+      final w = '${r['work']}'.trim();
+      final tag = '${r['tag']}'.trim();
+      final note = '${r['note']}'.trim();
+      final quote =
+          (await paragraphText('${r['chunk_id']}', r['para'] as int?)).trim();
+      final front = quote.isNotEmpty ? quote : (w.isEmpty ? '读书笔记' : w);
+      final para = r['para'] as int?;
+      final where = w.isEmpty
+          ? ''
+          : '出处：$w${para == null ? '' : ' · 第${para + 1}段'}';
+      final back = [
+        if (note.isNotEmpty) note,
+        if (where.isNotEmpty) where,
+      ].join('<br><br>');
+      final tags = [
+        if (w.isNotEmpty) w.replaceAll(' ', ''),
+        if (tag.isNotEmpty) tag.replaceAll(' ', ''),
+      ].join(' ');
+      buf.writeln('${field(front)},${field(back)},${field(tags)}');
+    }
+    return buf.toString();
+  }
+
+  /// Anki CSV 的文件名：`读书笔记-Anki-YYYYMMDD-HHMM.csv`。
+  static String ankiFileName([DateTime? now]) {
+    final t = now ?? DateTime.now();
+    String two(int n) => n.toString().padLeft(2, '0');
+    return '读书笔记-Anki-${t.year}${two(t.month)}${two(t.day)}'
+        '-${two(t.hour)}${two(t.minute)}.csv';
+  }
+
   /// 文件名：`读书笔记-YYYYMMDD-HHMM.md`（不带路径分隔符与冒号，安卓/iOS 都能存）。
   static String exportFileName([DateTime? now]) => _fileName('读书笔记', now);
 

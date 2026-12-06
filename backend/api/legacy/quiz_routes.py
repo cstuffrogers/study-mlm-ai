@@ -19,6 +19,13 @@ class StartIn(BaseModel):
     route_id: str = "route_A"
 
 
+class RetryIn(BaseModel):
+    user_id: str
+    section_id: str
+    item_ids: list[str] = []
+    route_id: str = "route_A"
+
+
 class SubmitIn(BaseModel):
     user_id: str
     answers: list[dict] = []
@@ -35,6 +42,21 @@ async def start(section_id: str, body: StartIn) -> dict:
     await ensure_learning_ready()
     try:
         return await quiz_service.start_section_test(body.user_id, section_id, body.route_id)
+    except quiz_service.OrthodoxyViolation as e:
+        raise HTTPException(status_code=409, detail=str(e))
+
+
+@router.post("/retry/start")
+async def start_retry(body: RetryIn) -> dict:
+    """错题重练 / 同类重练（D238）：按指定题号开小卷。
+
+    单机版对应 `frontend/lib/offline/local_quiz.dart: startRetry()`；
+    两边都复用各自 submit 流水，重练成绩照常回写掌握度。
+    """
+    await ensure_learning_ready()
+    try:
+        return await quiz_service.start_retry_test(
+            body.user_id, body.section_id, body.item_ids, body.route_id)
     except quiz_service.OrthodoxyViolation as e:
         raise HTTPException(status_code=409, detail=str(e))
 

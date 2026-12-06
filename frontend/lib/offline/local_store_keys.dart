@@ -108,6 +108,11 @@ class LocalStoreKeys {
   /// 上次阅读页（原文浏览记录）
   static const String readerLastPage = 'last';
 
+  /// 原文阅读器的夜间配色（全局偏好，不分著作；P3-10）。
+  ///
+  /// 键只许新增不许改名：这条是从旧版本升级上来的机器也要能读。
+  static const String readerNight = 'reader_night';
+
   static const List<String> readerSuffixes = [
     readerFontSize,
     readerBookmarks,

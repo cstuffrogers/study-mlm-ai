@@ -18,6 +18,7 @@ import 'badge_screen.dart';
 import 'concept_graph_screen.dart';
 import 'notes_screen.dart';
 import 'plan_screen.dart';
+import 'review_screen.dart';
 import 'search_screen.dart';
 import 'timeline_screen.dart';
 import 'writing_screen.dart';
@@ -29,6 +30,13 @@ class ToolsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final items = <_ToolItem>[
+      _ToolItem(
+        '今日复习',
+        '按记忆曲线到期 · 自评记得与否',
+        Icons.event_repeat_rounded,
+        AppColors.info,
+        (_) => ReviewScreen(routeId: routeId),
+      ),
       _ToolItem(
         '学习计划',
         '按周推进 · 打卡 · 进度',

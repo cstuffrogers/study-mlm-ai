@@ -55,10 +55,29 @@ class _PlanScreenState extends State<PlanScreen> {
   void _snack(String msg) =>
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
 
-  Future<void> _start(String templateId) async {
+  /// 定个考试日期再开始：剩下几天就按几天排（P3-12）。
+  Future<void> _startWithExam(String templateId) async {
+    final now = DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: now.add(const Duration(days: 28)),
+      firstDate: now,
+      lastDate: now.add(const Duration(days: 730)),
+      helpText: '考试是哪一天',
+      cancelText: '取消',
+      confirmText: '按这天排',
+    );
+    if (picked == null) return;
+    String two(int n) => n.toString().padLeft(2, '0');
+    await _start(templateId,
+        examDate: '${picked.year}-${two(picked.month)}-${two(picked.day)}');
+  }
+
+  Future<void> _start(String templateId, {String examDate = ''}) async {
     if (_busy) return;
     setState(() => _busy = true);
-    var res = await LocalPlans.create(templateId, routeId: widget.routeId);
+    var res = await LocalPlans.create(templateId,
+        routeId: widget.routeId, examDate: examDate);
     if (res['error'] == 'active_exists') {
       final ok = await _confirm('已有一个进行中的计划', '要换成这个计划吗？原来的计划会暂停，进度会保留。');
       if (ok) {
@@ -66,6 +85,7 @@ class _PlanScreenState extends State<PlanScreen> {
           templateId,
           replaceActive: true,
           routeId: widget.routeId,
+          examDate: examDate,
         );
       } else {
         res = <String, dynamic>{};
@@ -283,12 +303,22 @@ class _PlanScreenState extends State<PlanScreen> {
               style: const TextStyle(fontSize: 12.5, color: AppColors.ink500),
             ),
             const SizedBox(height: 10),
-            Align(
-              alignment: Alignment.centerRight,
-              child: FilledButton(
-                onPressed: _busy ? null : () => _start('${t['id']}'),
-                child: const Text('开始这个计划'),
-              ),
+            // 窄屏（320 宽）两个按钮并排放不下，用 Wrap 自动换行，
+            // 换行后仍靠右对齐。
+            Wrap(
+              alignment: WrapAlignment.end,
+              spacing: 6,
+              runSpacing: 4,
+              children: [
+                TextButton(
+                  onPressed: _busy ? null : () => _startWithExam('${t['id']}'),
+                  child: const Text('定考试日期'),
+                ),
+                FilledButton(
+                  onPressed: _busy ? null : () => _start('${t['id']}'),
+                  child: const Text('开始这个计划'),
+                ),
+              ],
             ),
           ],
         ),
@@ -343,7 +373,8 @@ class _PlanScreenState extends State<PlanScreen> {
                     ? '已完成 $done/$total 章 · 计划结束'
                     : '$done/$total 章 · 本周 ${_progress['week_done'] ?? 0}'
                           '/${_progress['week_total'] ?? 0} · '
-                          '还剩 ${_progress['weeks_left'] ?? 0} 周',
+                          '还剩 ${_progress['weeks_left'] ?? 0} 周'
+                          '${_examNote(p)}',
                 style: const TextStyle(fontSize: 12.5, color: Colors.white70),
               ),
             ],
@@ -400,6 +431,23 @@ class _PlanScreenState extends State<PlanScreen> {
           ),
       ],
     );
+  }
+
+  /// 计划头上那句「考试 03-20（还有 12 天）」，没设考试日期就不显示。
+  String _examNote(Map<String, dynamic> p) {
+    final raw = '${p['exam_date'] ?? ''}';
+    if (raw.isEmpty) return '';
+    final exam = DateTime.tryParse(raw);
+    if (exam == null) return '';
+    final today0 = DateTime.now();
+    final days = DateTime(exam.year, exam.month, exam.day)
+        .difference(DateTime(today0.year, today0.month, today0.day))
+        .inDays;
+    String two(int n) => n.toString().padLeft(2, '0');
+    final md = '${two(exam.month)}-${two(exam.day)}';
+    if (days < 0) return ' · 考试 $md（已过）';
+    if (days == 0) return ' · 考试 $md（就是今天）';
+    return ' · 考试 $md（还有 $days 天）';
   }
 
   Widget _stat(String label, String value) {

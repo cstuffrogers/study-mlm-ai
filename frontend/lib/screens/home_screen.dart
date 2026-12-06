@@ -12,6 +12,8 @@ import 'package:provider/provider.dart';
 import '../offline/data_compat.dart';
 import '../services/sync_controller.dart';
 import '../services/badge_service_api.dart';
+import '../services/daily_reminder.dart';
+import '../services/review_service_api.dart';
 import '../services/backup_reminder.dart';
 import '../theme/app_theme.dart';
 import '../widgets/anim.dart';
@@ -21,8 +23,10 @@ import '../widgets/guide_dialog.dart';
 import '../widgets/route_cards.dart';
 import '../widgets/sync_notice.dart';
 import 'analytics_dashboard.dart';
+import 'plan_screen.dart';
 import 'data_backup_screen.dart';
 import 'llm_config_screen.dart';
+import 'review_screen.dart';
 import 'tools_screen.dart';
 import 'badge_screen.dart';
 
@@ -35,6 +39,12 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   int _unseenBadges = 0;
+  /// 今天到期该复习的知识点数（0 = 不显示首页复习条）。
+  /// 读失败一律当 0：首页不因为复习服务出错而报错或多出提示。
+  int _dueReviews = 0;
+
+  /// 今天该打卡的提醒（有到期复习时让位给复习条，一次只说一件事）。
+  Map<String, dynamic>? _checkinReminder;
   /// 上次备份时间戳（毫秒）；null = 从未备份。
   int? _lastBackupTs;
   /// 时间戳是否已经读出来了 —— 必须与「读出来是 null（从未备份）」分开，
@@ -51,6 +61,8 @@ class _HomeScreenState extends State<HomeScreen> {
     super.initState();
     _loadUnseenBadges();
     _loadLastBackupTs();
+    _loadDueReviews();
+    _loadReminder();
     // 启动时合并离线暂存并拉取断点（断点续学）
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context.read<SyncController>().flush();
@@ -101,6 +113,23 @@ class _HomeScreenState extends State<HomeScreen> {
       final n = (r['count'] as num?)?.toInt() ?? 0;
       if (mounted) setState(() => _unseenBadges = n);
     } catch (_) {} // 提醒失败不阻断首页
+  }
+
+  /// 今天的提醒（P3-14）：到期复习优先，其次才是「计划还没打卡」。
+  Future<void> _loadReminder() async {
+    try {
+      final r = await DailyReminder.today(routeId: 'route_A');
+      if (!mounted) return;
+      setState(() => _checkinReminder = r?['kind'] == 'checkin' ? r : null);
+    } catch (_) {} // 提醒算不出来不阻挡首页
+  }
+
+  /// 取到期复习数量：只有 > 0 才在首页加一行入口。
+  Future<void> _loadDueReviews() async {
+    try {
+      final items = await ReviewApi().due();
+      if (mounted) setState(() => _dueReviews = items.length);
+    } catch (_) {} // 复习服务不可用不影响首页
   }
 
   Future<void> _push(Widget page) async {
@@ -188,6 +217,28 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                       ],
                     ),
+                    if (_dueReviews > 0)
+                      _DueReviewBar(
+                        count: _dueReviews,
+                        onTap: () async {
+                          await _push(const ReviewScreen());
+                          await _loadDueReviews();
+                        },
+                      ),
+                    if (_dueReviews == 0 && _checkinReminder != null)
+                      _CheckinReminderBar(
+                        title: '${_checkinReminder!['title'] ?? ''}',
+                        streak: (_checkinReminder!['streak'] as num?)?.toInt() ?? 0,
+                        onTap: () async {
+                          await _push(const PlanScreen(routeId: 'route_A'));
+                          await _loadReminder();
+                        },
+                        onMute: () async {
+                          await DailyReminder.muteToday();
+                          if (!mounted) return;
+                          setState(() => _checkinReminder = null);
+                        },
+                      ),
                     const Expanded(child: RouteCardsView()),
                   ],
                 ),
@@ -261,6 +312,101 @@ class _HeaderAction extends StatelessWidget {
                 ],
               ),
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 首页的「今天有几个待复习」入口条（D237）。
+///
+/// 只在到期数 > 0 时出现：没有待复习就不占屏 —— 首页是选路线页，
+/// 常驻一条空提示只会把路线卡片往下挤。
+class _DueReviewBar extends StatelessWidget {
+  final int count;
+  final VoidCallback onTap;
+
+  const _DueReviewBar({required this.count, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: AppColors.goldSoft,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          child: Row(
+            children: [
+              const Icon(Icons.event_repeat_rounded,
+                  size: 16, color: AppColors.gold),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  '今天有 $count 个知识点到期复习',
+                  style: const TextStyle(fontSize: 12, color: AppColors.ink700),
+                ),
+              ),
+              const Text('去复习',
+                  style: TextStyle(fontSize: 12, color: AppColors.brand)),
+              const Icon(Icons.chevron_right_rounded,
+                  size: 16, color: AppColors.brand),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 首页的「今天的打卡还没做」提醒条（P3-14）。
+///
+/// 只提醒一件事，且给一个「今天不再提醒」的出口：提醒是为了不漏，不是为了烦人。
+class _CheckinReminderBar extends StatelessWidget {
+  final String title;
+  final int streak;
+  final VoidCallback onTap;
+  final VoidCallback onMute;
+
+  const _CheckinReminderBar({
+    required this.title,
+    required this.streak,
+    required this.onTap,
+    required this.onMute,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: AppColors.brandSoft,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 6, 4, 6),
+          child: Row(
+            children: [
+              const Icon(Icons.today_outlined, size: 16, color: AppColors.brand),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  streak > 0
+                      ? '今天的计划还没打卡 · 已连续 $streak 天'
+                      : '今天的计划还没打卡',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 12, color: AppColors.ink700),
+                ),
+              ),
+              const Text('去打卡',
+                  style: TextStyle(fontSize: 12, color: AppColors.brand)),
+              IconButton(
+                tooltip: '今天不再提醒',
+                visualDensity: VisualDensity.compact,
+                icon: const Icon(Icons.close, size: 15, color: AppColors.ink400),
+                onPressed: onMute,
+              ),
+            ],
           ),
         ),
       ),

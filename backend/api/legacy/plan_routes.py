@@ -22,6 +22,8 @@ class CreateIn(BaseModel):
     template_id: str
     start_date: str = ""
     replace_active: bool = False
+    # 有考试日期就按它反推每周任务（P3-12）；空串=按模板节奏
+    exam_date: str = ""
 
 
 class CheckInIn(BaseModel):
@@ -59,7 +61,8 @@ async def templates() -> dict:
 @router.post("/create")
 async def create(body: CreateIn) -> dict:
     return _raise(svc.create(body.user_id, body.template_id,
-                             body.start_date, body.replace_active))
+                             body.start_date, body.replace_active,
+                             body.exam_date))
 
 
 @router.get("/current")

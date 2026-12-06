@@ -2,8 +2,10 @@
 import 'package:flutter/material.dart';
 import '../offline/local_mastery.dart';
 import '../offline/local_quiz.dart';
+import '../offline/offline_content.dart';
 import '../services/content_service_api.dart';
 import '../widgets/chunk_tag.dart';
+import 'chapter_test.dart';
 import '../widgets/anim.dart';
 import '../theme/app_theme.dart';
 
@@ -145,10 +147,26 @@ class _TestHistoryScreenState extends State<TestHistoryScreen> {
           title: Text(r['stem']?.toString() ?? '',
               maxLines: 2, overflow: TextOverflow.ellipsis,
               style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: AppColors.ink700)),
-          subtitle: Text(
-              '${r['section_title'] ?? r['section_id']} · ${_typeLabel(r['type']?.toString() ?? '')} · 得分 ${(r['score'] as num?)?.toStringAsFixed(2) ?? '0'}',
-              maxLines: 1, overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 11, color: AppColors.ink400)),
+          // 重练按钮不放折叠区里：错题本的使用场景就是「马上再来一遍」，
+          // 要展开才看见按钮等于把回路又断了（D238）。
+          subtitle: Row(children: [
+            Expanded(
+              child: Text(
+                  '${r['section_title'] ?? r['section_id']} · ${_typeLabel(r['type']?.toString() ?? '')} · 得分 ${(r['score'] as num?)?.toStringAsFixed(2) ?? '0'}',
+                  maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 11, color: AppColors.ink400)),
+            ),
+            if (_canRetry(r))
+              IconButton(
+                tooltip: '重练这题',
+                icon: const Icon(Icons.replay, size: 19),
+                color: AppColors.brand,
+                visualDensity: VisualDensity.compact,
+                constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
+                padding: EdgeInsets.zero,
+                onPressed: () => _retry(r, const []),
+              ),
+          ]),
           children: [
             _kv('题目', r['stem']?.toString() ?? '', AppColors.ink900),
             _kv('你的作答', _answerText(r), correct ? AppColors.success : AppColors.danger),
@@ -171,6 +189,9 @@ class _TestHistoryScreenState extends State<TestHistoryScreen> {
                   AppColors.warning),
             if ((r['created_at'] ?? '').toString().isNotEmpty)
               _kv('时间', _timeLabel(r['created_at'].toString()), AppColors.ink400),
+            // D238：错题不只是「看答案」，能直接重练同一道，或练同知识点的另外两道。
+            // 走的是章节测试同一条判分流水，重练答对会照常把掌握度拉回来。
+            if (_canRetry(r)) _retryRow(r),
             // 溯源与删除按钮平行排列：溯源在左、删除在右，同处一行。
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -213,6 +234,84 @@ class _TestHistoryScreenState extends State<TestHistoryScreen> {
   }
 
   String _attemptId(Map<String, dynamic> r) => '${r['attempt_id'] ?? ''}';
+
+  /// 能不能重练：需要章节 + 题号（旧记录缺一者灰掉按钮，不弹空卷）。
+  bool _canRetry(Map<String, dynamic> r) =>
+      '${r['section_id'] ?? ''}'.isNotEmpty &&
+      '${r['quiz_id'] ?? ''}'.isNotEmpty;
+
+  /// 同一知识点的另外几道题（重练「同类」用）。同一知识点在题库里常有多道变体，
+  /// 拿不到就只剩「重练这题」，不硬凑别的知识点充数。
+  List<String> _sameNodeIds(Map<String, dynamic> r, {int limit = 2}) {
+    final sectionId = '${r['section_id'] ?? ''}';
+    final nodeId = '${r['node_id'] ?? ''}';
+    final self = '${r['quiz_id'] ?? ''}';
+    if (sectionId.isEmpty || nodeId.isEmpty) return const [];
+    final ids = <String>[];
+    for (final it in OfflineContent.quizItems(sectionId)) {
+      final id = '${it['id'] ?? ''}';
+      if (id.isEmpty || id == self) continue;
+      if ('${it['node_id'] ?? ''}' != nodeId) continue;
+      ids.add(id);
+      if (ids.length >= limit) break;
+    }
+    return ids;
+  }
+
+  Widget _retryRow(Map<String, dynamic> r) {
+    final same = _sameNodeIds(r);
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Wrap(spacing: 6, runSpacing: 4, children: [
+        TextButton.icon(
+          onPressed: () => _retry(r, const []),
+          icon: const Icon(Icons.replay, size: 18),
+          label: const Text('重练这题'),
+          style: TextButton.styleFrom(
+            foregroundColor: AppColors.brand,
+            minimumSize: Size.zero,
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ),
+        ),
+        if (same.isNotEmpty)
+          TextButton.icon(
+            onPressed: () => _retry(r, same),
+            icon: const Icon(Icons.dynamic_feed_outlined, size: 18),
+            label: Text('再练 ${same.length} 道同类'),
+            style: TextButton.styleFrom(
+              foregroundColor: AppColors.info,
+              minimumSize: Size.zero,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+          ),
+      ]),
+    );
+  }
+
+  /// [extra] 为空 = 只重练这一道；否则带上同知识点的其它题一起考。
+  Future<void> _retry(Map<String, dynamic> r, List<String> extra) async {
+    final sectionId = '${r['section_id'] ?? ''}';
+    final self = '${r['quiz_id'] ?? ''}';
+    final title = '${r['section_title'] ?? ''}'.isEmpty
+        ? sectionId
+        : '${r['section_title']}';
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ChapterTestScreen(
+          routeId: widget.routeId,
+          sectionId: sectionId,
+          sectionTitle: title,
+          retryItemIds: [self, ...extra],
+        ),
+      ),
+    );
+    // 重练会写一条新作答记录：回来要刷新，否则「错题」数字还是旧的。
+    if (mounted) await _load();
+  }
+
 
   /// 删除前先问「是否已掌握」：已掌握→删除记录（掌握度是累积信号，不因删记录回退）；
   /// 未掌握→提示先补学，并保留记录。

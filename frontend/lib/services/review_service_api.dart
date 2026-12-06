@@ -4,8 +4,11 @@ import 'api_client.dart';
 import 'api_config.dart';
 
 class ReviewApi {
-  Future<List<ReviewItem>> due({String routeId = 'route_A', String userId = kDemoUserId}) async {
-    final j = await ApiClient.get('/api/review/due', query: {'route_id': routeId, 'user_id': userId});
+  /// [fresh] 为 true 时跳过 GET 短缓存（30s）。到期队列是「此刻该复习什么」，
+  /// 读旧缓存会让刚复习完或刚播种的记录照样出现在队列里。
+  Future<List<ReviewItem>> due({String routeId = 'route_A', String userId = kDemoUserId, bool fresh = false}) async {
+    final j = await ApiClient.get('/api/review/due',
+        query: {'route_id': routeId, 'user_id': userId}, fresh: fresh);
     return ((j['due'] as List?) ?? const [])
         .map((e) => ReviewItem.fromJson(e as Map<String, dynamic>))
         .toList();

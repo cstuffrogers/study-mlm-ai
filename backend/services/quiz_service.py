@@ -277,6 +277,42 @@ async def start_section_test(user_id: str, section_id: str, route_id: str) -> di
     return {"test_id": test_id, "section_id": section_id, "items": public}
 
 
+async def start_retry_test(user_id: str, section_id: str,
+                         item_ids: list[str], route_id: str) -> dict:
+    """错题重练 / 同类重练（D238）：按指定题号开一张单题量的小卷。
+
+    与 `start_section_test()` 的区别只有一点：**不出新题**，直接用调用方给的题号。
+    出题口径不变（无溯源拒出、待审题只练习不计分），所以复用的仍是 `_public_item()`
+    与 `submit_test()` —— 重练出来的分数、掌握度回写、错因诊断与章节测试完全同一条流水，
+    用户不会看到「重练算分、正式不算」这种两套账。
+
+    题号里有本 section 不存在的（题库改动过、旧机器升级）就跳过；
+    一个都不剩才报错 —— 否则界面会开出一张空卷。
+    """
+    items = await _items_for_section(section_id)
+    by_id = {it.id: it for it in items}
+    chosen: list[QuizItem] = []
+    seen: set[str] = set()
+    for iid in item_ids:
+        it = by_id.get(iid)
+        if it is None or it.id in seen:
+            continue
+        if not (it.source_chunk_id or "").strip():
+            raise OrthodoxyViolation(f"题目 {it.id} 缺少溯源 chunk_id，拒绝出题")
+        seen.add(it.id)
+        chosen.append(it)
+    if not chosen:
+        raise OrthodoxyViolation(f"章节 {section_id} 里找不到可重练的题目")
+    public = [_public_item(it) for it in chosen]
+    async with session_scope() as s:
+        test = SectionTest(user_id=user_id, section_id=section_id, route_id=route_id,
+                           item_ids=[it.id for it in chosen], status="in_progress")
+        s.add(test)
+        await _flush(s)
+        test_id = test.id
+    return {"test_id": test_id, "section_id": section_id, "items": public}
+
+
 def _classify_error(quiz: QuizItem, chosen_text: str) -> str:
     if any(k in (chosen_text or "") for k in _DEVIATION_KEYWORDS):
         return "stance_deviation"

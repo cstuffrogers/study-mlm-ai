@@ -35,6 +35,7 @@ import 'package:marxism_reader/screens/legal_screen.dart';
 import 'package:marxism_reader/screens/llm_config_screen.dart';
 import 'package:marxism_reader/screens/notes_screen.dart';
 import 'package:marxism_reader/screens/plan_screen.dart';
+import 'package:marxism_reader/screens/review_screen.dart';
 import 'package:marxism_reader/screens/profile_dashboard.dart';
 import 'package:marxism_reader/screens/route_map.dart';
 import 'package:marxism_reader/screens/search_screen.dart';
@@ -106,6 +107,7 @@ void main() {
     '对话历史': () => const DialogueHistoryScreen(),
     '概念图谱': () => const ConceptGraphScreen(),
     '思想史脉络': () => const TimelineScreen(),
+    '今日复习': () => const ReviewScreen(routeId: 'route_A'),
     '学习计划': () => const PlanScreen(routeId: 'route_A'),
     '全文搜索': () => const SearchScreen(),
     '写作训练': () => const WritingScreen(),

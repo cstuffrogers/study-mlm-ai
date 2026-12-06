@@ -16,6 +16,8 @@ import '../offline/local_concepts.dart';
 import '../offline/offline_content.dart';
 import '../theme/app_theme.dart';
 import '../widgets/anim.dart';
+import 'chapter_test.dart';
+import 'concept_path_screen.dart';
 import 'search_screen.dart';
 import 'work_reader_screen.dart';
 
@@ -119,6 +121,13 @@ class _ConceptGraphScreenState extends State<ConceptGraphScreen> {
         onJump: (name) {
           Navigator.pop(context);
           _openOnce(name);
+        },
+        onPath: (name) {
+          Navigator.pop(context);
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => ConceptPathScreen(fromName: name)),
+          );
         },
       ),
     );
@@ -870,8 +879,51 @@ class _GraphPainter extends CustomPainter {
 class _DetailSheet extends StatelessWidget {
   final Map<String, dynamic> detail;
   final ValueChanged<String> onJump;
+  final ValueChanged<String> onPath;
 
-  const _DetailSheet({required this.detail, required this.onJump});
+  const _DetailSheet({
+    required this.detail,
+    required this.onJump,
+    required this.onPath,
+  });
+
+  /// 「考这个概念」：概念 → 知识点 → 同一章的一小组题（P1-7）。
+  ///
+  /// 没有同名知识点的概念不给卷子（55 个概念里 16 个有考点），点下去直说
+  /// 「题库还没覆盖」，不拿相邻概念的题顶替。
+  Future<void> _quiz(BuildContext context, String name) async {
+    final plan = await LocalConcepts.quizPlan(name);
+    if (!context.mounted) return;
+    final nav = Navigator.of(context);
+    final items = ((plan['item_ids'] as List?) ?? const [])
+        .map((e) => '$e')
+        .where((e) => e.isNotEmpty)
+        .toList();
+    if (plan['found'] != true || items.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('「$name」还没有对应的练习题')),
+      );
+      return;
+    }
+    final nodeNames = ((plan['node_names'] as List?) ?? const [])
+        .map((e) => '$e')
+        .where((e) => e.isNotEmpty)
+        .toList();
+    nav.pop();
+    nav.push(
+      MaterialPageRoute(
+        builder: (_) => ChapterTestScreen(
+          routeId: 'route_A',
+          sectionId: '${plan['section_id']}',
+          sectionTitle: name,
+          retryItemIds: items,
+          titleOverride: '考「$name」',
+          introOverride: '${items.length} 题 · 考的是'
+              '${nodeNames.isEmpty ? '这个概念' : '「${nodeNames.join('」「')}」'}',
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -998,6 +1050,18 @@ class _DetailSheet extends StatelessWidget {
                 ],
               ),
             ],
+            const SizedBox(height: 14),
+            OutlinedButton.icon(
+              onPressed: () => onPath('${c['name']}'),
+              icon: const Icon(Icons.route, size: 18),
+              label: const Text('查它到别的概念的链路'),
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: () => _quiz(context, '${c['name']}'),
+              icon: const Icon(Icons.quiz_outlined, size: 18),
+              label: const Text('考这个概念'),
+            ),
             if (sources.isEmpty)
               const Padding(
                 padding: EdgeInsets.only(top: 16),

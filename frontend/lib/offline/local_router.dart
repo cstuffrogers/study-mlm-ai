@@ -119,6 +119,16 @@ class LocalRouter {
         );
       case 'search':
         return LocalConcepts.search(query['q'] ?? '');
+      case 'quiz':
+        return LocalConcepts.quizPlan(
+          query['name'] ?? '',
+          limit: int.tryParse(query['limit'] ?? '') ?? 3,
+        );
+      case 'path':
+        return LocalConcepts.path(
+          query['from'] ?? '',
+          query['to'] ?? '',
+        );
       case 'detail':
         final detail = await LocalConcepts.detail(query['name'] ?? '');
         if (detail == null) {
@@ -479,6 +489,14 @@ class LocalRouter {
     }
     if (rest.length > 1 && rest[1] == 'tests') {
       return LocalQuiz.listTests();
+    }
+    // /api/quiz/retry/start  错题重练（D238）：按题号开小卷
+    if (rest.length > 1 && rest[1] == 'retry' && rest.last == 'start') {
+      final ids = ((body['item_ids'] as List?) ?? const [])
+          .map((e) => '$e')
+          .toList();
+      return LocalQuiz.startRetry(
+          '${body['section_id'] ?? ''}', ids, routeId);
     }
     // /api/quiz/section/{sectionId}/start
     if (rest.length > 3 && rest[1] == 'section' && rest[3] == 'start') {
