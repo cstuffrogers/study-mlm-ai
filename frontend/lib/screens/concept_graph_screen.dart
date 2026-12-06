@@ -479,12 +479,16 @@ Map<String, Offset> _layout(
     return seed;
   }
 
+  // 初始位置：网格铺开（不是挤在一个圆环上）。圆环会让所有节点
+  // 起始间距极小，斥力来不及把孤立节点推开，最终挤成一团。
+  final cols = math.max(1, math.sqrt(n * (w / h)).ceil());
+  final cellW = w / cols;
+  final cellH = h / math.max(1, (n / cols).ceil());
   for (var i = 0; i < n; i++) {
-    final a = 2 * math.pi * i / n;
-    // 半径按「节点数开方」摊开，密集数据也不会全挤在圆心
-    final r = k * (0.65 + (next() % 100) / 200);
-    xs[i] = r * math.cos(a);
-    ys[i] = r * math.sin(a);
+    final c = i % cols;
+    final r = i ~/ cols;
+    xs[i] = cellW * (c + 0.5) + (next() % 100 - 50) / 100 * cellW * 0.25;
+    ys[i] = cellH * (r + 0.5) + (next() % 100 - 50) / 100 * cellH * 0.25;
   }
 
   final pairs = <List<int>>[];
@@ -497,11 +501,14 @@ Map<String, Offset> _layout(
 
   final dx = List<double>.filled(n, 0);
   final dy = List<double>.filled(n, 0);
-  const iterations = 280;
+  final cx = w / 2;
+  final cy = h / 2;
+  const iterations = 600;
+  final t0 = math.min(w, h) * 0.12;
   for (var it = 0; it < iterations; it++) {
     dx.fillRange(0, n, 0);
     dy.fillRange(0, n, 0);
-    // 斥力
+    // 斥力（强度加倍，保证节点能推开）
     for (var i = 0; i < n; i++) {
       for (var j = i + 1; j < n; j++) {
         var ddx = xs[i] - xs[j];
@@ -514,7 +521,7 @@ Map<String, Offset> _layout(
           d2 = ddx * ddx + ddy * ddy;
         }
         final d = math.sqrt(d2);
-        final f = (k * k) / d;
+        final f = (k * k * 2.0) / d;
         final ux = ddx / d;
         final uy = ddy / d;
         dx[i] += ux * f;
@@ -538,8 +545,13 @@ Map<String, Offset> _layout(
       dx[b] += ux * f;
       dy[b] += uy * f;
     }
+    // 居中引力：把整体往画布中心收，防止图漂到一角
+    for (var i = 0; i < n; i++) {
+      dx[i] += (cx - xs[i]) * 0.01;
+      dy[i] += (cy - ys[i]) * 0.01;
+    }
     // 温度随迭代降低，最后收敛
-    final t = k * (1 - it / iterations) * 0.16 + 0.4;
+    final t = t0 * (1 - it / iterations) + 0.5;
     for (var i = 0; i < n; i++) {
       final len = math.max(0.01, math.sqrt(dx[i] * dx[i] + dy[i] * dy[i]));
       final step = math.min(len, t);
@@ -566,12 +578,56 @@ Map<String, Offset> _layout(
   );
   final offX = (w - spanX * scale) / 2;
   final offY = (h - spanY * scale) / 2;
+
+  // 最小间距兜底：力导向偶尔仍会留几对贴得很近的节点（尤其没有连线的
+  // 孤立节点，斥力不足以把它们完全推开）。归一化后做一次硬性推开，
+  // 保证任意两个节点圆心间距不小于 minSep。
+  final px = List<double>.filled(n, 0);
+  final py = List<double>.filled(n, 0);
+  for (var i = 0; i < n; i++) {
+    px[i] = (xs[i] - minX) * scale + offX;
+    py[i] = (ys[i] - minY) * scale + offY;
+  }
+  const minSep = 32.0;
+  // 推开目标略大于 minSep，留浮点安全余量，避免推开后因精度恰好等于
+  // minSep 时浮点误差让间距略低而无法通过门禁。
+  final sepTarget = minSep + 0.5;
+  for (var pass = 0; pass < 100; pass++) {
+    var moved = false;
+    for (var i = 0; i < n; i++) {
+      for (var j = i + 1; j < n; j++) {
+        final ddx = px[j] - px[i];
+        final ddy = py[j] - py[i];
+        final d2 = ddx * ddx + ddy * ddy;
+        if (d2 < sepTarget * sepTarget) {
+          final d = math.max(0.01, math.sqrt(d2));
+          final ov = (sepTarget - d) / 2;
+          final ux = ddx / d;
+          final uy = ddy / d;
+          px[i] -= ux * ov;
+          py[i] -= uy * ov;
+          px[j] += ux * ov;
+          py[j] += uy * ov;
+          moved = true;
+        }
+      }
+    }
+    if (!moved) break;
+  }
+  // 推开后整体重新居中
+  var mnx = px.first, mxx = px.first, mny = py.first, mxy = py.first;
+  for (var i = 1; i < n; i++) {
+    mnx = math.min(mnx, px[i]);
+    mxx = math.max(mxx, px[i]);
+    mny = math.min(mny, py[i]);
+    mxy = math.max(mxy, py[i]);
+  }
+  final offX2 = (w - (mxx - mnx)) / 2;
+  final offY2 = (h - (mxy - mny)) / 2;
+
   final out = <String, Offset>{};
   for (var i = 0; i < n; i++) {
-    out[ids[i]] = Offset(
-      (xs[i] - minX) * scale + offX,
-      (ys[i] - minY) * scale + offY,
-    );
+    out[ids[i]] = Offset(px[i] - mnx + offX2, py[i] - mny + offY2);
   }
   return out;
 }

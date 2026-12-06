@@ -50,6 +50,17 @@ class ChangelogEntry {
 /// 更新说明正文。**最新版本在最前面。**
 const List<ChangelogEntry> kChangelog = [
   ChangelogEntry(
+    version: '1.6.3',
+    date: '2026-12-06',
+    groups: [
+      ChangelogGroup('修复', [
+        '概念图谱里知识点挤在一起、看不清楚的问题已修复。全图和各分类'
+            '（如政治经济学、科学社会主义）都重新排布了布局，知识点之间'
+            '拉开了距离，不再叠成一团，连线也更好辨认。',
+      ]),
+    ],
+  ),
+  ChangelogEntry(
     version: '1.6.2',
     date: '2026-12-06',
     groups: [
