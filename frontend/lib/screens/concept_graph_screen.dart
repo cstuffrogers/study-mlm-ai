@@ -16,6 +16,7 @@ import '../offline/local_concepts.dart';
 import '../offline/offline_content.dart';
 import '../theme/app_theme.dart';
 import '../widgets/anim.dart';
+import '../widgets/concept_misconception.dart';
 import 'chapter_test.dart';
 import 'concept_path_screen.dart';
 import 'work_reader_screen.dart';
@@ -1325,6 +1326,8 @@ class _DetailSheet extends StatelessWidget {
         .map((e) => (e as Map).cast<String, dynamic>())
         .toList();
     final criticized = '${c['camp'] ?? 'primary'}' == 'criticized';
+    final misc =
+        (c['misconceptions'] as Map?)?.cast<String, dynamic>() ?? const {};
     final category = '${c['category'] ?? ''}';
     final color = _categoryColors[category] ?? AppColors.ink500;
 
@@ -1413,6 +1416,10 @@ class _DetailSheet extends StatelessWidget {
                 color: AppColors.ink900,
               ),
             ),
+            if (misc.isNotEmpty) ...[
+              const SizedBox(height: 14),
+              ConceptMisconceptionBlock(data: misc),
+            ],
             if (neighbors.isNotEmpty) ...[
               const SizedBox(height: 16),
               const Text(

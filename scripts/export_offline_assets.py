@@ -388,7 +388,8 @@ def build_concepts() -> int:
         # 与后端 `concept_graph.graph()` 一致：分类就是一组中文字面量
         "categories": list(cg.CATEGORIES),
         "relation_types": [dict(r) for r in cg.RELATION_TYPES],
-        "concepts": [dict(c) for c in cg.CONCEPTS],
+        # 20 个高频概念额外带 `misconceptions`（误解话术 / 一句话纠正 / 原著引文）
+        "concepts": [cg.concept_with_misconceptions(c) for c in cg.CONCEPTS],
         "relations": [dict(r) for r in cg.RELATIONS],
         # 原文用词别名：概念名与原著表述不一致时，前端引用按别名去原文里找同样一句话
         "aliases": {k: list(v) for k, v in cg.ALIASES.items()},

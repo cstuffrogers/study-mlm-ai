@@ -114,7 +114,7 @@ def detail(name: str) -> dict | None:
         if len(sources) >= 5:
             break
     return {
-        "concept": dict(concept),
+        "concept": cg.concept_with_misconceptions(concept),
         "neighbors": cg.neighbors(concept["id"]),
         "sources": sources,
     }

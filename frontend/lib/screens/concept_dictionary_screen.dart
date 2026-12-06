@@ -16,6 +16,7 @@ import '../offline/offline_content.dart';
 import '../theme/app_theme.dart';
 import '../widgets/anim.dart';
 import '../widgets/chunk_tag.dart';
+import '../widgets/concept_misconception.dart';
 import 'concept_graph_screen.dart';
 import 'concept_path_screen.dart';
 import 'theme_reading_screen.dart';
@@ -365,6 +366,8 @@ class _DictSheet extends StatelessWidget {
     final sources = ((detail['sources'] as List?) ?? const [])
         .map((e) => (e as Map).cast<String, dynamic>())
         .toList();
+    final misc =
+        (c['misconceptions'] as Map?)?.cast<String, dynamic>() ?? const {};
     final maxH = MediaQuery.of(context).size.height * 0.82;
     return Container(
       constraints: BoxConstraints(maxHeight: maxH),
@@ -416,6 +419,10 @@ class _DictSheet extends StatelessWidget {
             Text('${c['definition']}',
                 style: const TextStyle(
                     fontSize: 13, height: 1.75, color: AppColors.ink700)),
+          ],
+          if (misc.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            ConceptMisconceptionBlock(data: misc),
           ],
           const SizedBox(height: 14),
           Wrap(spacing: 6, runSpacing: 4, children: [

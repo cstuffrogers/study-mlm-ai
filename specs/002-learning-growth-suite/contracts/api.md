@@ -42,6 +42,10 @@
 
 ### GET `/api/concepts/detail?name=<概念名>`
 
+有「常见误解」数据的 20 个高频概念会在 `concept` 里多一个 `misconceptions`
+（`wrong` 误解话术 / `why` 一句话纠正 / `chunk_id` + `quote` 原著原话）；
+其余概念**不带这个键**（不返回空壳）。`quote` 必须能在 `chunk_id` 指向的分片正文里逐字找到。
+
 ```json
 {
   "concept": {"id": "C-生产力", "name": "生产力", "definition": "...", "category": "历史观", "camp": "primary", "authority_score": 1.0},
