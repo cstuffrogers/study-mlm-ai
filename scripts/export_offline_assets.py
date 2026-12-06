@@ -391,6 +391,8 @@ def build_concepts() -> int:
         "relation_types": [dict(r) for r in cg.RELATION_TYPES],
         "concepts": [dict(c) for c in cg.CONCEPTS],
         "relations": [dict(r) for r in cg.RELATIONS],
+        # 原文用词别名：概念名与原著表述不一致时，前端引用按别名去原文里找同样一句话
+        "aliases": {k: list(v) for k, v in cg.ALIASES.items()},
         "stats": {
             "concepts": len(cg.CONCEPTS),
             "relations": len(cg.RELATIONS),

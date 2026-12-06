@@ -8,7 +8,9 @@
 //      反查到概念图谱 / 全文检索里的同一段原文；
 //   2. 汇总索引 `LocalDb.notesIndex`：{works:{著作:条数}, total, last_updated}，
 //      列表页不用把每本书的笔记全读一遍；
-//   3. Markdown 导出：按著作分节，把标签、笔记、原文段落拼成可带走的文本。
+//   3. Markdown 导出：按著作分节，把标签、笔记、原文段落拼成可带走的文本；
+//   4. D235：带文字的标色（`reader_*_hl`）也算标注一起汇总（只挑了颜色、
+//      没写字的纯标色不算）；本页支持搜索与删除，删除时连配对的另一半一起删。
 //
 // 迁移原则：**只补字段，不清空**。旧笔记没有 `ci` 就照旧按段落定位；
 // 索引缺失时按需扫描重建（而不是显示「0 条」）。
@@ -93,13 +95,75 @@ class LocalNotes {
   }
 
   // ------------------------------------------------------------ 读取
-  static String _keySuffix() => '_${LocalStoreKeys.readerNotes}';
+  /// 笔记键后缀（`reader_<著作>_nt`）。
+  static String get _noteSuffix => '_${LocalStoreKeys.readerNotes}';
 
-  /// 全部笔记（跨著作），按著作名、段落升序。
+  /// 标色键后缀（`reader_<著作>_hl`）。
+  static String get _hlSuffix => '_${LocalStoreKeys.readerHighlights}';
+
+  /// 一条标注的指纹：同著作、同段落、同标签、同文字即视为同一条。
+  ///
+  /// 阅读器点「保存」时其实写了两处：`_nt` 里一条笔记、`_hl` 里一条标色，
+  /// 两份的标签与备注文字一模一样（标色负责在正文里着色，笔记负责在标注
+  /// 列表里有个条目）。汇总时必须按指纹去重，否则同一条标注出现两遍。
+  static String _signatureOf(Map<String, dynamic> r) =>
+      '${r['work']}\u0001${r['para']}\u0001${r['tag']}\u0001${r['note']}';
+
+  /// 读一个键里的标注行（保留原始下标：删除时要按它定位）。
+  ///
+  /// `kind` 为 `note` / `highlight`，界面据此区分这一条是「笔记」还是「标色」。
+  static List<Map<String, dynamic>> _rowsOf(
+    SharedPreferences sp,
+    String key,
+    String kind,
+  ) {
+    final raw = sp.getString(key);
+    if (raw == null || raw.isEmpty) return const [];
+    List<dynamic> list;
+    try {
+      list = jsonDecode(raw) as List;
+    } catch (_) {
+      return const [];
+    }
+    final work = LocalStoreKeys.readerWorkOf(key) ?? '';
+    final out = <Map<String, dynamic>>[];
+    for (var i = 0; i < list.length; i++) {
+      final e = list[i];
+      if (e is! Map) continue;
+      final note = '${e['n'] ?? ''}'.trim();
+      // 笔记的标签存在 `g`，标色（`_hl`）的标签存在 `l`：字段名不一样，
+      // 统一读成 `tag`，否则同一对笔记与标色会因为标签读空而配不上对。
+      final tag =
+          '${kind == 'highlight' ? (e['l'] ?? '') : (e['g'] ?? '')}'.trim();
+      // 只挑了颜色、没写字的标色不算「笔记」：它在正文里看得见，
+      // 塞进笔记列表只会把真正写过字的那几条淹掉。
+      if (note.isEmpty && tag.isEmpty) continue;
+      out.add({
+        'work': work,
+        'para': (e['i'] as num?)?.toInt(),
+        'chunk_id': '${e['ci'] ?? ''}',
+        'tag': tag,
+        'note': note,
+        'color': (e['c'] as num?)?.toInt() ?? 0,
+        'created_at': (e['t'] as num?)?.toInt() ?? 0,
+        'kind': kind,
+        // 删除要回写原来那份列表：键名 + 在列表里的下标。
+        'storage_key': key,
+        'storage_index': i,
+      });
+    }
+    return out;
+  }
+
+  /// 全部标注（跨著作），按著作名、段落升序。
   ///
   /// 直接扫 SharedPreferences 的键而不是遍历离线著作清单：范围视图
-  /// (`reader_<著作>@<范围>_nt`) 与整本视图的笔记都要算进来，而著作清单里
+  /// (`reader_<著作>@<范围>_nt`) 与整本视图的标注都要算进来，而著作清单里
   /// 没有「范围」这一层。
+  ///
+  /// D235：以前只收 `_nt`（笔记）。用户实报「新增的笔记看不到」—— 在原文
+  /// 里选了颜色、只写了标签（或者只标色）时，阅读器写的是 `_hl`（标色），
+  /// 这一页却一条都不收。现在两者都收，同一段上的「笔记 + 标色」成对去重。
   static Future<List<Map<String, dynamic>>> allNotes() async {
     SharedPreferences sp;
     try {
@@ -107,43 +171,36 @@ class LocalNotes {
     } catch (_) {
       return const [];
     }
-    final suffix = _keySuffix();
     final rows = <Map<String, dynamic>>[];
     for (final key in sp.getKeys()) {
       if (!key.startsWith(LocalStoreKeys.readerPrefix)) continue;
-      if (!key.endsWith(suffix)) continue;
-      final raw = sp.getString(key);
-      if (raw == null || raw.isEmpty) continue;
-      final work = LocalStoreKeys.readerWorkOf(key) ?? '';
-      List<dynamic> list;
-      try {
-        list = jsonDecode(raw) as List;
-      } catch (_) {
-        continue;
-      }
-      for (final e in list) {
-        if (e is! Map) continue;
-        final note = '${e['n'] ?? ''}'.trim();
-        final tag = '${e['g'] ?? ''}'.trim();
-        if (note.isEmpty && tag.isEmpty) continue;
-        rows.add({
-          'work': work,
-          'para': (e['i'] as num?)?.toInt(),
-          'chunk_id': '${e['ci'] ?? ''}',
-          'tag': tag,
-          'note': note,
-          'color': (e['c'] as num?)?.toInt() ?? 0,
-          'created_at': (e['t'] as num?)?.toInt() ?? 0,
-        });
+      if (key.endsWith(_noteSuffix)) {
+        rows.addAll(_rowsOf(sp, key, 'note'));
+      } else if (key.endsWith(_hlSuffix)) {
+        rows.addAll(_rowsOf(sp, key, 'highlight'));
       }
     }
-    rows.sort((a, b) {
+    // 去重：同一对里留下「笔记」那条（它带着分片 id，能跳到原文那一段）。
+    final bySig = <String, Map<String, dynamic>>{};
+    final order = <String>[];
+    for (final r in rows) {
+      final sig = _signatureOf(r);
+      final prev = bySig[sig];
+      if (prev == null) {
+        bySig[sig] = r;
+        order.add(sig);
+      } else if (prev['kind'] != 'note' && r['kind'] == 'note') {
+        bySig[sig] = r;
+      }
+    }
+    final out = [for (final sig in order) bySig[sig]!];
+    out.sort((a, b) {
       final c = '${a['work']}'.compareTo('${b['work']}');
       if (c != 0) return c;
       return ((a['para'] as int?) ?? 0).compareTo((b['para'] as int?) ?? 0);
     });
-    await _backfillChunkIds(rows);
-    return rows;
+    await _backfillChunkIds(out);
+    return out;
   }
 
   /// 补回旧笔记的「原文出处」。
@@ -198,6 +255,81 @@ class LocalNotes {
     if (parts.isEmpty) return '';
     final i = para ?? 0;
     return parts[i >= 0 && i < parts.length ? i : 0];
+  }
+
+  // ------------------------------------------------------------ 删除
+  /// 删除若干条标注。参数就是 [allNotes] 返回的行。
+  ///
+  /// **配对删除**：一条「标签 / 笔记」在阅读器里同时写成了笔记与标色两条
+  /// （同著作、同段落、同文字）。只删一条的话，另一半会带着同样的文字留在
+  /// 列表里，用户会觉得「删了还在」，所以删一条就连它的配对一起删。
+  ///
+  /// 返回实际删掉的条数；0 表示一条也没动（数据已经不在了）。
+  static Future<int> deleteRows(List<Map<String, dynamic>> picked) async {
+    if (picked.isEmpty) return 0;
+    SharedPreferences sp;
+    try {
+      sp = await SharedPreferences.getInstance();
+    } catch (_) {
+      return 0;
+    }
+    final sigs = picked.map(_signatureOf).toSet();
+    // 键 → 要删的下标集合（Set 去重：同一条不会被删两次）
+    final drop = <String, Set<int>>{};
+    void mark(Map<String, dynamic> r) {
+      final key = '${r['storage_key']}';
+      final idx = r['storage_index'];
+      if (key.isEmpty || idx is! int) return;
+      (drop[key] ??= <int>{}).add(idx);
+    }
+
+    for (final r in picked) {
+      mark(r);
+      final key = '${r['storage_key']}';
+      String other = '';
+      if (key.endsWith(_noteSuffix)) {
+        other =
+            '${key.substring(0, key.length - _noteSuffix.length)}$_hlSuffix';
+      } else if (key.endsWith(_hlSuffix)) {
+        other =
+            '${key.substring(0, key.length - _hlSuffix.length)}$_noteSuffix';
+      }
+      if (other.isEmpty) continue;
+      final otherKind = other.endsWith(_noteSuffix) ? 'note' : 'highlight';
+      for (final twin in _rowsOf(sp, other, otherKind)) {
+        if (sigs.contains(_signatureOf(twin))) mark(twin);
+      }
+    }
+
+    var removed = 0;
+    for (final e in drop.entries) {
+      final raw = sp.getString(e.key);
+      if (raw == null || raw.isEmpty) continue;
+      List<dynamic> list;
+      try {
+        list = jsonDecode(raw) as List;
+      } catch (_) {
+        continue;
+      }
+      final keep = <dynamic>[];
+      for (var i = 0; i < list.length; i++) {
+        if (e.value.contains(i)) {
+          removed++;
+        } else {
+          keep.add(list[i]);
+        }
+      }
+      if (keep.length == list.length) continue;
+      try {
+        await sp.setString(e.key, jsonEncode(keep));
+      } catch (_) {
+        // 写不进去就当没删（不做部分删除的半成品状态）
+        removed -= list.length - keep.length;
+      }
+    }
+    // 索引条数跟着变：列表页顶部「共 N 条」与「本机数据」页都以索引为准。
+    if (removed > 0) await rebuildIndex();
+    return removed;
   }
 
   // ------------------------------------------------------------ 导出

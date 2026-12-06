@@ -33,20 +33,39 @@ def _locator(chunk: dict) -> dict:
     }
 
 
-def _quote(chunk: dict, name: str) -> str:
+def _term_in(text: str, name: str, aliases: tuple[str, ...] = ()) -> str:
+    """原文里的实际用词：原名优先，其次 `ALIASES` 承认的同义表述；都没有返回空串。
+
+    原著用词与教学口径不完全一致（如原文说「能动的革命的反映论」、教材说
+    「能动的反映论」），承认同义表述才能不编造地引用那一段。
+    """
+    if not name:
+        return ""
+    if name in text:
+        return name
+    for alias in aliases:
+        if alias and alias in text:
+            return alias
+    return ""
+
+
+def _quote(chunk: dict, name: str, aliases: tuple[str, ...] = ()) -> str:
     """从真实分片文本里截取包含概念名的句子；截不到就返回空串。"""
     text = (chunk.get("text") or "").replace("\r", "").replace("\n", "").strip()
-    if not text or name and name not in text:
+    if not text:
+        return ""
+    term = _term_in(text, name, aliases)
+    if not term:
         return ""
     for sent in _SENT_SPLIT.split(text):
         s = sent.strip()
-        if s and name in s:
+        if s and term in s:
             if len(s) > MAX_QUOTE:
-                i = s.find(name)
+                i = s.find(term)
                 start = max(0, i - MAX_QUOTE // 2)
                 s = ("……" if start > 0 else "") + s[start:start + MAX_QUOTE] + "……"
             return s
-    i = text.find(name)
+    i = text.find(term)
     if i < 0:
         return ""
     start = max(0, i - 40)
@@ -69,7 +88,7 @@ def detail(name: str) -> dict | None:
     sources: list[dict] = []
     chunk = _chunk_index().get(concept["source_chunk_id"])
     if chunk:
-        quote = _quote(chunk, concept["name"])
+        quote = _quote(chunk, concept["name"], cg.ALIASES.get(concept["name"], ()))
         if quote:
             sources.append(
                 {
@@ -87,7 +106,7 @@ def detail(name: str) -> dict | None:
         ch = _chunk_index().get(cid)
         if not ch:
             continue
-        quote = _quote(ch, nb["name"])
+        quote = _quote(ch, nb["name"], cg.ALIASES.get(nb["name"], ()))
         if not quote:
             continue
         seen.add(cid)

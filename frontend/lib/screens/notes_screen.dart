@@ -3,6 +3,12 @@
 // 之前笔记只能在「打开某本书 → 标注列表」里看到：换一本书就找不回来，
 // 也没法带走。这一页把散在各书里的笔记按著作聚起来，并能导出 Markdown
 // （文件写到临时目录再交给系统分享面板，与勋章分享同一套做法）。
+//
+// D235（用户实报「新增的笔记看不到」+ 要能搜能删）：
+//   · 阅读器里只挑了颜色 / 只写了标签的标注存在 `_hl`（标色），这一页以前
+//     只读 `_nt`，所以「刚标的看不到」。现在两者都收，同一处成对的去重；
+//   · 顶部加搜索框（著作 / 标签 / 笔记内容），副标题显示「匹配 N 条」；
+//   · 每条可单独删、多选可批量删，删除时连配对的另一半一起删，并同步索引。
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -31,6 +37,9 @@ class _NotesScreenState extends State<NotesScreen> {
   /// 读回的列表里唯一，切换著作筛选也不会错位）。
   bool _selecting = false;
   final Set<int> _selected = <int>{};
+  /// 搜索词：匹配著作名 / 标签 / 笔记内容（不区分大小写）。
+  String _query = '';
+  final TextEditingController _searchCtl = TextEditingController();
 
   @override
   void initState() {
@@ -38,8 +47,14 @@ class _NotesScreenState extends State<NotesScreen> {
     _load();
   }
 
-  Future<void> _load() async {
-    setState(() => _loading = true);
+  @override
+  void dispose() {
+    _searchCtl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load({bool showSpinner = true}) async {
+    if (showSpinner) setState(() => _loading = true);
     final rows = await LocalNotes.allNotes();
     // 索引与实读不一致时（老版本升级上来、别处清过数据）顺手校正一次，
     // 免得「本机数据」页显示的数字与实际笔记对不上。
@@ -82,9 +97,16 @@ class _NotesScreenState extends State<NotesScreen> {
     return out;
   }
 
-  List<Map<String, dynamic>> get _visible => _work.isEmpty
-      ? _rows
-      : _rows.where((r) => '${r['work']}' == _work).toList();
+  /// 当前可见的行：著作筛选 + 搜索词（都空则全部）。
+  List<Map<String, dynamic>> get _visible {
+    final q = _query.trim().toLowerCase();
+    return _rows.where((r) {
+      if (_work.isNotEmpty && '${r['work']}' != _work) return false;
+      if (q.isEmpty) return true;
+      final hay = '${r['work']}\n${r['tag']}\n${r['note']}'.toLowerCase();
+      return hay.contains(q);
+    }).toList();
+  }
 
   /// 当前筛选下的行是不是都已勾选（全选按钮据此显示全选/取消全选）。
   bool get _allSelected {
@@ -192,7 +214,9 @@ class _NotesScreenState extends State<NotesScreen> {
                 ? '正在读取本机笔记…'
                 : _selecting
                 ? '已选 ${_selected.length} 条 · 可只导出其中一条或几条'
-                : '共 ${_rows.length} 条 · ${_works.length} 部著作',
+                : _query.trim().isEmpty
+                ? '共 ${_rows.length} 条 · ${_works.length} 部著作'
+                : '匹配 ${_visible.length} 条 / 共 ${_rows.length} 条',
             actions: [
               if (!_loading && _rows.isNotEmpty)
                 IconButton(
@@ -242,7 +266,11 @@ class _NotesScreenState extends State<NotesScreen> {
                   : Column(
                       children: [
                         if (_works.length > 1) _workFilter(),
-                        Expanded(child: _list()),
+                        _searchBar(),
+                        Expanded(
+                          child: _visible.isEmpty ? _noMatch() : _list(),
+                        ),
+                        if (_selecting) _selectBar(),
                       ],
                     ),
             ),
@@ -309,6 +337,163 @@ class _NotesScreenState extends State<NotesScreen> {
     );
   }
 
+  Widget _searchBar() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 2, 12, 6),
+      child: TextField(
+        controller: _searchCtl,
+        textInputAction: TextInputAction.search,
+        onChanged: (v) => setState(() => _query = v),
+        style: const TextStyle(fontSize: 13.5, color: AppColors.ink900),
+        decoration: InputDecoration(
+          isDense: true,
+          filled: true,
+          fillColor: Colors.white,
+          hintText: '搜著作、标签或笔记内容',
+          hintStyle: const TextStyle(fontSize: 13, color: AppColors.ink400),
+          prefixIcon: const Icon(Icons.search, size: 18, color: AppColors.ink400),
+          prefixIconConstraints: const BoxConstraints(
+            minWidth: 34,
+            minHeight: 34,
+          ),
+          suffixIcon: _query.isEmpty
+              ? null
+              : IconButton(
+                  icon: const Icon(Icons.close, size: 16),
+                  tooltip: '清除搜索',
+                  onPressed: () {
+                    _searchCtl.clear();
+                    setState(() => _query = '');
+                  },
+                ),
+          contentPadding: const EdgeInsets.symmetric(vertical: 10),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: BorderSide.none,
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// 搜索没命中时不要显示「还没有写过笔记」——那会让人以为笔记被删了。
+  Widget _noMatch() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(28),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(Icons.search_off, size: 44, color: AppColors.ink400),
+            const SizedBox(height: 12),
+            const Text(
+              '没有匹配的笔记',
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+                color: AppColors.ink900,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              _query.trim().isEmpty
+                  ? '这部著作下的标注已经删完了。'
+                  : '换个词试试，或清除搜索看全部笔记。',
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 13, color: AppColors.ink500),
+            ),
+            const SizedBox(height: 14),
+            OutlinedButton(
+              onPressed: () {
+                _searchCtl.clear();
+                setState(() {
+                  _query = '';
+                  _work = '';
+                });
+              },
+              child: Text(_query.trim().isEmpty ? '看全部标注' : '清除搜索'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// 多选态底部条：只放「删除选中」。导出按钮留在右上角，避免顶部挤成五个图标。
+  Widget _selectBar() {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 6, 14, 10),
+      decoration: const BoxDecoration(color: Colors.white),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              '删除后无法恢复',
+              style: const TextStyle(fontSize: 11.5, color: AppColors.ink400),
+            ),
+          ),
+          TextButton.icon(
+            onPressed: _selected.isEmpty ? null : _deleteSelected,
+            icon: const Icon(Icons.delete_outline, size: 18),
+            label: const Text('删除选中'),
+            style: TextButton.styleFrom(foregroundColor: AppColors.danger),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _deleteSelected() {
+    final picked = _rows
+        .asMap()
+        .entries
+        .where((e) => _selected.contains(e.key))
+        .map((e) => e.value)
+        .toList();
+    _deleteRows(picked);
+  }
+
+  /// 删除一条或一批标注。
+  ///
+  /// 连配对一起删：阅读器保存「标签 / 笔记」时同时写了一笔记一标色，只删一条
+  /// 会留下文字完全一样的另一条，看起来就像没删掉。
+  Future<void> _deleteRows(List<Map<String, dynamic>> picked) async {
+    if (picked.isEmpty) return;
+    final one = picked.length == 1;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(one ? '删除这条标注？' : '删除选中的 ${picked.length} 条标注？'),
+        content: Text(
+          one
+              ? '这条笔记与原文里的同一处标色会一起删掉，删除后无法恢复。'
+              : '这 ${picked.length} 条笔记与原文里的对应标色会一起删掉，删除后无法恢复。',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('删除'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    final n = await LocalNotes.deleteRows(picked);
+    if (!mounted) return;
+    setState(() {
+      _selected.clear();
+      _selecting = false;
+    });
+    await _load();
+    if (!mounted) return;
+    _snack(n > 0 ? '已删除 $n 条标注' : '这几条已经不在了，列表已刷新');
+  }
+
   /// 点一条笔记：从屏幕下方弹出一个面板，就地显示这条笔记对应的原文那一段。
   ///
   /// 以前是直接跳进原文阅读器再自己找是哪一段——用户反馈「还得翻」。改成
@@ -352,133 +537,176 @@ class _NotesScreenState extends State<NotesScreen> {
 
   Widget _list() {
     final rows = _visible;
-    return ListView.builder(
-      padding: const EdgeInsets.fromLTRB(14, 4, 14, 24),
-      itemCount: rows.length,
-      itemBuilder: (context, i) {
-        final r = rows[i];
-        final tag = '${r['tag']}';
-        final note = '${r['note']}';
-        final chunkId = '${r['chunk_id']}';
-        final gi = _rows.indexOf(r);
-        final checked = _selected.contains(gi);
-        void toggle() {
-          if (gi < 0) return;
-          setState(() {
-            if (!_selecting) _selecting = true;
-            if (!_selected.remove(gi)) _selected.add(gi);
-          });
-        }
+    return RefreshIndicator(
+      // 在原文里又记了新笔记时，不必退出重进这一页
+      onRefresh: () => _load(showSpinner: false),
+      child: ListView.builder(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(14, 4, 14, 24),
+        itemCount: rows.length,
+        itemBuilder: (context, i) {
+          final r = rows[i];
+          final tag = '${r['tag']}';
+          final note = '${r['note']}';
+          final chunkId = '${r['chunk_id']}';
+          final kind = '${r['kind']}';
+          final gi = _rows.indexOf(r);
+          final checked = _selected.contains(gi);
+          void toggle() {
+            if (gi < 0) return;
+            setState(() {
+              if (!_selecting) _selecting = true;
+              if (!_selected.remove(gi)) _selected.add(gi);
+            });
+          }
 
-        return Padding(
-          padding: const EdgeInsets.only(bottom: 10),
-          child: Material(
-            color: checked ? AppColors.brandSoft : Colors.white,
-            borderRadius: BorderRadius.circular(14),
-            child: InkWell(
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Material(
+              color: checked ? AppColors.brandSoft : Colors.white,
               borderRadius: BorderRadius.circular(14),
-              onTap: _selecting ? toggle : () => _openNote(r),
-              // 长按也能入多选：不必先点右上角按钮
-              onLongPress: toggle,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (_selecting)
-                      Padding(
-                        padding: const EdgeInsets.only(right: 6, top: 1),
-                        child: SizedBox(
-                          width: 22,
-                          height: 22,
-                          child: Checkbox(
-                            value: checked,
-                            onChanged: (_) => toggle(),
-                            materialTapTargetSize:
-                                MaterialTapTargetSize.shrinkWrap,
-                            visualDensity: VisualDensity.compact,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(14),
+                onTap: _selecting ? toggle : () => _openNote(r),
+                // 长按也能入多选：不必先点右上角按钮
+                onLongPress: toggle,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (_selecting)
+                        Padding(
+                          padding: const EdgeInsets.only(right: 6, top: 1),
+                          child: SizedBox(
+                            width: 22,
+                            height: 22,
+                            child: Checkbox(
+                              value: checked,
+                              onChanged: (_) => toggle(),
+                              materialTapTargetSize:
+                                  MaterialTapTargetSize.shrinkWrap,
+                              visualDensity: VisualDensity.compact,
+                            ),
                           ),
                         ),
-                      ),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    '${r['work']}',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      fontSize: 12.5,
-                                      fontWeight: FontWeight.w700,
-                                      color: AppColors.brandDeep,
-                                    ),
-                                  ),
-                                ),
-                                if (tag.isNotEmpty)
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 7,
-                                      vertical: 2,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: AppColors.goldSoft,
-                                      borderRadius: BorderRadius.circular(20),
-                                    ),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                              Row(
+                                children: [
+                                  Expanded(
                                     child: Text(
-                                      tag,
+                                      '${r['work']}',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
                                       style: const TextStyle(
-                                        fontSize: 11,
-                                        color: AppColors.ink700,
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: AppColors.brandDeep,
                                       ),
                                     ),
                                   ),
-                              ],
-                            ),
-                            if (note.isNotEmpty) ...[
-                              const SizedBox(height: 6),
-                              Text(
-                                note,
-                                style: const TextStyle(
-                                  fontSize: 14,
-                                  height: 1.5,
-                                  color: AppColors.ink900,
-                                ),
-                              ),
-                            ],
-                            if (chunkId.isNotEmpty) ...[
-                              const SizedBox(height: 8),
-                              Row(
-                                children: const [
-                                  Icon(
-                                    Icons.menu_book_outlined,
-                                    size: 13,
-                                    color: AppColors.ink400,
-                                  ),
-                                  SizedBox(width: 4),
-                                  Text(
-                                    '点开看原文段落',
-                                    style: TextStyle(
-                                      fontSize: 11.5,
-                                      color: AppColors.ink400,
+                                  if (tag.isNotEmpty)
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 7,
+                                        vertical: 2,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: AppColors.goldSoft,
+                                        borderRadius: BorderRadius.circular(20),
+                                      ),
+                                      child: Text(
+                                        tag,
+                                        style: const TextStyle(
+                                          fontSize: 11,
+                                          color: AppColors.ink700,
+                                        ),
+                                      ),
                                     ),
-                                  ),
+                                  if (kind == 'highlight')
+                                    Padding(
+                                      padding: const EdgeInsets.only(left: 6),
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 7,
+                                          vertical: 2,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: AppColors.brandSoft,
+                                          borderRadius: BorderRadius.circular(20),
+                                        ),
+                                        child: const Text(
+                                          '标色',
+                                          style: TextStyle(
+                                            fontSize: 11,
+                                            color: AppColors.ink700,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  if (!_selecting)
+                                    IconButton(
+                                      icon: const Icon(
+                                        Icons.delete_outline,
+                                        size: 18,
+                                        color: AppColors.ink400,
+                                      ),
+                                      tooltip: '删除这条笔记',
+                                      visualDensity: VisualDensity.compact,
+                                      constraints: const BoxConstraints(
+                                        minWidth: 30,
+                                        minHeight: 30,
+                                      ),
+                                      padding: EdgeInsets.zero,
+                                      onPressed: () => _deleteRows([r]),
+                                    ),
                                 ],
                               ),
-                            ],
-                        ],
+                              if (note.isNotEmpty) ...[
+                                const SizedBox(height: 6),
+                                Text(
+                                  note,
+                                  style: const TextStyle(
+                                    fontSize: 14,
+                                    height: 1.5,
+                                    color: AppColors.ink900,
+                                  ),
+                                ),
+                              ],
+                              if (chunkId.isNotEmpty) ...[
+                                const SizedBox(height: 8),
+                                Row(
+                                  children: const [
+                                    Icon(
+                                      Icons.menu_book_outlined,
+                                      size: 13,
+                                      color: AppColors.ink400,
+                                    ),
+                                    SizedBox(width: 4),
+                                    Text(
+                                      '点开看原文段落',
+                                      style: TextStyle(
+                                        fontSize: 11.5,
+                                        color: AppColors.ink400,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                          ],
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
-          ),
-        );
-      },
+          );
+        },
+      ),
     );
   }
 }

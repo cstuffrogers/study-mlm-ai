@@ -8,9 +8,15 @@
   用于可视化与概念详情页。
 
 **内容红线**：每条关系都必须能落到真实原文出处（`source` 字段为分片 id）。
-没有出处的边一律不入库 —— 宁缺毋滥，不做「看起来合理」的推断。所以下面的
-`source` 全部取自该关系在原著中确实被表述的那一段（即概念节点的
-`source_chunk_id`，见 `knowledge_graph.py` 中同名知识点）。
+没有出处的边一律不入库 —— 宁缺毋滥，不做「看起来合理」的推断。
+
+出处口径（`tests/test_d236_concept_graph_provenance.py` 逐条钉住）：
+
+1. `source` 必须是语料里真实存在的分片；
+2. 概念节点的 `source_chunk_id` 必须**在文本里真的出现这个概念**（原名或
+   `ALIASES` 里的同义表述）——否则详情页会拿一段与概念无关的话当引用；
+3. 关系的 `source` 至少覆盖两端之一，优先取**两端同现**的段落；
+4. 找不到这样的段落，就删边，不靠「推理上成立」入库。
 
 概念定义（`definition`）为教学口径的规范表述，不是原文引用；原文引用在
 `concept_graph_service.detail()` 里**从真实分片文本中截取**，不做改写。
@@ -33,6 +39,26 @@ RELATION_TYPES: tuple[dict, ...] = (
     {"type": "form_of", "label": "从属/形式"},
     {"type": "derives", "label": "源出"},
 )
+
+# 校核用别名：概念名与原著用词不完全一致的，在核查出处时承认同义表述。
+# 不参与前端展示，也不改动概念名（前端文案与教学知识点保持同一口径）。
+ALIASES: dict[str, tuple[str, ...]] = {
+    "哲学基本问题": ("哲学的重大的基本问题", "思维和存在的关系问题"),
+    "唯物主义": ("唯物论",),
+    "唯心主义": ("唯心论",),
+    "对立统一规律": ("对立统一", "对立面的统一"),
+    "矛盾的普遍性与特殊性": ("矛盾的普遍性", "矛盾的特殊性", "普遍性和特殊性"),
+    "实践标准": ("实践是检验真理的唯一标准", "检验真理的标准"),
+    "思维的此岸性": ("此岸性",),
+    "能动的反映论": ("能动的、革命的反映论", "能动的革命的反映论", "革命的反映论"),
+    "群众路线": ("从群众中来，到群众中去", "向群众学习"),
+    "本本主义": ("教条主义",),
+    "人的本质": ("社会关系的总和",),
+    "灌输论": ("灌输",),
+    "先锋队": ("职业革命家",),
+    "打碎旧国家机器": ("打碎国家机器", "打碎旧的国家机器"),
+    "巴黎公社": ("公社",),
+}
 
 # camp：primary = 马克思主义自身范畴；criticized = 【批判对象·非借鉴】
 # （界面必须带此标记，避免把被批判的立场当成结论学走）
@@ -129,7 +155,26 @@ _CONCEPTS: tuple[dict, ...] = (
         authority_score=1.0,
         source_chunk_id="CH-MDL-049",
     ),
-    # ---------------- 认识论 ----------------
+        dict(
+        id="C-矛盾的主要方面",
+        name="矛盾的主要方面",
+        definition="矛盾双方中取得支配地位、决定事物性质的一方；与矛盾的次要方面相互转化。",
+        category="辩证法",
+        camp="primary",
+        authority_score=1.0,
+        source_chunk_id="CH-DZJX-125",
+    ),
+    dict(
+        id="C-形而上学",
+        name="形而上学",
+        definition="用孤立、静止、片面的观点看世界的思维方式；否认事物的联系、发展与内部矛盾。",
+        category="辩证法",
+        camp="criticized",
+        authority_score=1.0,
+        source_chunk_id="CH-DZ-112",
+    ),
+
+# ---------------- 认识论 ----------------
     dict(
         id="C-实践",
         name="实践",
@@ -155,7 +200,7 @@ _CONCEPTS: tuple[dict, ...] = (
         category="认识论",
         camp="primary",
         authority_score=1.0,
-        source_chunk_id="CH-ZXBJ-299",
+        source_chunk_id="CH-DZJX-201",
     ),
     dict(
         id="C-实践标准",
@@ -164,7 +209,7 @@ _CONCEPTS: tuple[dict, ...] = (
         category="认识论",
         camp="primary",
         authority_score=1.0,
-        source_chunk_id="CH-MLTH-002",
+        source_chunk_id="CH-DZJX-243",
     ),
     dict(
         id="C-思维的此岸性",
@@ -191,7 +236,7 @@ _CONCEPTS: tuple[dict, ...] = (
         category="认识论",
         camp="primary",
         authority_score=1.0,
-        source_chunk_id="CH-FDBB-020",
+        source_chunk_id="CH-DZJX-088",
     ),
     dict(
         id="C-实事求是",
@@ -209,7 +254,7 @@ _CONCEPTS: tuple[dict, ...] = (
         category="认识论",
         camp="primary",
         authority_score=1.0,
-        source_chunk_id="CH-HLDZ-013",
+        source_chunk_id="CH-DZJX-444",
     ),
     dict(
         id="C-本本主义",
@@ -237,7 +282,7 @@ _CONCEPTS: tuple[dict, ...] = (
         category="历史观",
         camp="primary",
         authority_score=1.0,
-        source_chunk_id="CH-DYZT-026",
+        source_chunk_id="CH-ZZJJX-004",
     ),
     dict(
         id="C-社会意识",
@@ -246,7 +291,7 @@ _CONCEPTS: tuple[dict, ...] = (
         category="历史观",
         camp="primary",
         authority_score=1.0,
-        source_chunk_id="CH-DYZT-026",
+        source_chunk_id="CH-ZZJJX-004",
     ),
     dict(
         id="C-生产力",
@@ -264,7 +309,7 @@ _CONCEPTS: tuple[dict, ...] = (
         category="历史观",
         camp="primary",
         authority_score=1.0,
-        source_chunk_id="CH-DYZT-096",
+        source_chunk_id="CH-ZZJJX-004",
     ),
     dict(
         id="C-经济基础",
@@ -291,7 +336,7 @@ _CONCEPTS: tuple[dict, ...] = (
         category="历史观",
         camp="primary",
         authority_score=1.0,
-        source_chunk_id="CH-DZJX-267",
+        source_chunk_id="CH-DZJX-170",
     ),
     dict(
         id="C-阶级",
@@ -300,7 +345,7 @@ _CONCEPTS: tuple[dict, ...] = (
         category="历史观",
         camp="primary",
         authority_score=1.0,
-        source_chunk_id="CH-XY-013",
+        source_chunk_id="CH-DZJX-325",
     ),
     dict(
         id="C-阶级斗争",
@@ -336,7 +381,7 @@ _CONCEPTS: tuple[dict, ...] = (
         category="历史观",
         camp="primary",
         authority_score=1.0,
-        source_chunk_id="CH-FLNZ-020",
+        source_chunk_id="CH-GJGM-012",
     ),
     dict(
         id="C-社会革命",
@@ -345,7 +390,7 @@ _CONCEPTS: tuple[dict, ...] = (
         category="历史观",
         camp="primary",
         authority_score=1.0,
-        source_chunk_id="CH-HN-009",
+        source_chunk_id="CH-DZJX-349",
     ),
     dict(
         id="C-异化劳动",
@@ -354,7 +399,7 @@ _CONCEPTS: tuple[dict, ...] = (
         category="历史观",
         camp="primary",
         authority_score=1.0,
-        source_chunk_id="CH-SG-196",
+        source_chunk_id="CH-SG-193",
     ),
     dict(
         id="C-私有制",
@@ -363,7 +408,7 @@ _CONCEPTS: tuple[dict, ...] = (
         category="历史观",
         camp="primary",
         authority_score=1.0,
-        source_chunk_id="CH-SG-157",
+        source_chunk_id="CH-XY-107",
     ),
     # ---------------- 政治经济学 ----------------
     dict(
@@ -391,7 +436,7 @@ _CONCEPTS: tuple[dict, ...] = (
         category="政治经济学",
         camp="primary",
         authority_score=1.0,
-        source_chunk_id="CH-ZBL-908",
+        source_chunk_id="CH-ZBL-798",
     ),
     dict(
         id="C-垄断",
@@ -409,7 +454,7 @@ _CONCEPTS: tuple[dict, ...] = (
         category="政治经济学",
         camp="primary",
         authority_score=1.0,
-        source_chunk_id="CH-DGZY-035",
+        source_chunk_id="CH-DGZY-194",
     ),
     dict(
         id="C-过渡时期",
@@ -427,7 +472,7 @@ _CONCEPTS: tuple[dict, ...] = (
         category="政治经济学",
         camp="primary",
         authority_score=1.0,
-        source_chunk_id="CH-GDGB-050",
+        source_chunk_id="CH-DZJX-273",
     ),
     # ---------------- 科学社会主义 ----------------
     dict(
@@ -446,7 +491,7 @@ _CONCEPTS: tuple[dict, ...] = (
         category="科学社会主义",
         camp="primary",
         authority_score=1.0,
-        source_chunk_id="CH-RMZ-010",
+        source_chunk_id="CH-DZJX-112",
     ),
     dict(
         id="C-人民民主专政",
@@ -482,7 +527,7 @@ _CONCEPTS: tuple[dict, ...] = (
         category="科学社会主义",
         camp="primary",
         authority_score=1.0,
-        source_chunk_id="CH-GJGM-121",
+        source_chunk_id="CH-GJGM-387",
     ),
     dict(
         id="C-巴黎公社",
@@ -527,73 +572,82 @@ _RELATIONS: tuple[tuple, ...] = (
     # 唯物论
     ("C-物质", "C-意识", "determines", "物质决定意识，意识是物质的反映", "CH-DZ-096"),
     ("C-意识", "C-物质", "derives", "意识的能动作用以物质为前提，不能脱离物质", "CH-DZ-096"),
-    ("C-唯物主义", "C-哲学基本问题", "form_of", "唯物主义是哲学基本问题第一方面的唯物回答", "CH-SDL-013"),
-    ("C-唯心主义", "C-哲学基本问题", "form_of", "唯心主义是同一问题的相反回答", "CH-DZ-032"),
+    ("C-唯物主义", "C-哲学基本问题", "form_of", "唯物主义是哲学基本问题第一方面的唯物回答", "CH-DZJX-225"),
+    ("C-唯心主义", "C-哲学基本问题", "form_of", "唯心主义是同一问题的相反回答", "CH-DZJX-225"),
     ("C-唯物主义", "C-唯心主义", "opposes", "两大阵营在何者第一性上根本对立", "CH-DZ-032"),
     # 辩证法
     ("C-对立统一规律", "C-辩证法", "form_of", "对立统一是辩证法的核心规律", "CH-ZXBJ-150"),
+    ("C-辩证法", "C-形而上学", "opposes", "辩证法与形而上学在世界是否联系、是否发展上根本对立", "CH-DZ-112"),
     ("C-矛盾", "C-对立统一规律", "form_of", "矛盾是这一规律的对象化表述", "CH-LM-015"),
-    ("C-矛盾的普遍性与特殊性", "C-矛盾", "form_of", "普遍性与特殊性是矛盾的两种属性", "CH-MDL-045"),
-    ("C-主要矛盾", "C-矛盾的普遍性与特殊性", "derives", "抓主要矛盾是特殊性原理的方法论结论", "CH-MDL-049"),
+    ("C-矛盾的普遍性与特殊性", "C-矛盾", "form_of", "普遍性与特殊性是矛盾的两种属性", "CH-MDL-043"),
+    ("C-主要矛盾", "C-矛盾", "form_of", "主要矛盾是矛盾体系中居于支配地位、决定事物性质的特殊情形", "CH-MDL-049"),
+    ("C-主要矛盾", "C-矛盾的主要方面", "derives", "抓主要矛盾要同时抓住矛盾的主要方面", "CH-DZJX-125"),
+    ("C-矛盾的主要方面", "C-矛盾", "form_of", "矛盾的主要方面是矛盾双方中取得支配地位的一方", "CH-DZJX-125"),
     # 认识论
     ("C-实践", "C-认识", "determines", "实践决定认识：是认识的来源、动力、标准与目的", "CH-DZ-127"),
     ("C-认识", "C-实践", "derives", "认识回到实践接受检验并指导实践", "CH-DZ-127"),
-    ("C-实践", "C-实践标准", "determines", "实践是检验真理的唯一标准", "CH-MLTH-002"),
-    ("C-实践标准", "C-思维的此岸性", "derives", "思维的现实性由实践的检验来证明", "CH-MLTH-002"),
+    ("C-实践", "C-实践标准", "determines", "实践是检验真理的唯一标准", "CH-DZJX-243"),
+    ("C-实践标准", "C-思维的此岸性", "derives", "思维的现实性由实践的检验来证明", "CH-WP-220"),
     ("C-直观", "C-实践", "opposes", "直观脱离对象性活动，把认识当作被动观照", "CH-MLTH-005"),
-    ("C-能动的反映论", "C-直观", "opposes", "能动反映论反对直观的、被动的反映观", "CH-ZXBJ-299"),
-    ("C-能动的反映论", "C-实践", "derives", "能动性来自实践基础上主体的对象性活动", "CH-ZXBJ-299"),
-    ("C-调查研究", "C-实践", "form_of", "调查研究是实践观点在领导工作中的具体化", "CH-FDBB-020"),
-    ("C-实事求是", "C-调查研究", "derives", "实事求是以系统的调查研究为前提", "CH-GZ-013"),
-    ("C-群众路线", "C-实事求是", "derives", "从群众中来、到群众中去是实事求是的组织化路径", "CH-HLDZ-013"),
-    ("C-本本主义", "C-实事求是", "opposes", "本本主义以书本代替实际，背离实事求是", "CH-FDBB-001"),
+    ("C-能动的反映论", "C-直观", "opposes", "能动反映论反对直观的、被动的反映观", "CH-DZJX-201"),
+    ("C-能动的反映论", "C-实践", "derives", "能动性来自实践基础上主体的对象性活动", "CH-DZJX-201"),
+    ("C-调查研究", "C-实践", "form_of", "调查研究是实践观点在领导工作中的具体化", "CH-DZJX-088"),
+    ("C-实事求是", "C-调查研究", "derives", "实事求是以系统的调查研究为前提", "CH-JQDC-001"),
+    ("C-群众路线", "C-人民群众", "derives", "一切为了群众、一切依靠群众，建立在人民群众是历史创造者的原理之上", "CH-DZJX-444"),
+    ("C-群众路线", "C-认识", "derives", "从群众中来、到群众中去就是马克思主义的认识论", "CH-DZJX-446"),
+    ("C-本本主义", "C-实事求是", "opposes", "本本主义以书本代替实际，背离实事求是", "CH-DZ-124"),
     ("C-主观主义", "C-实事求是", "opposes", "主观主义是实事求是的直接对立面", "CH-GZ-001"),
-    ("C-本本主义", "C-主观主义", "form_of", "教条主义是主观主义的一种表现", "CH-GZ-001"),
+    ("C-本本主义", "C-主观主义", "form_of", "教条主义是主观主义的一种表现", "CH-SJL-001"),
     # 历史观
-    ("C-社会存在", "C-社会意识", "determines", "社会存在决定社会意识", "CH-DYZT-026"),
-    ("C-社会意识", "C-社会存在", "derives", "社会意识具有相对独立性并反作用于社会存在", "CH-DYZT-026"),
-    ("C-生产力", "C-生产关系", "determines", "生产力决定生产关系", "CH-DYZT-096"),
-    ("C-生产关系", "C-生产力", "derives", "生产关系反作用于生产力", "CH-DYZT-096"),
+    ("C-社会存在", "C-社会意识", "determines", "社会存在决定社会意识", "CH-ZZJJX-004"),
+    ("C-社会意识", "C-社会存在", "derives", "社会意识具有相对独立性并反作用于社会存在", "CH-MDL-062"),
+    ("C-生产力", "C-生产关系", "determines", "生产力决定生产关系", "CH-DZJX-275"),
+    ("C-生产关系", "C-生产力", "derives", "生产关系反作用于生产力", "CH-DZJX-305"),
     ("C-生产关系", "C-经济基础", "equivalent", "占统治地位的生产关系总和即经济基础", "CH-DZJX-299"),
     ("C-经济基础", "C-上层建筑", "determines", "经济基础决定上层建筑", "CH-DZJX-299"),
     ("C-上层建筑", "C-经济基础", "derives", "上层建筑反作用于经济基础", "CH-DZJX-299"),
-    ("C-生产方式", "C-生产力", "form_of", "生产方式以生产力为其物质内容", "CH-DZJX-267"),
-    ("C-生产方式", "C-生产关系", "form_of", "生产方式以生产关系为其社会形式", "CH-DZJX-267"),
-    ("C-生产方式", "C-社会存在", "derives", "物质生产方式是社会存在与发展的基础", "CH-DZJX-267"),
-    ("C-阶级", "C-生产关系", "derives", "阶级划分的根据在生产关系中的地位", "CH-XY-013"),
+    ("C-生产方式", "C-生产力", "form_of", "生产方式以生产力为其物质内容", "CH-DZJX-170"),
+    ("C-生产方式", "C-生产关系", "form_of", "生产方式以生产关系为其社会形式", "CH-DZJX-170"),
+    ("C-生产方式", "C-社会存在", "derives", "物质生产方式是社会存在与发展的基础", "CH-DZJX-264"),
+    ("C-阶级", "C-生产关系", "derives", "阶级划分的根据在生产关系中的地位", "CH-DZJX-325"),
     ("C-阶级斗争", "C-阶级", "derives", "阶级斗争是阶级之间利益对立的展开", "CH-XY-013"),
-    ("C-阶级斗争", "C-社会革命", "determines", "阶级斗争集中表现为社会革命", "CH-HN-009"),
-    ("C-社会革命", "C-国家", "derives", "革命的核心问题是国家政权问题", "CH-HN-009"),
-    ("C-国家", "C-阶级", "derives", "国家是阶级矛盾不可调和的产物", "CH-FLNZ-020"),
-    ("C-人民群众", "C-阶级斗争", "form_of", "人民群众是阶级斗争与历史创造的主体承担者", "CH-DZJX-426"),
-    ("C-人的本质", "C-生产关系", "derives", "人的本质由社会关系（首先是生产关系）总和规定", "CH-MLTH-007"),
-    ("C-异化劳动", "C-私有制", "determines", "异化劳动产生私有财产，二者互为因果", "CH-SG-157"),
-    ("C-私有制", "C-阶级", "derives", "私有制是阶级对立的经济根源", "CH-SG-157"),
+    ("C-阶级斗争", "C-社会革命", "determines", "阶级斗争集中表现为社会革命", "CH-DZJX-349"),
+    ("C-社会革命", "C-国家", "derives", "革命的核心问题是国家政权问题", "CH-DZJX-349"),
+    ("C-国家", "C-阶级", "derives", "国家是阶级矛盾不可调和的产物", "CH-GJGM-012"),
+    ("C-人民群众", "C-阶级斗争", "form_of", "人民群众是阶级斗争与历史创造的主体承担者", "CH-DZJX-351"),
+    ("C-人的本质", "C-生产关系", "derives", "人的本质由社会关系（首先是生产关系）总和规定", "CH-MLTH-005"),
+    ("C-异化劳动", "C-私有制", "determines", "异化劳动产生私有财产，二者互为因果", "CH-MES-010"),
+    ("C-异化劳动", "C-人的本质", "opposes", "异化劳动使人的本质同人相异化", "CH-SG-195"),
+    ("C-私有制", "C-阶级", "derives", "私有制是阶级对立的经济根源", "CH-XY-054"),
     # 政治经济学
-    ("C-商品", "C-生产关系", "derives", "商品是特定生产关系下的劳动产品形式", "CH-ZBL-001"),
-    ("C-剩余价值", "C-商品", "derives", "剩余价值在生产与交换商品的过程中形成", "CH-ZBL-365"),
-    ("C-资本积累", "C-剩余价值", "derives", "剩余价值转化为资本即积累", "CH-ZBL-908"),
-    ("C-垄断", "C-资本积累", "derives", "积累与集中发展到一定阶段产生垄断", "CH-DGZY-148"),
-    ("C-帝国主义", "C-垄断", "form_of", "垄断是帝国主义的经济实质", "CH-DGZY-035"),
-    ("C-帝国主义", "C-阶级斗争", "derives", "帝国主义使阶级矛盾与民族矛盾尖锐化", "CH-DGZY-035"),
+    ("C-商品", "C-生产关系", "derives", "商品是特定生产关系下的劳动产品形式", "CH-ZBL-125"),
+    ("C-剩余价值", "C-商品", "derives", "剩余价值在生产与交换商品的过程中形成", "CH-ZBL-897"),
+    ("C-资本积累", "C-剩余价值", "derives", "剩余价值转化为资本即积累", "CH-ZBL-798"),
+    ("C-资本积累", "C-无产阶级", "derives", "资本积累意味着无产阶级人数的增加", "CH-KCJX-805"),
+    ("C-帝国主义", "C-垄断", "form_of", "垄断是帝国主义的经济实质", "CH-DGZY-221"),
+    ("C-帝国主义", "C-阶级斗争", "derives", "帝国主义使阶级矛盾与民族矛盾尖锐化", "CH-LSS-074"),
     # 科学社会主义
     ("C-无产阶级", "C-阶级", "form_of", "无产阶级是近代阶级结构中的一方", "CH-XY-099"),
-    ("C-无产阶级", "C-剩余价值", "derives", "无产阶级的地位由雇佣劳动与剩余价值关系规定", "CH-ZBL-365"),
+    ("C-无产阶级", "C-剩余价值", "derives", "无产阶级的地位由雇佣劳动与剩余价值关系规定", "CH-MES-071"),
     ("C-灌输论", "C-先锋队", "derives", "灌输须由先锋队来承担", "CH-ZMB-072"),
-    ("C-先锋队", "C-无产阶级", "form_of", "先锋队是无产阶级阶级意识与斗争的组织形式", "CH-ZMB-097"),
-    ("C-打碎旧国家机器", "C-国家", "derives", "国家的阶级性质决定了必须打碎旧机器", "CH-GJGM-121"),
-    ("C-巴黎公社", "C-打碎旧国家机器", "derives", "公社提供了打碎旧机器后的政治形式", "CH-GJGM-183"),
-    ("C-无产阶级专政", "C-过渡时期", "form_of", "过渡时期的国家只能是无产阶级的革命专政", "CH-GDGB-085"),
-    ("C-无产阶级专政", "C-国家", "form_of", "无产阶级专政是国家的最后形态之一", "CH-FLNZ-020"),
-    ("C-人民民主专政", "C-无产阶级专政", "equivalent", "人民民主专政实质上是无产阶级专政的具体形式", "CH-RMZ-010"),
-    ("C-工农联盟", "C-无产阶级专政", "derives", "工农联盟是无产阶级专政的阶级基础", "CH-RMZ-034"),
-    ("C-工农联盟", "C-人民群众", "form_of", "工农联盟是人民群众主体部分的联合", "CH-RMZ-034"),
-    ("C-新民主主义", "C-工农联盟", "derives", "新民主主义以工农联盟为阶级基础", "CH-XMZ-040"),
-    ("C-新民主主义", "C-过渡时期", "derives", "新民主主义是走向社会主义的过渡性社会形态", "CH-XMZ-040"),
-    ("C-共产主义", "C-私有制", "opposes", "共产主义是私有制的积极扬弃", "CH-SG-157"),
-    ("C-共产主义", "C-异化劳动", "opposes", "共产主义是异化劳动的积极扬弃", "CH-SG-239"),
-    ("C-按劳分配", "C-共产主义", "form_of", "按劳分配是共产主义第一阶段的分配原则", "CH-GDGB-050"),
-    ("C-过渡时期", "C-共产主义", "derives", "过渡时期通向共产主义的更高阶段", "CH-GDGB-049"),
+    ("C-灌输论", "C-无产阶级", "derives", "社会主义意识须从外部灌输给无产阶级", "CH-ZMB-072"),
+    ("C-先锋队", "C-无产阶级", "form_of", "先锋队是无产阶级阶级意识与斗争的组织形式", "CH-LSS-060"),
+    ("C-打碎旧国家机器", "C-国家", "derives", "国家的阶级性质决定了必须打碎旧机器", "CH-GJGM-387"),
+    ("C-巴黎公社", "C-打碎旧国家机器", "derives", "公社提供了打碎旧机器后的政治形式", "CH-GJGM-376"),
+    ("C-巴黎公社", "C-国家", "derives", "公社实际解决了国家政权机关如何由社会收回的问题", "CH-GJGM-030"),
+    ("C-无产阶级专政", "C-过渡时期", "form_of", "过渡时期的国家只能是无产阶级的革命专政", "CH-SJJJ-411"),
+    ("C-无产阶级专政", "C-国家", "form_of", "无产阶级专政是国家的最后形态之一", "CH-DZJX-112"),
+    ("C-人民民主专政", "C-无产阶级专政", "equivalent", "人民民主专政实质上是无产阶级专政的具体形式", "CH-ZYMS-001"),
+    ("C-人民民主专政", "C-国家", "form_of", "人民民主专政是我国的国体，属于国家制度", "CH-DZJX-313"),
+    ("C-工农联盟", "C-无产阶级专政", "derives", "工农联盟是无产阶级专政的阶级基础", "CH-LSS-039"),
+    ("C-工农联盟", "C-人民群众", "form_of", "工农联盟是人民群众主体部分的联合", "CH-DZJX-365"),
+    ("C-新民主主义", "C-人民群众", "derives", "新民主主义是人民大众反帝反封建反官僚资本的革命", "CH-DZJX-367"),
+    ("C-新民主主义", "C-共产主义", "derives", "新民主主义社会必将转变为社会主义、共产主义社会", "CH-DZ-238"),
+    ("C-共产主义", "C-私有制", "opposes", "共产主义是私有制的积极扬弃", "CH-YZB-059"),
+    ("C-共产主义", "C-异化劳动", "opposes", "共产主义是异化劳动的积极扬弃", "CH-MES-010"),
+    ("C-按劳分配", "C-共产主义", "form_of", "按劳分配是共产主义第一阶段的分配原则", "CH-DZJX-273"),
+    ("C-按劳分配", "C-生产关系", "form_of", "按劳分配是生产关系中产品分配形式的一种", "CH-DZJX-273"),
+    ("C-过渡时期", "C-共产主义", "derives", "过渡时期通向共产主义的更高阶段", "CH-GDGB-085"),
 )
 
 

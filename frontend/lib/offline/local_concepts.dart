@@ -121,25 +121,47 @@ class LocalConcepts {
     return out;
   }
 
+  /// 原文用词别名：概念名与原著表述不一致时（如教材说「能动的反映论」、原文写
+  /// 「能动的革命的反映论」），引用按别名去同一段里找那句话，不编造、不改写。
+  static List<String> aliasesOf(String name) {
+    final raw = OfflineContent.conceptGraph['aliases'];
+    if (raw is Map) {
+      final v = raw[name];
+      if (v is List) return v.map((e) => '$e').toList();
+    }
+    return const [];
+  }
+
+  static String _termIn(String text, String name, List<String> aliases) {
+    if (name.isEmpty) return '';
+    if (text.contains(name)) return name;
+    for (final a in aliases) {
+      if (a.isNotEmpty && text.contains(a)) return a;
+    }
+    return '';
+  }
+
   /// 从真实分片里截取包含概念名的句子（不改写）。截不到返回空串。
-  static String _quote(Map<String, dynamic> chunk, String name) {
+  static String _quote(Map<String, dynamic> chunk, String name,
+      [List<String> aliases = const []]) {
     final raw = '${chunk['text'] ?? ''}'
         .replaceAll('\r', '')
         .replaceAll('\n', '');
     final text = raw.trim();
     if (text.isEmpty) return '';
-    if (name.isNotEmpty && !text.contains(name)) return '';
+    final term = _termIn(text, name, aliases);
+    if (term.isEmpty) return '';
     final sentences = text.split(RegExp('(?<=[。！？；!?;])'));
     for (final s0 in sentences) {
       final s = s0.trim();
-      if (s.isEmpty || !s.contains(name)) continue;
+      if (s.isEmpty || !s.contains(term)) continue;
       if (s.length <= maxQuote) return s;
-      final i = s.indexOf(name);
+      final i = s.indexOf(term);
       final start = i - maxQuote ~/ 2 < 0 ? 0 : i - maxQuote ~/ 2;
       return '${start > 0 ? '……' : ''}'
           '${s.substring(start, (start + maxQuote).clamp(0, s.length))}……';
     }
-    final i = text.indexOf(name);
+    final i = text.indexOf(term);
     if (i < 0) return '';
     final start = i - 40 < 0 ? 0 : i - 40;
     final end = (start + maxQuote).clamp(0, text.length);
@@ -166,7 +188,7 @@ class LocalConcepts {
       await OfflineContent.ensureChunkForId(ownId);
       final chunk = OfflineContent.chunk(ownId);
       if (chunk != null) {
-        final quote = _quote(chunk, name);
+        final quote = _quote(chunk, name, aliasesOf(name));
         if (quote.isNotEmpty) {
           seen.add(ownId);
           sources.add({
@@ -184,7 +206,7 @@ class LocalConcepts {
       await OfflineContent.ensureChunkForId(cid);
       final chunk = OfflineContent.chunk(cid);
       if (chunk == null) continue;
-      final quote = _quote(chunk, '${nb['name']}');
+      final quote = _quote(chunk, '${nb['name']}', aliasesOf('${nb['name']}'));
       if (quote.isEmpty) continue;
       seen.add(cid);
       sources.add({
