@@ -231,7 +231,7 @@ void main() {
   group('界面接线', () {
     testWidgets('功能中心有「语音包设置」入口，能进到设置页', (t) async {
       // 功能中心是 ListView，入口在可视区之外不会被构建 → 用高一点的视口
-      t.view.physicalSize = const Size(400 * 2, 1400 * 2);
+      t.view.physicalSize = const Size(400 * 2, 2600 * 2);
       t.view.devicePixelRatio = 2.0;
       addTearDown(t.view.resetPhysicalSize);
       addTearDown(t.view.resetDevicePixelRatio);

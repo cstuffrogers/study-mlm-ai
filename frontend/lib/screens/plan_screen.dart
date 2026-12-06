@@ -8,6 +8,7 @@
 import 'package:flutter/material.dart';
 
 import '../offline/local_plans.dart';
+import 'plan_custom_screen.dart';
 import '../theme/app_theme.dart';
 import '../widgets/anim.dart';
 import 'chapter_guide_screen.dart';
@@ -269,7 +270,60 @@ class _PlanScreenState extends State<PlanScreen> {
             ),
           ),
         for (final t in items) _templateCard(t),
+        _customCard(),
       ],
+    );
+  }
+
+  /// 自定义计划（B8）：模板不合考试范围时，自己挑著作勾章节。
+  Widget _customCard() {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        border: Border.all(color: AppColors.line),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          const Icon(Icons.tune_rounded, size: 18, color: AppColors.brand),
+          const SizedBox(width: 6),
+          const Expanded(
+            child: Text('自定义计划',
+                style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.ink900)),
+          ),
+        ]),
+        const SizedBox(height: 6),
+        const Text(
+          '模板不合你的考试范围？挑著作、勾章节，按每周几章自己排。',
+          style: TextStyle(fontSize: 11.5, height: 1.55, color: AppColors.ink500),
+        ),
+        const SizedBox(height: 8),
+        Align(
+          alignment: Alignment.centerRight,
+          child: OutlinedButton.icon(
+            onPressed: () async {
+              final ok = await Navigator.push<bool>(
+                context,
+                MaterialPageRoute(
+                    builder: (_) => PlanCustomScreen(routeId: widget.routeId)),
+              );
+              if (ok == true) await _load();
+            },
+            icon: const Icon(Icons.add_rounded, size: 18),
+            label: const Text('自己排一个'),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: AppColors.brand,
+              minimumSize: Size.zero,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+          ),
+        ),
+      ]),
     );
   }
 

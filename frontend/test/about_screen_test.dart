@@ -34,7 +34,8 @@ void main() {
 
   testWidgets('功能中心有「关于」入口，点开后展示版本/项目地址/作者',
       (tester) async {
-    await tester.binding.setSurfaceSize(const Size(1200, 1800));
+    // 功能中心条目变多（A/B 组新增 5 项）：视口再高一点，让「关于」也被构建
+    await tester.binding.setSurfaceSize(const Size(1200, 3200));
     await tester.pumpWidget(MaterialApp(
       theme: AppTheme.build(),
       home: const ToolsScreen(),
@@ -82,7 +83,8 @@ void main() {
   });
 
   testWidgets('地址固定不可在客户端修改（无编辑入口、无表单）', (tester) async {
-    await tester.binding.setSurfaceSize(const Size(1200, 1800));
+    // 功能中心条目变多（A/B 组新增 5 项）：视口再高一点，让「关于」也被构建
+    await tester.binding.setSurfaceSize(const Size(1200, 3200));
     await tester.pumpWidget(MaterialApp(
       theme: AppTheme.build(),
       home: const ToolsScreen(),

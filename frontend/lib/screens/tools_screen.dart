@@ -15,11 +15,16 @@ import 'tts_settings_screen.dart';
 import 'about_screen.dart';
 import 'legal_screen.dart';
 import 'badge_screen.dart';
+import 'cloze_screen.dart';
+import 'concept_dictionary_screen.dart';
 import 'concept_graph_screen.dart';
+import 'daily_screen.dart';
 import 'notes_screen.dart';
 import 'plan_screen.dart';
 import 'review_screen.dart';
 import 'search_screen.dart';
+import 'study_calendar_screen.dart';
+import 'theme_reading_screen.dart';
 import 'timeline_screen.dart';
 import 'writing_screen.dart';
 
@@ -38,6 +43,13 @@ class ToolsScreen extends StatelessWidget {
         (_) => ReviewScreen(routeId: routeId),
       ),
       _ToolItem(
+        '每日一学',
+        '每天一条原文 + 一道题 · 换天自动换',
+        Icons.wb_sunny_outlined,
+        AppColors.warning,
+        (_) => DailyScreen(routeId: routeId),
+      ),
+      _ToolItem(
         '学习计划',
         '按周推进 · 打卡 · 进度',
         Icons.event_available,
@@ -45,11 +57,32 @@ class ToolsScreen extends StatelessWidget {
         (_) => PlanScreen(routeId: routeId),
       ),
       _ToolItem(
+        '学习日历',
+        '哪几天在学 · 接下来 7 天复习负荷 · 导出周报',
+        Icons.calendar_month_outlined,
+        AppColors.info,
+        (_) => StudyCalendarScreen(routeId: routeId),
+      ),
+      _ToolItem(
         '概念图谱',
         '概念之间的关系 · 原文出处',
         Icons.hub_outlined,
         AppColors.brand,
         (_) => const ConceptGraphScreen(),
+      ),
+      _ToolItem(
+        '概念词典',
+        '按名字查概念 · 定义 · 别名 · 原文出处',
+        Icons.menu_book_outlined,
+        AppColors.brandDeep,
+        (_) => const ConceptDictionaryScreen(),
+      ),
+      _ToolItem(
+        '记忆抽认卡',
+        '原文句子挖空 · 翻面看答案',
+        Icons.style_outlined,
+        AppColors.warning,
+        (_) => const ClozeScreen(),
       ),
       _ToolItem(
         '思想史脉络',
@@ -64,6 +97,13 @@ class ToolsScreen extends StatelessWidget {
         Icons.search,
         AppColors.info,
         (_) => const SearchScreen(),
+      ),
+      _ToolItem(
+        '同主题并读',
+        '同一概念在不同著作里的段落',
+        Icons.library_books_outlined,
+        AppColors.ink700,
+        (_) => const ThemeReadingScreen(),
       ),
       _ToolItem(
         '写作训练',

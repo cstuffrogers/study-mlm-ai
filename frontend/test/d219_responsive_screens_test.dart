@@ -27,6 +27,9 @@ import 'package:marxism_reader/screens/analytics_dashboard.dart';
 import 'package:marxism_reader/screens/badge_screen.dart';
 import 'package:marxism_reader/screens/concept_graph_screen.dart';
 import 'package:marxism_reader/screens/chapter_guide_screen.dart';
+import 'package:marxism_reader/screens/cloze_screen.dart';
+import 'package:marxism_reader/screens/concept_dictionary_screen.dart';
+import 'package:marxism_reader/screens/daily_screen.dart';
 import 'package:marxism_reader/screens/chapter_test.dart';
 import 'package:marxism_reader/screens/data_backup_screen.dart';
 import 'package:marxism_reader/screens/dialogue_history_screen.dart';
@@ -34,12 +37,15 @@ import 'package:marxism_reader/screens/home_screen.dart';
 import 'package:marxism_reader/screens/legal_screen.dart';
 import 'package:marxism_reader/screens/llm_config_screen.dart';
 import 'package:marxism_reader/screens/notes_screen.dart';
+import 'package:marxism_reader/screens/plan_custom_screen.dart';
 import 'package:marxism_reader/screens/plan_screen.dart';
 import 'package:marxism_reader/screens/review_screen.dart';
 import 'package:marxism_reader/screens/profile_dashboard.dart';
 import 'package:marxism_reader/screens/route_map.dart';
 import 'package:marxism_reader/screens/search_screen.dart';
 import 'package:marxism_reader/screens/source_browser_screen.dart';
+import 'package:marxism_reader/screens/study_calendar_screen.dart';
+import 'package:marxism_reader/screens/theme_reading_screen.dart';
 import 'package:marxism_reader/screens/test_history_screen.dart';
 import 'package:marxism_reader/screens/timeline_screen.dart';
 import 'package:marxism_reader/screens/tools_screen.dart';
@@ -112,6 +118,12 @@ void main() {
     '全文搜索': () => const SearchScreen(),
     '写作训练': () => const WritingScreen(),
     '读书笔记': () => const NotesScreen(),
+    '每日一学': () => const DailyScreen(routeId: 'route_A'),
+    '学习日历': () => const StudyCalendarScreen(routeId: 'route_A'),
+    '概念词典': () => const ConceptDictionaryScreen(),
+    '记忆抽认卡': () => const ClozeScreen(),
+    '同主题并读': () => const ThemeReadingScreen(),
+    '自定义计划': () => const PlanCustomScreen(routeId: 'route_A'),
   };
 
   for (final screen in screens.entries) {

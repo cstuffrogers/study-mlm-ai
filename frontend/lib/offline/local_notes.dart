@@ -461,6 +461,90 @@ class LocalNotes {
         '-${two(t.hour)}${two(t.minute)}.md';
   }
 
+  /// 新建一条笔记（A4「错题转笔记」用）。
+  ///
+  /// 为什么不让界面直接拼 JSON：笔记是「按著作分键」存的，还带汇总索引，
+  /// 拼错了就是「写了但列表里没有」。统一走这里，索引一起更新。
+  ///
+  /// 锚点必须是**真实分片**（`chunkId`）；`para` 是这段文字在分片里的段落下标。
+  static Future<Map<String, dynamic>> addNote({
+    String work = '',
+    required String chunkId,
+    int para = 0,
+    required String note,
+    String tag = '',
+  }) async {
+    final text = note.trim();
+    final cid = chunkId.trim();
+    if (text.isEmpty) return const {'error': 'empty_note', 'saved': false};
+    if (cid.isEmpty) return const {'error': 'no_chunk', 'saved': false};
+    var w = work.trim();
+    if (w.isEmpty) {
+      await OfflineContent.ensureChunkForId(cid);
+      w = '${OfflineContent.chunk(cid)?['source'] ?? ''}'.trim();
+    }
+    if (w.isEmpty) return const {'error': 'no_work', 'saved': false};
+    SharedPreferences sp;
+    try {
+      sp = await SharedPreferences.getInstance();
+    } catch (_) {
+      return const {'error': 'no_storage', 'saved': false};
+    }
+    final key = LocalStoreKeys.reader(w, LocalStoreKeys.readerNotes);
+    List<dynamic> list;
+    final raw = sp.getString(key);
+    if (raw == null || raw.isEmpty) {
+      list = <dynamic>[];
+    } else {
+      try {
+        list = jsonDecode(raw) as List;
+      } catch (_) {
+        // 旧文档读坏了不整篇覆盖：新开一页写，坏数据留在原处可人工找回。
+        list = <dynamic>[];
+      }
+    }
+    list.add({
+      'p': para < 0 ? 0 : para,
+      'n': text,
+      'g': tag.trim(),
+      'c': 0,
+      't': DateTime.now().millisecondsSinceEpoch,
+      'ci': cid,
+    });
+    await sp.setString(key, jsonEncode(list));
+    await setWorkCount(w, list.length);
+    return {
+      'saved': true,
+      'work': w,
+      'chunk_id': cid,
+      'para': para < 0 ? 0 : para,
+      'note': text,
+      'tag': tag.trim(),
+    };
+  }
+
+  /// 在分片里找提到 [term] 的那一段的下标（找不到返回 0）。
+  ///
+  /// 用来给「错题转笔记」挑锚点：笔记要贴在**讲这个知识点的那段**旁边，
+  /// 贴在整段正文的第一行等于没贴。
+  static Future<int> paraIndexFor(String chunkId, String term) async {
+    final t = term.trim();
+    if (chunkId.isEmpty || t.isEmpty) return 0;
+    await OfflineContent.ensureChunkForId(chunkId);
+    final c = OfflineContent.chunk(chunkId);
+    if (c == null) return 0;
+    final parts = '${c['text'] ?? ''}'
+        .replaceAll('\r', '')
+        .split(RegExp(r'\n+'))
+        .map((s) => s.trim())
+        .where((s) => s.isNotEmpty)
+        .toList();
+    for (var i = 0; i < parts.length; i++) {
+      if (parts[i].contains(t)) return i;
+    }
+    return 0;
+  }
+
   /// 清掉所有笔记索引（笔记本体不动）。「本机数据」页重置时用。
   static Future<void> clearIndex() async {
     LocalDb.notesIndex = {};

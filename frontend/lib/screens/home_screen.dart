@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../offline/data_compat.dart';
+import '../offline/local_daily.dart';
 import '../services/sync_controller.dart';
 import '../services/badge_service_api.dart';
 import '../services/daily_reminder.dart';
@@ -24,6 +25,7 @@ import '../widgets/route_cards.dart';
 import '../widgets/sync_notice.dart';
 import 'analytics_dashboard.dart';
 import 'plan_screen.dart';
+import 'daily_screen.dart';
 import 'data_backup_screen.dart';
 import 'llm_config_screen.dart';
 import 'review_screen.dart';
@@ -52,6 +54,10 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _backupTsLoaded = false;
   /// 本机有没有值得备份的数据：一条都没有时不催备份（新装第一天不打扰）。
   bool _hasBackupWorthyData = false;
+  /// 今日原文（A3）：取不到就留空，首页不显示这一条，不塞占位文案。
+  String _dailyQuote = '';
+  String _dailyConcept = '';
+
   /// 点过「去备份」的时间戳（毫秒）；null = 没点过。
   /// 点过就不再弹横幅（直到下一个提醒周期）——「点了去备份提醒还在」是用户实报。
   int? _backupAckTs;
@@ -63,6 +69,7 @@ class _HomeScreenState extends State<HomeScreen> {
     _loadLastBackupTs();
     _loadDueReviews();
     _loadReminder();
+    _loadDaily();
     // 启动时合并离线暂存并拉取断点（断点续学）
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context.read<SyncController>().flush();
@@ -113,6 +120,22 @@ class _HomeScreenState extends State<HomeScreen> {
       final n = (r['count'] as num?)?.toInt() ?? 0;
       if (mounted) setState(() => _unseenBadges = n);
     } catch (_) {} // 提醒失败不阻断首页
+  }
+
+  /// 每日一学（A3）：今天的那条原文。按日期定种子，同一天重开还是同一条。
+  Future<void> _loadDaily() async {
+    try {
+      final d = await LocalDaily.today(routeId: 'route_A');
+      final q = (d['quote'] as Map?)?.cast<String, dynamic>();
+      if (q == null) return;
+      final quote = '${q['quote'] ?? ''}'.trim();
+      if (quote.isEmpty) return;
+      if (!mounted) return;
+      setState(() {
+        _dailyQuote = quote;
+        _dailyConcept = '${q['concept'] ?? ''}';
+      });
+    } catch (_) {} // 取不到就不显示，首页不因为这条报错
   }
 
   /// 今天的提醒（P3-14）：到期复习优先，其次才是「计划还没打卡」。
@@ -239,12 +262,91 @@ class _HomeScreenState extends State<HomeScreen> {
                           setState(() => _checkinReminder = null);
                         },
                       ),
+                    if (_dailyQuote.isNotEmpty)
+                      _DailyBar(
+                        quote: _dailyQuote,
+                        concept: _dailyConcept,
+                        onTap: () => _push(const DailyScreen()),
+                      ),
                     const Expanded(child: RouteCardsView()),
                   ],
                 ),
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 首页的「每日一学」条（A3）：一天一条原文，点进去看今天那道题。
+///
+/// 只在真取到原文时显示：取不到就整条不画，不用「暂无内容」占掉路线卡片的位置。
+class _DailyBar extends StatelessWidget {
+  final String quote;
+  final String concept;
+  final VoidCallback onTap;
+
+  const _DailyBar({
+    required this.quote,
+    required this.concept,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 8, 14, 0),
+      child: Material(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(12, 9, 10, 9),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: AppColors.line),
+            ),
+            child: Row(children: [
+              Container(
+                width: 30,
+                height: 30,
+                decoration: BoxDecoration(
+                  color: AppColors.brandSoft,
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(Icons.wb_sunny_outlined,
+                    size: 17, color: AppColors.brand),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      quote.length > 46 ? '${quote.substring(0, 46)}…' : quote,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          fontSize: 12, height: 1.4, color: AppColors.ink700),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      concept.isEmpty ? '每日一学 · 还有一道题' : '$concept · 每日一学',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          fontSize: 10.5, color: AppColors.ink400),
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(Icons.chevron_right, size: 18, color: AppColors.ink400),
+            ]),
+          ),
         ),
       ),
     );

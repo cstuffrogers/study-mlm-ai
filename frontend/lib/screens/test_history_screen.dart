@@ -1,7 +1,9 @@
 // 测试历史 / 错题本 — 逐题作答记录，可按错题过滤，展开看题面/答案/解析/溯源
 import 'package:flutter/material.dart';
 import '../offline/local_mastery.dart';
+import '../offline/local_notes.dart';
 import '../offline/local_quiz.dart';
+import '../offline/local_retry_queue.dart';
 import '../offline/offline_content.dart';
 import '../services/content_service_api.dart';
 import '../widgets/chunk_tag.dart';
@@ -30,6 +32,12 @@ class _TestHistoryScreenState extends State<TestHistoryScreen> {
   String? _error;
   final Set<String> _deleting = {};
 
+  /// 「明天再考我」队列：已挂上的题号，用来把按钮显示成「已排到明天」。
+  Set<String> _queued = const {};
+
+  /// 今天到期的待考数（A4）：错题本顶部提示，别让挂了就忘。
+  int _dueCount = 0;
+
   @override
   void initState() {
     super.initState();
@@ -44,7 +52,17 @@ class _TestHistoryScreenState extends State<TestHistoryScreen> {
       // 用户点进来又立刻返回时 State 已 dispose：await 回来必须先看 mounted，
       // 否则 setState 直接抛「called after dispose」。
       if (!mounted) return;
-      setState(() { _data = j; _loading = false; });
+      final queued = {
+        for (final r in LocalRetryQueue.rows()) '${r['item_id'] ?? ''}'
+      }..remove('');
+      final due = LocalRetryQueue.due(routeId: widget.routeId);
+      if (!mounted) return;
+      setState(() {
+        _data = j;
+        _loading = false;
+        _queued = queued;
+        _dueCount = (due['count'] as num?)?.toInt() ?? 0;
+      });
     } catch (e) {
       if (!mounted) return;
       setState(() { _error = '$e'; _loading = false; });
@@ -93,6 +111,7 @@ class _TestHistoryScreenState extends State<TestHistoryScreen> {
           _stat('正确率', total == 0 ? '—' : '${((total - wrong) / total * 100).toStringAsFixed(0)}%', AppColors.success),
         ]),
       ),
+      if (_dueCount > 0) _dueBanner(),
       Expanded(
         child: rows.isEmpty
             ? Center(child: Text(_onlyWrong ? '暂无错题，继续保持！' : '暂无作答记录',
@@ -286,6 +305,34 @@ class _TestHistoryScreenState extends State<TestHistoryScreen> {
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             ),
           ),
+        // A4：错题 → 复习的中间一步。立刻重做记的是短时记忆，隔一天再考才有用。
+        TextButton.icon(
+          onPressed: _queued.contains('${r['quiz_id'] ?? ''}')
+              ? null
+              : () => _queueTomorrow(r),
+          icon: const Icon(Icons.schedule_send_outlined, size: 18),
+          label: Text(_queued.contains('${r['quiz_id'] ?? ''}')
+              ? '已排到明天'
+              : '明天再考我'),
+          style: TextButton.styleFrom(
+            foregroundColor: AppColors.warning,
+            disabledForegroundColor: AppColors.ink400,
+            minimumSize: Size.zero,
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ),
+        ),
+        TextButton.icon(
+          onPressed: () => _noteFromWrong(r),
+          icon: const Icon(Icons.edit_note_rounded, size: 18),
+          label: const Text('记成笔记'),
+          style: TextButton.styleFrom(
+            foregroundColor: AppColors.ink700,
+            minimumSize: Size.zero,
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ),
+        ),
       ]),
     );
   }
@@ -312,6 +359,120 @@ class _TestHistoryScreenState extends State<TestHistoryScreen> {
     if (mounted) await _load();
   }
 
+
+  /// 「明天再考我」：挂进本机待考队列（同一题只挂一次）。
+  Future<void> _queueTomorrow(Map<String, dynamic> r) async {
+    final itemId = '${r['quiz_id'] ?? ''}'.trim();
+    if (itemId.isEmpty) return;
+    await LocalRetryQueue.add(
+      itemId,
+      sectionId: '${r['section_id'] ?? ''}',
+      routeId: widget.routeId,
+    );
+    if (!mounted) return;
+    setState(() => _queued = {..._queued, itemId});
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('已排到明天：明天打开错题本会在顶部提醒你')),
+    );
+  }
+
+  /// 错题转笔记：把题面、正解、解析写成一条笔记，锚在原文那一段。
+  ///
+  /// 没有真实出处的题不写（`LocalNotes.addNote` 会拒绝没有分片的写入），
+  /// 界面上如实提示，而不是造一个「来源」。
+  Future<void> _noteFromWrong(Map<String, dynamic> r) async {
+    final chunkId = '${r['source_chunk_id'] ?? ''}'.trim();
+    if (chunkId.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('这道题没有原文出处，不能记成笔记')),
+      );
+      return;
+    }
+    final node = OfflineContent.node('${r['node_id'] ?? ''}');
+    final term = '${node?['name'] ?? ''}'.trim();
+    final para = await LocalNotes.paraIndexFor(chunkId, term);
+    final buf = StringBuffer()
+      ..writeln('错题：${r['stem'] ?? ''}'.trim())
+      ..writeln('正解：${_answerText({'answer': r['answer_key'], 'options': r['options']})}');
+    final exp = '${r['explanation'] ?? ''}'.trim();
+    if (exp.isNotEmpty) buf.writeln('解析：$exp');
+    final saved = await LocalNotes.addNote(
+      chunkId: chunkId,
+      para: para,
+      note: buf.toString().trim(),
+      tag: '错题',
+    );
+    if (!mounted) return;
+    final ok = saved['saved'] == true;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(ok ? '已记入读书笔记（标签：错题）' : '没有记下这条笔记')),
+    );
+  }
+
+  /// 底部提示「今天到期 N 道」：点一下直接按章重练。
+  Widget _dueBanner() {
+    final due = LocalRetryQueue.due(routeId: widget.routeId);
+    final items = ((due['items'] as List?) ?? const [])
+        .whereType<Map>()
+        .map((e) => e.cast<String, dynamic>())
+        .toList();
+    final sectionId = items.isEmpty ? '' : '${items.first['section_id'] ?? ''}';
+    final ids = [
+      for (final e in items)
+        if (sectionId.isEmpty || '${e['section_id'] ?? ''}' == sectionId)
+          '${e['item_id'] ?? ''}'
+    ].where((e) => e.isNotEmpty).toList();
+    return Container(
+      margin: const EdgeInsets.fromLTRB(14, 0, 14, 6),
+      padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
+      decoration: BoxDecoration(
+        color: AppColors.brandSoft,
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        border: Border.all(color: AppColors.brand.withValues(alpha: 0.18)),
+      ),
+      child: Row(children: [
+        const Icon(Icons.schedule_send_outlined, size: 18, color: AppColors.brand),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            '「明天再考我」到期 $_dueCount 道',
+            style: const TextStyle(
+                fontSize: 12.5, color: AppColors.ink700, height: 1.4),
+          ),
+        ),
+        if (ids.isNotEmpty && sectionId.isNotEmpty)
+          TextButton(
+            onPressed: () => _retryDue(sectionId, ids),
+            style: TextButton.styleFrom(
+              foregroundColor: AppColors.brand,
+              minimumSize: Size.zero,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            child: const Text('开始'),
+          ),
+      ]),
+    );
+  }
+
+  Future<void> _retryDue(String sectionId, List<String> ids) async {
+    final sec = OfflineContent.sectionMeta(sectionId);
+    final title = '${sec?['title'] ?? ''}';
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ChapterTestScreen(
+          routeId: widget.routeId,
+          sectionId: sectionId,
+          sectionTitle: title.isEmpty ? sectionId : title,
+          retryItemIds: ids,
+        ),
+      ),
+    );
+    // 练过的题从队列里摘掉：再挂一次就是无限循环了。
+    await LocalRetryQueue.removeAll(ids);
+    if (mounted) await _load();
+  }
 
   /// 删除前先问「是否已掌握」：已掌握→删除记录（掌握度是累积信号，不因删记录回退）；
   /// 未掌握→提示先补学，并保留记录。

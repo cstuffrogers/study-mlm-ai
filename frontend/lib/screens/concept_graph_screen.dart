@@ -38,7 +38,10 @@ const _relationColors = <String, Color>{
 };
 
 class ConceptGraphScreen extends StatefulWidget {
-  const ConceptGraphScreen({super.key});
+  /// 打开就定位到某个概念（概念词典/每日一句等处跳进来用）。
+  /// 概念名对不上任何节点时按常规全图打开，不硬凑。
+  final String initialFocusName;
+  const ConceptGraphScreen({super.key, this.initialFocusName = ''});
 
   @override
   State<ConceptGraphScreen> createState() => _ConceptGraphScreenState();
@@ -68,7 +71,14 @@ class _ConceptGraphScreenState extends State<ConceptGraphScreen> {
   @override
   void initState() {
     super.initState();
-    _load();
+    _load().then((_) {
+      if (!mounted) return;
+      final want = widget.initialFocusName.trim();
+      if (want.isEmpty) return;
+      final node = LocalConcepts.byName(want);
+      if (node == null) return;
+      _locate('${node['id']}', '${node['name']}');
+    });
   }
 
   @override

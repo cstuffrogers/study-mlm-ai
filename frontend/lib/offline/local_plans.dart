@@ -143,6 +143,96 @@ class LocalPlans {
       exam = e;
       weeks = squeezeWeeks(weeks, DateTime.parse(start), DateTime.parse(e));
     }
+    return _install(
+      templateId: '${tpl['id']}',
+      title: '${tpl['title'] ?? ''}',
+      routeId: '${tpl['route_id'] ?? routeId}',
+      start: start,
+      exam: exam,
+      weeks: weeks,
+      replaceActive: replaceActive,
+    );
+  }
+
+  /// 自定义计划（B8）：用户自己挑著作、勾章节，再按每周几章排周。
+  ///
+  /// 三条硬口径（与模板排程、D245 同一条线）：
+  ///   · **顺序不动**：按传进来的顺序排周，不重排、不按章节号洗牌；
+  ///   · **不排空周**：最后一周只放剩下的章节，不会「一周没内容」；
+  ///   · **不重复章节**：同一章勾两次只留一次（去重保序）。
+  ///
+  /// 传了考试日期就按剩余天数压周（`squeezeWeeks`，与模板同一套算法）。
+  static Future<Map<String, dynamic>> createCustom({
+    required List<String> sectionIds,
+    String title = '',
+    String routeId = '',
+    String startDate = '',
+    String examDate = '',
+    int perWeek = 5,
+    bool replaceActive = false,
+  }) async {
+    await ensure();
+    final seen = <String>{};
+    final pickedIds = <String>[];
+    for (final raw in sectionIds) {
+      final sid = raw.trim();
+      if (sid.isEmpty || !seen.add(sid)) continue;
+      final meta = OfflineContent.sectionMeta(sid);
+      if (meta == null) continue; // 不认识的章节直接忽略，不塞进计划
+      if (routeId.isNotEmpty && '${meta['route_id'] ?? ''}' != routeId) continue;
+      pickedIds.add(sid);
+    }
+    if (pickedIds.isEmpty) {
+      return {'error': 'empty_sections', 'detail': '还没有勾选章节'};
+    }
+    final start = _isoDate(startDate.isEmpty ? today() : startDate);
+    if (start == null) {
+      return {'error': 'bad_date', 'detail': '开始日期格式不对'};
+    }
+    var exam = '';
+    if (examDate.isNotEmpty) {
+      final e = _isoDate(examDate);
+      if (e == null) {
+        return {'error': 'bad_date', 'detail': '考试日期格式不对'};
+      }
+      if (DateTime.parse(e).isBefore(DateTime.parse(start))) {
+        return {'error': 'bad_exam_date', 'detail': '考试日期不能早于开始日期'};
+      }
+      exam = e;
+    }
+    final per = perWeek.clamp(1, 14);
+    var weeks = <List<String>>[];
+    for (var i = 0; i < pickedIds.length; i += per) {
+      weeks.add(pickedIds.sublist(
+        i,
+        i + per > pickedIds.length ? pickedIds.length : i + per,
+      ));
+    }
+    if (exam.isNotEmpty) {
+      weeks = squeezeWeeks(weeks, DateTime.parse(start), DateTime.parse(exam));
+    }
+    final t = title.trim();
+    return _install(
+      templateId: '',
+      title: t.isEmpty ? '自定义计划' : t,
+      routeId: routeId.isEmpty ? LocalDb.routeId : routeId,
+      start: start,
+      exam: exam,
+      weeks: weeks,
+      replaceActive: replaceActive,
+    );
+  }
+
+  /// 落库（模板计划与自定义计划共用）。
+  static Future<Map<String, dynamic>> _install({
+    required String templateId,
+    required String title,
+    required String routeId,
+    required String start,
+    required String exam,
+    required List<List<String>> weeks,
+    bool replaceActive = false,
+  }) async {
     final cur = activeId;
     if (cur != null && planById(cur) != null) {
       if (!replaceActive) {
@@ -150,9 +240,10 @@ class LocalPlans {
       }
       planById(cur)!['status'] = 'paused';
     }
-    // 毫秒时间戳 + 自增序：同一毫秒内连建两个同模板计划不会撞 id，
+    // 毫秒时间戳 + 自增序：同一毫秒内连建两个计划不会撞 id，
     // 否则「换计划」会把新计划写成旧计划，进度直接串台。
-    final base = '${DateTime.now().millisecondsSinceEpoch}_$templateId';
+    final base = '${DateTime.now().millisecondsSinceEpoch}_'
+        '${templateId.isEmpty ? 'custom' : templateId}';
     var planId = base;
     var seq = 0;
     while (_items.containsKey(planId)) {
@@ -161,9 +252,9 @@ class LocalPlans {
     }
     final plan = <String, dynamic>{
       'plan_id': planId,
-      'template_id': '${tpl['id']}',
-      'title': '${tpl['title'] ?? ''}',
-      'route_id': '${tpl['route_id'] ?? routeId}',
+      'template_id': templateId,
+      'title': title,
+      'route_id': routeId,
       'start_date': start,
       'exam_date': exam,
       'weeks': weeks,

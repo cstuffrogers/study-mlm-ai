@@ -100,7 +100,8 @@ void main() {
 
   group('功能中心入口', () {
     testWidgets('不再有「学习路线」，其余入口保留', (t) async {
-      t.view.physicalSize = const Size(400 * 2, 1600 * 2);
+      // A/B 组新增 5 个入口：视口加高，末端入口才会被 ListView 构建
+      t.view.physicalSize = const Size(400 * 2, 2600 * 2);
       t.view.devicePixelRatio = 2.0;
       addTearDown(t.view.resetPhysicalSize);
       addTearDown(t.view.resetDevicePixelRatio);
