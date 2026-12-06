@@ -31,6 +31,9 @@ class LocalCalendar {
   /// 本地日键 `YYYY-MM-DD`（与 `LocalPlans.today()` 的字符串形状一致）。
   static String dayKey(DateTime t) => '${t.year}-${_two(t.month)}-${_two(t.day)}';
 
+  /// 记录时间戳的公共解析（年报复用，别在两处各写一套 `tryParse`）。
+  static DateTime? timestampOf(dynamic v) => _parseTime(v);
+
   static DateTime? _parseTime(dynamic v) {
     if (v is String && v.isNotEmpty) {
       final dt = DateTime.tryParse(v);
@@ -65,7 +68,8 @@ class LocalCalendar {
     DateTime? now,
   }) async {
     final at = now ?? DateTime.now();
-    final wk = weeks.clamp(4, 26);
+    // 上限 53 周：学习年报（A4）要用一年窗口；热力图自身仍默认 12 周。
+    final wk = weeks.clamp(4, 53);
     final today = _dayOf(at);
     final start = today.subtract(Duration(days: wk * 7 - 1));
 

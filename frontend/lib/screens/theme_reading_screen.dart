@@ -7,6 +7,12 @@
 //   · 只认概念名或原文别名在段落里真出现，命中不到整块不显示；
 //   · 每部著作最多 2 条，总共最多 12 条（再多就成检索结果列表了）；
 //   · 扫描范围是本机全部原文分片，扫不到就如实说「没有找到」。
+//
+// D258（A1「概念的年代」）：同一份结果可以换一种排法 —— 按年代。
+// 横切看「同一个词在几部书里怎么说」，纵切看「同一个词在 128 年里怎么说」。
+// 标题只说「提到它的原话」，**不说「定义演变」**：本机没有做义项标注，
+// 宣称语义学结论就是编。年代分档照 `works_timeline` 的 precision 如实写，
+// 未登记年代的著作单列在末尾「年代待考」，不硬塞年份（D8）。
 import 'package:flutter/material.dart';
 
 import '../offline/local_theme.dart';
@@ -28,6 +34,9 @@ class _ThemeReadingScreenState extends State<ThemeReadingScreen> {
       TextEditingController(text: widget.initialName);
   bool _loading = false;
   bool _done = false;
+
+  /// 查看方式：按著作摊开（默认）还是按年代排（A1）。
+  bool _byEra = false;
   Map<String, dynamic> _data = const {};
 
   @override
@@ -64,6 +73,18 @@ class _ThemeReadingScreenState extends State<ThemeReadingScreen> {
       .map((e) => (e as Map).cast<String, dynamic>())
       .toList();
 
+  Map<String, dynamic> get _eraData => LocalTheme.byEra(_data);
+
+  List<Map<String, dynamic>> get _eras =>
+      ((_eraData['eras'] as List?) ?? const [])
+          .map((e) => (e as Map).cast<String, dynamic>())
+          .toList();
+
+  List<Map<String, dynamic>> get _undated =>
+      ((_eraData['undated'] as List?) ?? const [])
+          .map((e) => (e as Map).cast<String, dynamic>())
+          .toList();
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -86,9 +107,30 @@ class _ThemeReadingScreenState extends State<ThemeReadingScreen> {
             else ...[
               _summary(),
               const SizedBox(height: 10),
-              for (final w in _works) ...[
-                _workBlock(w),
-                const SizedBox(height: 10),
+              _modeToggle(),
+              const SizedBox(height: 10),
+              if (!_byEra)
+                for (final w in _works) ...[
+                  _workBlock(w),
+                  const SizedBox(height: 10),
+                ]
+              else ...[
+                for (final era in _eras) ...[
+                  _eraBlock(
+                    label: '${era['label'] ?? ''}',
+                    works: ((era['works'] as List?) ?? const [])
+                        .map((e) => (e as Map).cast<String, dynamic>())
+                        .toList(),
+                  ),
+                  const SizedBox(height: 10),
+                ],
+                if (_undated.isNotEmpty)
+                  _eraBlock(
+                    label: '年代待考',
+                    works: _undated,
+                    undated: true,
+                  ),
+                _eraNote(),
               ],
             ],
           ],
@@ -197,6 +239,148 @@ class _ThemeReadingScreenState extends State<ThemeReadingScreen> {
       ]),
     );
   }
+
+  /// 按著作 / 按年代 二选一。
+  Widget _modeToggle() => Row(children: [
+        Expanded(
+          child: SegmentedButton<bool>(
+            showSelectedIcon: false,
+            style: ButtonStyle(
+              visualDensity: VisualDensity.compact,
+              textStyle: WidgetStateProperty.all(const TextStyle(fontSize: 12)),
+            ),
+            segments: const [
+              ButtonSegment(
+                value: false,
+                label: Text('按著作'),
+                icon: Icon(Icons.menu_book_rounded, size: 15),
+              ),
+              ButtonSegment(
+                value: true,
+                label: Text('按年代'),
+                icon: Icon(Icons.timeline_rounded, size: 15),
+              ),
+            ],
+            selected: {_byEra},
+            onSelectionChanged: (v) => setState(() => _byEra = v.first),
+          ),
+        ),
+      ]);
+
+  /// 一个年代的块：左边一列年代刻度，右边是那十年里提到这个概念的著作。
+  Widget _eraBlock({
+    required String label,
+    required List<Map<String, dynamic>> works,
+    bool undated = false,
+  }) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          width: 62,
+          child: Column(children: [
+            const SizedBox(height: 6),
+            Container(
+              width: 9,
+              height: 9,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: undated ? AppColors.ink400 : AppColors.brand,
+              ),
+            ),
+            Container(width: 1, height: 28, color: AppColors.line),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 10.5,
+                height: 1.3,
+                fontWeight: FontWeight.w600,
+                color: undated ? AppColors.ink400 : AppColors.ink700,
+              ),
+            ),
+          ]),
+        ),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Column(children: [
+            for (final w in works) ...[
+              _eraWorkBlock(w),
+              const SizedBox(height: 8),
+            ],
+          ]),
+        ),
+      ],
+    );
+  }
+
+  Widget _eraWorkBlock(Map<String, dynamic> w) {
+    final chunks = ((w['chunks'] as List?) ?? const [])
+        .map((e) => (e as Map).cast<String, dynamic>())
+        .toList();
+    final yearLabel = '${w['year_label'] ?? ''}';
+    return _card(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Expanded(
+            child: Text('${w['work'] ?? ''}',
+                style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.ink900)),
+          ),
+          if (yearLabel.isNotEmpty)
+            Text(yearLabel,
+                style: const TextStyle(fontSize: 11, color: AppColors.brand)),
+        ]),
+        const SizedBox(height: 6),
+        for (final c in chunks) ...[
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(10),
+            margin: const EdgeInsets.only(bottom: 8),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFBF7F5),
+              borderRadius: BorderRadius.circular(AppRadius.chip),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('「${c['quote'] ?? ''}」',
+                    style: const TextStyle(
+                        fontSize: 12.5, height: 1.75, color: AppColors.ink700)),
+                const SizedBox(height: 4),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton(
+                    onPressed: () => _openSource(w, c),
+                    style: TextButton.styleFrom(
+                      foregroundColor: AppColors.brand,
+                      minimumSize: Size.zero,
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 4),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    child: const Text('看原文', style: TextStyle(fontSize: 11.5)),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ]),
+    );
+  }
+
+  /// 年代视图的脚注：这句话必须写清楚，否则「按年代」会被读成「语义演变」。
+  Widget _eraNote() => Padding(
+        padding: const EdgeInsets.only(top: 2, bottom: 8),
+        child: Text(
+          '这里排的是「原著里提到这个词的原话」，按写作年代从早到晚。'
+          '同一个词在不同年代可能指的不是一回事，本页不做义项判断，'
+          '年代按资料登记的精确程度如实标注，未登记的排在最后「年代待考」。',
+          style: const TextStyle(fontSize: 11, height: 1.6, color: AppColors.ink400),
+        ),
+      );
 
   Widget _workBlock(Map<String, dynamic> w) {
     final chunks = ((w['chunks'] as List?) ?? const [])

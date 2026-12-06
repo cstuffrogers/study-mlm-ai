@@ -32,6 +32,9 @@ import 'package:marxism_reader/screens/chapter_test.dart';
 import 'package:marxism_reader/screens/data_backup_screen.dart';
 import 'package:marxism_reader/screens/dialogue_history_screen.dart';
 import 'package:marxism_reader/screens/home_screen.dart';
+import 'package:marxism_reader/screens/imitation_screen.dart';
+import 'package:marxism_reader/screens/origin_quiz_screen.dart';
+import 'package:marxism_reader/screens/year_review_screen.dart';
 import 'package:marxism_reader/screens/legal_screen.dart';
 import 'package:marxism_reader/screens/llm_config_screen.dart';
 import 'package:marxism_reader/screens/notes_screen.dart';
@@ -118,6 +121,9 @@ void main() {
     '概念词典': () => const ConceptDictionaryScreen(),
     '同主题并读': () => const ThemeReadingScreen(),
     '自定义计划': () => const PlanCustomScreen(routeId: 'route_A'),
+    '学着怎么说': () => const ImitationScreen(),
+    '这句在哪本书里': () => const OriginQuizScreen(),
+    '学习年报': () => const YearReviewScreen(routeId: 'route_A'),
   };
 
   for (final screen in screens.entries) {

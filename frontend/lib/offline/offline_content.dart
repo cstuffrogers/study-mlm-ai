@@ -388,6 +388,11 @@ class OfflineContent {
   static Future<void>? _writingLoading;
   static final Map<String, Map<String, dynamic>> _writingPromptById = {};
 
+  static Map<String, dynamic> _imitation = const {};
+  static bool _imitationReady = false;
+  static Future<void>? _imitationLoading;
+  static final Map<String, Map<String, dynamic>> _imitationById = {};
+
   static Map<String, dynamic> _planTemplates = const {};
   static bool _planReady = false;
   static Future<void>? _planLoading;
@@ -493,6 +498,26 @@ class OfflineContent {
     }();
   }
 
+  /// 仿写模板（A3）：例句全部来自真实分片，带 `chunk_id`，点得回原文。
+  static Future<void> ensureImitation() {
+    if (_imitationReady) return Future.value();
+    return _imitationLoading ??= () async {
+      final root = await _loadGrowth('imitation_patterns.json');
+      _imitation = root;
+      for (final p in _list(root['items'])) {
+        final id = p['id'] as String? ?? '';
+        if (id.isNotEmpty) _imitationById[id] = p;
+      }
+      _imitationReady = true;
+    }();
+  }
+
+  static bool get imitationAvailable => _imitationById.isNotEmpty;
+  static List<Map<String, dynamic>> get imitationPatterns =>
+      _list(_imitation['items']);
+  static Map<String, dynamic>? imitationPattern(String id) =>
+      _imitationById[id];
+
   static Map<String, dynamic> get writingAsset => _writing;
   static bool get writingAvailable => _writingPromptById.isNotEmpty;
   static List<Map<String, dynamic>> get writingPrompts =>
@@ -542,6 +567,10 @@ class OfflineContent {
     _writingReady = false;
     _writingLoading = null;
     _writingPromptById.clear();
+    _imitation = const {};
+    _imitationReady = false;
+    _imitationLoading = null;
+    _imitationById.clear();
     _planTemplates = const {};
     _planReady = false;
     _planLoading = null;

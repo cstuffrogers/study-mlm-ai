@@ -10,6 +10,7 @@
 //   · 每部著作最多取两条（`maxPerWork`），总条数有上限（`maxTotal`），
 //     否则「实践」这种词能扫出上百段，页面变成一锅粥。
 import 'local_concepts.dart';
+import 'local_timeline.dart';
 import 'offline_content.dart';
 
 class LocalTheme {
@@ -122,7 +123,12 @@ class LocalTheme {
         total++;
       }
       if (chunks.isEmpty) continue;
-      picked.add({'work': e.key, 'count': e.value.length, 'chunks': chunks});
+      picked.add({
+        'work': e.key,
+        'count': e.value.length,
+        'chunks': chunks,
+        ..._dated(e.key),
+      });
     }
     // 展示顺序按著作名，便于同一个人顺着读（热度只用来**选**哪几部）。
     picked.sort((a, b) => '${a['work']}'.compareTo('${b['work']}'));
@@ -133,6 +139,71 @@ class LocalTheme {
       'found': picked.isNotEmpty,
       'scanned': scanned,
       'works': picked,
+      'total': total,
+    };
+  }
+
+  // ------------------------------------------------------------ 按年代看（A1）
+  //
+  // 同一份并读结果，换成时间轴排：「阶级」这个词 1844 年怎么说、1872 年怎么说、
+  // 1972 年又怎么说。年代不猜：`works_timeline` 里 precision=unknown 的著作
+  // 一律进「年代待考」，不硬塞一个年份（D8 红线）。
+
+  /// 一部著作的年代信息（未登记时 year=null、label 空）。
+  static Map<String, dynamic> _dated(String work) {
+    final row = OfflineContent.timelineWork(work.trim());
+    final year = (row?['year_start'] as num?)?.toInt();
+    final label = LocalTimeline.yearLabelOf(work);
+    return {
+      'year': year,
+      'year_label': label,
+      'precision': row == null ? 'unknown' : '${row['precision'] ?? 'unknown'}',
+    };
+  }
+
+  /// 把 [paragraphs] 的结果按年代重排：`eras` 从早到晚，`undated` 收年代待考的。
+  ///
+  /// 每部著作仍最多两条（沿用 `maxPerWork`），全部合计仍受 `maxTotal` 约束 ——
+  /// 这一屏看的是「同一个词在不同年代的样子」，不是检索结果列表。
+  static Map<String, dynamic> byEra(Map<String, dynamic> data) {
+    final works = ((data['works'] as List?) ?? const [])
+        .map((e) => (e as Map).cast<String, dynamic>())
+        .toList();
+    final buckets = <int, List<Map<String, dynamic>>>{};
+    final undated = <Map<String, dynamic>>[];
+    var total = 0;
+    for (final w in works) {
+      final chunks = (w['chunks'] as List?) ?? const [];
+      final year = (w['year'] as num?)?.toInt();
+      if (year == null) {
+        undated.add(w);
+        total += chunks.length;
+        continue;
+      }
+      final left = maxTotal - total;
+      if (left <= 0) break;
+      final keep = chunks.take(left).toList();
+      if (keep.isEmpty) continue;
+      total += keep.length;
+      final entry = <String, dynamic>{...w, 'chunks': keep};
+      (buckets[(year ~/ 10) * 10] ??= <Map<String, dynamic>>[]).add(entry);
+    }
+    final decades = buckets.keys.toList()..sort();
+    final eras = <Map<String, dynamic>>[
+      for (final d in decades)
+        {
+          'decade': d,
+          'label': '$d 年代',
+          'works': buckets[d]!,
+        },
+    ];
+    return {
+      'name': data['name'] ?? '',
+      'aliases': data['aliases'] ?? const [],
+      'found': eras.isNotEmpty || undated.isNotEmpty,
+      'works': works,
+      'eras': eras,
+      'undated': undated,
       'total': total,
     };
   }

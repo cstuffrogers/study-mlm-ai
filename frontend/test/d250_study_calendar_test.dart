@@ -51,10 +51,10 @@ void main() {
       expect(days.last['level'], 0); // 今天没活动
     });
 
-    test('周数越界被夹到 [4, 26]', () async {
+    test('周数越界被夹到 [4, 53]（上限抬到一年，供学习年报用）', () async {
       final now = DateTime(2026, 5, 20);
       expect((await LocalCalendar.studyCalendar(route, weeks: 1, now: now))['weeks'], 4);
-      expect((await LocalCalendar.studyCalendar(route, weeks: 99, now: now))['weeks'], 26);
+      expect((await LocalCalendar.studyCalendar(route, weeks: 99, now: now))['weeks'], 53);
     });
 
     test('同一份数据两次算出的色阶完全一致（确定性）', () async {

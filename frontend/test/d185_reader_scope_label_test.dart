@@ -68,15 +68,19 @@ void main() {
   });
 
   group('更新日志', () {
-    test('全文搜索下线后，更新说明如实写明，且历史条目也不夸大成阅读器内搜索', () {
+    test('全文搜索下线那一版如实写明，且任何条目都不夸大成阅读器内搜索', () {
       // D256：全文搜索已整体下线（入口、检索资产、后端路由一并移除）。
-      // 用过这个功能的人会问「怎么没了」，所以最新一版说明必须写清楚下线。
+      // 用过这个功能的人会问「怎么没了」，所以**下线那一版**（1.7.2）的说明
+      // 必须写清楚。后续版本不必反复念同一个下线公告（那是读者可见的噪声），
+      // 但历史条目要一直留着这段说明 —— 所以按版本号定位，而不是取最新一条。
       final changelog = _src('lib/config/changelog.dart');
-      final first = changelog.indexOf("ChangelogEntry(");
-      expect(first, greaterThan(-1), reason: '更新日志里没有条目');
-      final head = changelog.substring(first, first + 1200);
-      expect(head, contains('全文搜索'),
-          reason: '最新一版更新说明应写明全文搜索已下线');
+      final at = changelog.indexOf("version: '1.7.2'");
+      expect(at, greaterThan(-1), reason: '更新日志里没有 1.7.2 那一版');
+      final start = changelog.lastIndexOf("ChangelogEntry(", at);
+      expect(start, greaterThan(-1));
+      final block = changelog.substring(start, at + 1200);
+      expect(block, contains('全文搜索'),
+          reason: '下线那一版的更新说明必须写明全文搜索已下线');
       // 阅读器画面里从来没有搜索框：任何一条更新说明都不许承诺它。
       for (final line in changelog.split(String.fromCharCode(10))) {
         expect(line.contains('阅读器内搜索') || line.contains('阅读器里搜索'),

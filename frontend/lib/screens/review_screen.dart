@@ -29,6 +29,7 @@ import '../theme/app_theme.dart';
 import '../widgets/anim.dart';
 import '../widgets/review_card.dart';
 import 'chapter_test.dart';
+import 'origin_quiz_screen.dart';
 import 'plan_screen.dart';
 import 'test_history_screen.dart';
 
@@ -149,6 +150,10 @@ class _ReviewScreenState extends State<ReviewScreen> {
                       const SizedBox(height: 12),
                       _allDone(),
                     ],
+                    // D259：正事做完了也有个「玩」的去处。不占功能中心名额，
+                    // 就挂在这一页末尾 —— 它是阅读的休息区，不是任务。
+                    const SizedBox(height: 12),
+                    _originQuizCard(),
                   ],
                 ),
               ),
@@ -211,6 +216,53 @@ class _ReviewScreenState extends State<ReviewScreen> {
                   fontSize: 12, height: 1.5, color: AppColors.ink500),
             ),
           ],
+        ],
+      ),
+    );
+  }
+
+  /// 「这句在哪本书里」入口：十句原话四选一，答完能点进去读那一段。
+  Widget _originQuizCard() {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        border: Border.all(color: AppColors.line),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.casino_outlined,
+                  size: 18, color: AppColors.brandDeep),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  '这句在哪本书里',
+                  style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.ink900),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            '十句原著原话，猜它出自哪部著作。答完能点进去读那一段，不排名、不上传。',
+            style: TextStyle(fontSize: 12, height: 1.5, color: AppColors.ink500),
+          ),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(
+              onPressed: () => Navigator.push(context,
+                  MaterialPageRoute(builder: (_) => const OriginQuizScreen())),
+              icon: const Icon(Icons.play_arrow_rounded, size: 18),
+              label: const Text('玩一轮', style: TextStyle(fontSize: 12.5)),
+            ),
+          ),
         ],
       ),
     );

@@ -433,6 +433,15 @@ def build_writing() -> int:
     return _dump(OUT / "writing_prompts.json", payload)
 
 
+def build_imitation() -> int:
+    """真实论证句式的仿写模板（A3）：例句全部带 chunk_id，找不到就不出该句式。"""
+    from content import imitation_patterns as im
+
+    payload = {"version": 1, "items": im.pattern_list()}
+    assert_reader_copy_clean([("imitation_patterns.json", payload)])
+    return _dump(OUT / "imitation_patterns.json", payload)
+
+
 def main() -> None:
     t0 = time.perf_counter()
     print("[1/6] meta ...")
@@ -465,6 +474,7 @@ def main() -> None:
     print("[10/12] plan templates / writing prompts ...")
     size_plans = build_plan_templates()
     size_writing = build_writing()
+    size_imitation = build_imitation()
 
     manifest = {
         "version": 1,
@@ -483,9 +493,11 @@ def main() -> None:
             "works_timeline": size_timeline,
             "plan_templates": size_plans,
             "writing_prompts": size_writing,
+            "imitation_patterns": size_imitation,
             "total": (size_meta + size_sections + size_quiz + size_chunks
                       + size_knowledge + size_index + size_concepts
-                      + size_timeline + size_plans + size_writing),
+                      + size_timeline + size_plans + size_writing
+                      + size_imitation),
         },
     }
     _dump(OUT / "manifest.json", manifest)

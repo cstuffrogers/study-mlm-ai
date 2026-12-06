@@ -11,6 +11,7 @@ import 'package:flutter/material.dart';
 import '../offline/local_writing.dart';
 import '../theme/app_theme.dart';
 import '../widgets/anim.dart';
+import 'imitation_screen.dart';
 import 'source_browser_screen.dart';
 
 class WritingScreen extends StatefulWidget {
@@ -63,6 +64,8 @@ class _WritingScreenState extends State<WritingScreen> {
                       padding: const EdgeInsets.fromLTRB(14, 14, 14, 28),
                       children: [
                         _intro(),
+                        const SizedBox(height: 12),
+                        _imitationEntry(),
                         const SizedBox(height: 14),
                         if (prompts.isEmpty)
                           const Padding(
@@ -102,6 +105,57 @@ class _WritingScreenState extends State<WritingScreen> {
         '每题都写明「必须走到的几步」和立场红线。批改只看你有没有真的把这几步走完——'
         '不是看你写得像不像课本，也不奖励堆术语。',
         style: TextStyle(fontSize: 12.5, height: 1.65, color: AppColors.ink700),
+      ),
+    );
+  }
+
+  /// 「学着怎么说」（A3）：写作页有题目让你写整篇，这里只练一句的骨架。
+  Widget _imitationEntry() {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Material(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: () => Navigator.push(context,
+              MaterialPageRoute(builder: (_) => const ImitationScreen())),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 6),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Icon(Icons.format_quote_rounded,
+                        size: 18, color: AppColors.brand),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        '学着怎么说',
+                        style: const TextStyle(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.ink900,
+                        ),
+                      ),
+                    ),
+                    const Icon(Icons.chevron_right_rounded,
+                        size: 20, color: AppColors.ink400),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                const Text(
+                  '每一条先给一句原著原话，再拆出它的骨架，请你用同一个骨架写一句自己的话。'
+                  '只练结构，不评思想深度。',
+                  style: TextStyle(
+                      fontSize: 12, height: 1.6, color: AppColors.ink500),
+                ),
+                const SizedBox(height: 6),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

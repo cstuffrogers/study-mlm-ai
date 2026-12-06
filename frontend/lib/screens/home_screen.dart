@@ -232,10 +232,10 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                       ],
                     ),
-                    if (_dueReviews > 0 ||
-                        _retryDue > 0 ||
-                        _checkinReminder != null)
-                      _TodayBar(
+                    // D257：今天是首页的常驻入口。以前只有「有到期/错题/待打卡」
+                    // 时才冒出这条，等于新用户或当天做完的人找不到「今日」页；
+                    // 现在永远在，没有待办时如实写「今天没有待办」。
+                    _TodayBar(
                         due: _dueReviews,
                         retry: _retryDue,
                         checkin: _checkinReminder,
@@ -288,6 +288,7 @@ class _TodayBar extends StatelessWidget {
       if (retry > 0) '错题 $retry 道',
       if (checkin != null) '计划待打卡',
     ];
+    if (parts.isEmpty) return '今天没有待办';
     return parts.join(' · ');
   }
 

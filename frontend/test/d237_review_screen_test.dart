@@ -253,9 +253,12 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('没有到期的东西时首页不加条', (tester) async {
+    testWidgets('没有待办时今日条仍在，如实写「今天没有待办」', (tester) async {
+      // D257：以前只有有到期项才冒出这一条，新用户和当天做完的人都找不到今日页。
+      // 现在常驻，没有待办就如实写一句。
       await pumpHome(tester);
-      expect(find.textContaining('今日 ·'), findsNothing);
+      expect(find.text('今日 · 今天没有待办'), findsOneWidget);
+      expect(find.text('去看看'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 

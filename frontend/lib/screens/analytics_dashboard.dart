@@ -13,6 +13,7 @@ import '../widgets/motivation_banner.dart';
 import '../widgets/anim.dart';
 import 'chapter_test.dart';
 import '../theme/app_theme.dart';
+import 'year_review_screen.dart';
 
 const _dimLabels = {
   'materialism': '唯物论',
@@ -284,10 +285,37 @@ class _AnalyticsDashboardScreenState extends State<AnalyticsDashboardScreen> {
         ),
         const SizedBox(height: 12),
         AnimatedEntrance(delayMs: 260, child: _fitCard()),
+        const SizedBox(height: 12),
+        AnimatedEntrance(delayMs: 300, child: _yearReviewCard()),
         const SizedBox(height: 24),
         _dataManageCard(),
       ],
     );
+  }
+
+  /// 学习年报（A4）：把这一年已经发生的事数一遍，不新增功能中心入口。
+  Widget _yearReviewCard() {
+    return _sectionCard('这一年', [
+      const Text(
+        '把这段时间的学习摊开看：学了多少天、最长连续多少天、做了多少题、'
+        '写下多少笔记、掌握到哪一步。数字全部来自本机记录，不做估算。',
+        style: TextStyle(fontSize: 12, height: 1.6, color: AppColors.ink500),
+      ),
+      const SizedBox(height: 12),
+      Align(
+        alignment: Alignment.centerRight,
+        child: FilledButton.tonalIcon(
+          onPressed: () => Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => YearReviewScreen(routeId: widget.routeId),
+            ),
+          ),
+          icon: const Icon(Icons.auto_awesome_outlined, size: 18),
+          label: const Text('查看学习年报', style: TextStyle(fontSize: 12.5)),
+        ),
+      ),
+    ]);
   }
 
   /// 数据管理：本机数据清除入口（使用说明里承诺的「应用内可重置进度」）。
