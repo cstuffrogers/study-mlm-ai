@@ -29,9 +29,10 @@ class ReviewApi {
   }
 
   /// 交错复习队列（P2-⑤）
-  Future<List<ReviewItem>> interleaved({String routeId = 'route_A', String userId = kDemoUserId, int n = 8}) async {
+  /// [fresh] 同 [due]：今日页与首页汇总都要「此刻」的数，不吃 30s 缓存。
+  Future<List<ReviewItem>> interleaved({String routeId = 'route_A', String userId = kDemoUserId, int n = 8, bool fresh = false}) async {
     final j = await ApiClient.get('/api/review/interleaved',
-        query: {'route_id': routeId, 'user_id': userId, 'n': '$n'});
+        query: {'route_id': routeId, 'user_id': userId, 'n': '$n'}, fresh: fresh);
     return ((j['items'] as List?) ?? const [])
         .map((e) => ReviewItem.fromJson(e as Map<String, dynamic>))
         .toList();

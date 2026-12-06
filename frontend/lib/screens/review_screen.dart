@@ -1,22 +1,36 @@
-// 今日复习（D237）—— 把已经算好的到期队列做成功能入口。
+// 今日（D237 建页，D255 收敛）—— 一页放「今天该做的几件事」。
 //
-// 为什么必须有这一页：间隔复习的算法（`LocalMastery.dueReviews()` 与后端
-// `review_service.due_reviews()`）一直在跑，但此前只作为「学习分析 → 记忆与复习」
-// 里的一个数字影响健康度，用户**看不到今天该复习什么** —— 等于 SRS 没做成功能。
+// 为什么收敛：同一份到期队列以前在五个地方各显一遍（首页条、路线图复习卡、
+// 本页、学习日历、学习分析），其中首页条与路线图卡与本页语义完全一样，只是
+// 样式不同；用户看到「今日复习 / 每日一学 / 该复习了·抗遗忘」三个说法，自然
+// 觉得功能重叠（用户实报）。现在：
+//  · 队列的**渲染**只剩这一页：直接把 `ReviewCard` 嵌进来，不再另写一套行样式
+//    （以前本页自己画卡片、路线图又画一套，两处各自维护 `_done` 状态）；
+//  · 首页与路线图只留**一行汇总**，点进来永远是这一页；
+//  · 错题重练（题目级，`LocalRetryQueue`）与计划打卡也放进来，一页看全，
+//    但它们各有各的去处（错题本 / 计划页），不与 SRS 队列混池。
 //
 // 口径（与后端同源，不另造一套）：
-//  · 队列顺序完全交给 `dueReviews()`（风险降序 → node_id 升序），本页不再排序；
+//  · 到期顺序完全交给 `dueReviews()`（风险降序 → node_id 升序），本页不再排序；
 //  · 自评三档：记得 / 有点模糊 / 想不起来 → correctRatio 1.0 / 0.6 / 0.2，
 //    交给 `LocalMastery.applyReview()` 回写稳定性与下次复习时间；
 //  · 没有掌握记录的知识点**不进队列**（`applyReview` 也不凭空建档），
 //    所以空态是「今天没有到期的复习」，而不是「你还没学」；
-//  · 复习完立刻显示「再复习一次 / 回学习」两个出口，不自动退出页面。
+//  · 三处计数都用 `fresh: true` 读，自评或重练完立刻重读，回首页也重读 ——
+//    以前只有本页跳过 30s 缓存，复习完回首页数字还是旧的。
 import 'package:flutter/material.dart';
 
 import '../models/learning_models.dart';
+import '../offline/local_retry_queue.dart';
+import '../offline/offline_content.dart';
+import '../services/daily_reminder.dart';
 import '../services/review_service_api.dart';
 import '../theme/app_theme.dart';
 import '../widgets/anim.dart';
+import '../widgets/review_card.dart';
+import 'chapter_test.dart';
+import 'plan_screen.dart';
+import 'test_history_screen.dart';
 
 class ReviewScreen extends StatefulWidget {
   final String routeId;
@@ -28,9 +42,11 @@ class ReviewScreen extends StatefulWidget {
 
 class _ReviewScreenState extends State<ReviewScreen> {
   bool _loading = true;
-  bool _busy = false;
   List<ReviewItem> _items = const [];
-  int _reviewed = 0;
+  /// 错题队列里今天到期的题数（题目级，不进 SRS 队列）。
+  int _retryCount = 0;
+  /// 今天还没打卡的计划（null = 无计划 / 已打卡 / 今天不想被提醒）。
+  Map<String, dynamic>? _checkin;
 
   @override
   void initState() {
@@ -39,72 +55,63 @@ class _ReviewScreenState extends State<ReviewScreen> {
   }
 
   Future<void> _load() async {
-    List<ReviewItem> items;
+    // 三个来源各读各的：任一读失败不清空其它两块，最坏是那一块不刷新。
+    List<ReviewItem> items = _items;
     try {
-      items = await ReviewApi().due(routeId: widget.routeId, fresh: true);
+      final due = await ReviewApi().due(routeId: widget.routeId, fresh: true);
+      final cons = await ReviewApi()
+          .interleaved(routeId: widget.routeId, fresh: true)
+          .then((list) => list.where((e) => e.kind == 'interleave').toList())
+          .catchError((_) => const <ReviewItem>[]);
+      items = [...due, ...cons];
     } catch (_) {
-      // 队列读不出来不清空已有内容：最坏是不刷新，不能显示成「没有待复习」
-      items = _items;
+      // 队列读不出来保留旧内容：不能显示成「没有待复习」。
+    }
+    final retry = LocalRetryQueue.due(routeId: widget.routeId);
+    Map<String, dynamic>? checkin;
+    try {
+      checkin = await DailyReminder.checkinPending(routeId: widget.routeId);
+    } catch (_) {
+      checkin = null;
     }
     if (!mounted) return;
     setState(() {
       _items = items;
+      _retryCount = (retry['count'] as num?)?.toInt() ?? 0;
+      _checkin = checkin;
       _loading = false;
     });
   }
 
-  Future<void> _rate(ReviewItem item, double ratio) async {
-    if (_busy) return;
-    setState(() => _busy = true);
-    var applied = false;
-    var message = '';
-    try {
-      final r = await ReviewApi().submit(
-        nodeId: item.nodeId,
-        correctRatio: ratio,
-        routeId: widget.routeId,
-      );
-      applied = r['applied'] == true;
-      message = '${r['reason'] ?? ''}';
-    } catch (_) {
-      applied = false;
-      message = '没记住这次结果，稍后再试';
-    }
-    if (!mounted) return;
-    setState(() {
-      _busy = false;
-      if (applied) {
-        _reviewed += 1;
-        _items = _items.where((x) => x.nodeId != item.nodeId).toList();
-      }
+  Future<Map<String, dynamic>?> _onReview(String nodeId, double ratio) async {
+    // 不吞异常：失败时由 ReviewCard 向用户明说「记录失败」并保留条目。
+    return ReviewApi()
+        .submit(nodeId: nodeId, correctRatio: ratio, routeId: widget.routeId);
+  }
+
+  /// 「去做巩固题」：进该知识点所在章节的**试题**（与卡片同一个回调口径）。
+  void _practice(ReviewItem it) {
+    if (it.sectionId.isEmpty) return;
+    final meta = OfflineContent.sectionMeta(it.sectionId);
+    final title = '${meta?['title'] ?? ''}'.trim();
+    Navigator.push<bool>(context, MaterialPageRoute(
+        builder: (_) => ChapterTestScreen(
+            routeId: widget.routeId,
+            sectionId: it.sectionId,
+            sectionTitle: title.isEmpty ? '章节' : title))).then((back) {
+      if (back == true && mounted) _load();
     });
-    _snack(applied
-        ? (ratio >= 0.8 ? '已记录：记得。下次复习时间已后移' : '已记录：还需要再看一遍')
-        : (message.isEmpty ? '没有记下这次结果' : message));
   }
 
-  void _snack(String text) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(
-        content: Text(text),
-        duration: const Duration(seconds: 2),
-      ));
-  }
-
-  String _levelLabel(double score) {
-    if (score >= 0.85) return '已掌握';
-    if (score >= 0.6) return '基本掌握';
-    if (score >= 0.35) return '刚起步';
-    return '薄弱';
-  }
+  int get _dueCount => _items.where((e) => e.kind != 'interleave').length;
+  int get _consCount => _items.length - _dueCount;
+  bool get _allClear => _items.isEmpty && _retryCount == 0 && _checkin == null;
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('今日复习'),
+        title: const Text('今日'),
         actions: [
           IconButton(
             tooltip: '刷新队列',
@@ -122,11 +129,25 @@ class _ReviewScreenState extends State<ReviewScreen> {
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
                   children: [
                     _summary(),
-                    const SizedBox(height: 12),
-                    if (_items.isEmpty) _empty() else ..._cards(),
-                    if (_reviewed > 0) ...[
-                      const SizedBox(height: 8),
-                      _doneNote(),
+                    if (_items.isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      ReviewCard(
+                        items: _items,
+                        onReview: _onReview,
+                        onPractice: _practice,
+                      ),
+                    ],
+                    if (_retryCount > 0) ...[
+                      const SizedBox(height: 12),
+                      _retryCard(),
+                    ],
+                    if (_checkin != null) ...[
+                      const SizedBox(height: 12),
+                      _checkinCard(),
+                    ],
+                    if (_allClear) ...[
+                      const SizedBox(height: 12),
+                      _allDone(),
                     ],
                   ],
                 ),
@@ -136,8 +157,13 @@ class _ReviewScreenState extends State<ReviewScreen> {
   }
 
   Widget _summary() {
-    final n = _items.length;
+    final n = _dueCount;
     final minutes = (n * 0.5).ceil();
+    final facts = <String>[
+      if (_consCount > 0) '另有 $_consCount 个知识点建议巩固',
+      if (_retryCount > 0) '错题 $_retryCount 道',
+      if (_checkin != null) '计划待打卡',
+    ];
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -150,7 +176,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
         children: [
           Row(
             children: [
-              const Icon(Icons.event_repeat_rounded,
+              const Icon(Icons.event_available_rounded,
                   size: 18, color: AppColors.brand),
               const SizedBox(width: 8),
               Expanded(
@@ -177,25 +203,22 @@ class _ReviewScreenState extends State<ReviewScreen> {
             style: const TextStyle(
                 fontSize: 12, height: 1.5, color: AppColors.ink700),
           ),
+          if (facts.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(
+              facts.join(' · '),
+              style: const TextStyle(
+                  fontSize: 12, height: 1.5, color: AppColors.ink500),
+            ),
+          ],
         ],
       ),
     );
   }
 
-  List<Widget> _cards() {
-    return [
-      for (final item in _items) ...[
-        _card(item),
-        const SizedBox(height: 10),
-      ],
-    ];
-  }
-
-  Widget _card(ReviewItem item) {
-    final keep = (item.retention * 100).round();
-    final days = item.elapsedDays.toStringAsFixed(item.elapsedDays < 10 ? 1 : 0);
+  Widget _retryCard() {
     return Container(
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(AppRadius.card),
@@ -206,55 +229,104 @@ class _ReviewScreenState extends State<ReviewScreen> {
         children: [
           Row(
             children: [
+              const Icon(Icons.replay_circle_filled_outlined,
+                  size: 18, color: AppColors.info),
+              const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  item.name,
+                  '错题重练 $_retryCount 道',
                   style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.ink900,
-                  ),
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.ink900),
                 ),
               ),
-              _pill('${_levelLabel(item.score)} · 掌握 ${(item.score * 100).round()}%'),
+            ],
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            '这些是你在错题本里挂到今天的题。重练在错题本里按章开始，'
+            '不混进上面的复习队列。',
+            style: TextStyle(
+                fontSize: 12, height: 1.5, color: AppColors.ink700),
+          ),
+          const SizedBox(height: 10),
+          Align(
+            alignment: Alignment.centerRight,
+            child: FilledButton.tonal(
+              onPressed: () async {
+                await Navigator.push(context, MaterialPageRoute(
+                    builder: (_) =>
+                        TestHistoryScreen(routeId: widget.routeId, onlyWrongDefault: true)));
+                if (mounted) _load();
+              },
+              child: const Text('去错题本重练'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _checkinCard() {
+    final title = '${_checkin!['title'] ?? ''}';
+    final streak = (_checkin!['streak'] as num?)?.toInt() ?? 0;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        border: Border.all(color: AppColors.line),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.event_available, size: 18, color: AppColors.success),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  title.isEmpty ? '计划待打卡' : '计划待打卡 · $title',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.ink900),
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 6),
           Text(
-            '距上次复习 $days 天 · 记忆保持约 $keep%',
-            style: const TextStyle(fontSize: 12, color: AppColors.ink500),
+            streak > 0 ? '已经连续 $streak 天。' : '今天还没打卡。',
+            style: const TextStyle(
+                fontSize: 12, height: 1.5, color: AppColors.ink700),
           ),
           const SizedBox(height: 10),
           Row(
             children: [
               Expanded(
-                child: _rateButton(
-                  item,
-                  '记得',
-                  Icons.check_circle_outline_rounded,
-                  1.0,
-                  AppColors.success,
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton(
+                    onPressed: () async {
+                      await DailyReminder.muteToday();
+                      if (mounted) setState(() => _checkin = null);
+                    },
+                    child: const Text('今天不再提醒'),
+                  ),
                 ),
               ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _rateButton(
-                  item,
-                  '有点模糊',
-                  Icons.help_outline_rounded,
-                  0.6,
-                  AppColors.warning,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _rateButton(
-                  item,
-                  '想不起来',
-                  Icons.refresh_rounded,
-                  0.2,
-                  AppColors.ink500,
-                ),
+              const SizedBox(width: 6),
+              FilledButton(
+                onPressed: () async {
+                  await Navigator.push(context, MaterialPageRoute(
+                      builder: (_) => PlanScreen(routeId: widget.routeId)));
+                  if (mounted) _load();
+                },
+                child: const Text('去打卡'),
               ),
             ],
           ),
@@ -263,38 +335,9 @@ class _ReviewScreenState extends State<ReviewScreen> {
     );
   }
 
-  Widget _rateButton(
-      ReviewItem item, String label, IconData icon, double ratio, Color color) {
-    return SizedBox(
-      height: 34,
-      child: OutlinedButton.icon(
-        onPressed: _busy ? null : () => _rate(item, ratio),
-        icon: Icon(icon, size: 15, color: color),
-        label: Text(label, style: TextStyle(fontSize: 12, color: color)),
-        style: OutlinedButton.styleFrom(
-          padding: const EdgeInsets.symmetric(horizontal: 4),
-          side: BorderSide(color: color.withValues(alpha: 0.45)),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppRadius.chip),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _pill(String text) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-        decoration: BoxDecoration(
-          color: AppColors.brandSoft,
-          borderRadius: BorderRadius.circular(AppRadius.chip),
-        ),
-        child: Text(text,
-            style: const TextStyle(fontSize: 11, color: AppColors.brand)),
-      );
-
-  Widget _empty() {
+  Widget _allDone() {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 28),
+      padding: const EdgeInsets.fromLTRB(14, 16, 14, 12),
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(AppRadius.card),
@@ -302,64 +345,22 @@ class _ReviewScreenState extends State<ReviewScreen> {
       ),
       child: Column(
         children: [
-          const Icon(Icons.done_all_rounded,
-              size: 34, color: AppColors.success),
-          const SizedBox(height: 10),
-          Text(
-            _reviewed > 0 ? '这一轮复习完成了' : '今天没有到期的复习',
-            style: const TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w600,
-              color: AppColors.ink900,
-            ),
+          const Text(
+            '今天没有非做不可的事',
+            style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+                color: AppColors.ink900),
           ),
           const SizedBox(height: 6),
-          Text(
-            _reviewed > 0
-                ? '已复习 $_reviewed 个知识点，下次到期时会自动排进来。'
-                : '学过、并且掌握度在 0.2 以上的知识点，按记忆曲线到期后会自动排进这里。',
+          const Text(
+            '想再练一遍可以刷新队列；学新内容从路线图进。',
             textAlign: TextAlign.center,
-            style: const TextStyle(
+            style: TextStyle(
                 fontSize: 12, height: 1.5, color: AppColors.ink500),
           ),
-          const SizedBox(height: 14),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              OutlinedButton(
-                onPressed: _load,
-                child: const Text('刷新队列'),
-              ),
-              const SizedBox(width: 10),
-              FilledButton(
-                onPressed: () => Navigator.of(context).maybePop(),
-                child: const Text('回学习'),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _doneNote() {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        color: AppColors.goldSoft,
-        borderRadius: BorderRadius.circular(AppRadius.chip),
-      ),
-      child: Row(
-        children: [
-          const Icon(Icons.emoji_events_outlined,
-              size: 16, color: AppColors.gold),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              '本轮已记下 $_reviewed 次复习，打卡与勋章会一起更新。',
-              style: const TextStyle(fontSize: 12, color: AppColors.ink700),
-            ),
-          ),
+          const SizedBox(height: 8),
+          TextButton(onPressed: _load, child: const Text('刷新队列')),
         ],
       ),
     );

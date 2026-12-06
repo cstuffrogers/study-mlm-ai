@@ -10,7 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../offline/data_compat.dart';
-import '../offline/local_daily.dart';
+import '../offline/local_retry_queue.dart';
 import '../services/sync_controller.dart';
 import '../services/badge_service_api.dart';
 import '../services/daily_reminder.dart';
@@ -24,8 +24,6 @@ import '../widgets/guide_dialog.dart';
 import '../widgets/route_cards.dart';
 import '../widgets/sync_notice.dart';
 import 'analytics_dashboard.dart';
-import 'plan_screen.dart';
-import 'daily_screen.dart';
 import 'data_backup_screen.dart';
 import 'llm_config_screen.dart';
 import 'review_screen.dart';
@@ -41,11 +39,14 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   int _unseenBadges = 0;
-  /// 今天到期该复习的知识点数（0 = 不显示首页复习条）。
+  /// 今天到期该复习的知识点数（0 = 不算这一项）。
   /// 读失败一律当 0：首页不因为复习服务出错而报错或多出提示。
   int _dueReviews = 0;
 
-  /// 今天该打卡的提醒（有到期复习时让位给复习条，一次只说一件事）。
+  /// 错题队列里今天到期的题数（A4，题目级，不进 SRS 队列）。
+  int _retryDue = 0;
+
+  /// 今天的计划还没打卡时的那条（含标题与连续天数）；null = 不用管。
   Map<String, dynamic>? _checkinReminder;
   /// 上次备份时间戳（毫秒）；null = 从未备份。
   int? _lastBackupTs;
@@ -54,9 +55,6 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _backupTsLoaded = false;
   /// 本机有没有值得备份的数据：一条都没有时不催备份（新装第一天不打扰）。
   bool _hasBackupWorthyData = false;
-  /// 今日原文（A3）：取不到就留空，首页不显示这一条，不塞占位文案。
-  String _dailyQuote = '';
-  String _dailyConcept = '';
 
   /// 点过「去备份」的时间戳（毫秒）；null = 没点过。
   /// 点过就不再弹横幅（直到下一个提醒周期）——「点了去备份提醒还在」是用户实报。
@@ -67,9 +65,7 @@ class _HomeScreenState extends State<HomeScreen> {
     super.initState();
     _loadUnseenBadges();
     _loadLastBackupTs();
-    _loadDueReviews();
-    _loadReminder();
-    _loadDaily();
+    _loadToday();
     // 启动时合并离线暂存并拉取断点（断点续学）
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context.read<SyncController>().flush();
@@ -122,37 +118,33 @@ class _HomeScreenState extends State<HomeScreen> {
     } catch (_) {} // 提醒失败不阻断首页
   }
 
-  /// 每日一学（A3）：今天的那条原文。按日期定种子，同一天重开还是同一条。
-  Future<void> _loadDaily() async {
+  /// 读今天的三件事（D255）：到期复习 / 错题重练 / 计划打卡。
+  ///
+  /// 三个数各有各的来源（SRS 队列 / 错题队列 / 计划进度），但首页只画一条汇总，
+  /// 出口也只有一个「今日」页 —— 以前三条并排 + 路线图一张复习卡，同一份到期
+  /// 队列在五个地方各显一遍，看着就像功能重复（用户实报）。
+  ///
+  /// 三处都 `fresh: true` 读：自评完回首页数字必须是新的（以前首页吃 30s 缓存）。
+  Future<void> _loadToday() async {
+    var due = _dueReviews;
+    var retry = _retryDue;
+    Map<String, dynamic>? checkin;
     try {
-      final d = await LocalDaily.today(routeId: 'route_A');
-      final q = (d['quote'] as Map?)?.cast<String, dynamic>();
-      if (q == null) return;
-      final quote = '${q['quote'] ?? ''}'.trim();
-      if (quote.isEmpty) return;
-      if (!mounted) return;
-      setState(() {
-        _dailyQuote = quote;
-        _dailyConcept = '${q['concept'] ?? ''}';
-      });
-    } catch (_) {} // 取不到就不显示，首页不因为这条报错
-  }
-
-  /// 今天的提醒（P3-14）：到期复习优先，其次才是「计划还没打卡」。
-  Future<void> _loadReminder() async {
-    try {
-      final r = await DailyReminder.today(routeId: 'route_A');
-      if (!mounted) return;
-      setState(() => _checkinReminder = r?['kind'] == 'checkin' ? r : null);
-    } catch (_) {} // 提醒算不出来不阻挡首页
-  }
-
-  /// 取到期复习数量：只有 > 0 才在首页加一行入口。
-  Future<void> _loadDueReviews() async {
-    try {
-      final items = await ReviewApi().due();
-      if (mounted) setState(() => _dueReviews = items.length);
+      final items = await ReviewApi().due(fresh: true);
+      due = items.length;
     } catch (_) {} // 复习服务不可用不影响首页
+    try {
+      retry = (LocalRetryQueue.due(routeId: 'route_A')['count'] as num?)?.toInt() ?? 0;
+    } catch (_) {}
+    try {
+      checkin = await DailyReminder.checkinPending(routeId: 'route_A');
+    } catch (_) {} // 提醒算不出来不阻挡首页
+    if (!mounted) return;
+    setState(() {
+      _dueReviews = due;
+      _retryDue = retry;
+      _checkinReminder = checkin;
+    });
   }
 
   Future<void> _push(Widget page) async {
@@ -240,33 +232,24 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                       ],
                     ),
-                    if (_dueReviews > 0)
-                      _DueReviewBar(
-                        count: _dueReviews,
+                    if (_dueReviews > 0 ||
+                        _retryDue > 0 ||
+                        _checkinReminder != null)
+                      _TodayBar(
+                        due: _dueReviews,
+                        retry: _retryDue,
+                        checkin: _checkinReminder,
                         onTap: () async {
                           await _push(const ReviewScreen());
-                          await _loadDueReviews();
+                          await _loadToday();
                         },
-                      ),
-                    if (_dueReviews == 0 && _checkinReminder != null)
-                      _CheckinReminderBar(
-                        title: '${_checkinReminder!['title'] ?? ''}',
-                        streak: (_checkinReminder!['streak'] as num?)?.toInt() ?? 0,
-                        onTap: () async {
-                          await _push(const PlanScreen(routeId: 'route_A'));
-                          await _loadReminder();
-                        },
-                        onMute: () async {
-                          await DailyReminder.muteToday();
-                          if (!mounted) return;
-                          setState(() => _checkinReminder = null);
-                        },
-                      ),
-                    if (_dailyQuote.isNotEmpty)
-                      _DailyBar(
-                        quote: _dailyQuote,
-                        concept: _dailyConcept,
-                        onTap: () => _push(const DailyScreen()),
+                        onMute: _checkinReminder == null
+                            ? null
+                            : () async {
+                                await DailyReminder.muteToday();
+                                if (!mounted) return;
+                                setState(() => _checkinReminder = null);
+                              },
                       ),
                     const Expanded(child: RouteCardsView()),
                   ],
@@ -280,72 +263,66 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
-/// 首页的「每日一学」条（A3）：一天一条原文，点进去看今天那道题。
+/// 首页的「今日」汇总条（D255）：一条，点进「今日」页。
 ///
-/// 只在真取到原文时显示：取不到就整条不画，不用「暂无内容」占掉路线卡片的位置。
-class _DailyBar extends StatelessWidget {
-  final String quote;
-  final String concept;
+/// 文案里只放**数字**，不放三个动作入口：到期复习 / 错题重练 / 计划打卡各自的
+/// 去处（自评、错题本、计划页）都在「今日」页里，首页不再各开一个门。
+class _TodayBar extends StatelessWidget {
+  final int due;
+  final int retry;
+  final Map<String, dynamic>? checkin;
   final VoidCallback onTap;
+  final VoidCallback? onMute;
 
-  const _DailyBar({
-    required this.quote,
-    required this.concept,
+  const _TodayBar({
+    required this.due,
+    required this.retry,
+    required this.checkin,
     required this.onTap,
+    this.onMute,
   });
+
+  String get _summary {
+    final parts = <String>[
+      if (due > 0) '复习 $due 项',
+      if (retry > 0) '错题 $retry 道',
+      if (checkin != null) '计划待打卡',
+    ];
+    return parts.join(' · ');
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(14, 8, 14, 0),
-      child: Material(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Container(
-            padding: const EdgeInsets.fromLTRB(12, 9, 10, 9),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: AppColors.line),
-            ),
-            child: Row(children: [
-              Container(
-                width: 30,
-                height: 30,
-                decoration: BoxDecoration(
-                  color: AppColors.brandSoft,
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(Icons.wb_sunny_outlined,
-                    size: 17, color: AppColors.brand),
-              ),
-              const SizedBox(width: 10),
+    return Material(
+      color: AppColors.brandSoft,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 6, 4, 6),
+          child: Row(
+            children: [
+              const Icon(Icons.today_outlined, size: 16, color: AppColors.brand),
+              const SizedBox(width: 8),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      quote.length > 46 ? '${quote.substring(0, 46)}…' : quote,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                          fontSize: 12, height: 1.4, color: AppColors.ink700),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      concept.isEmpty ? '每日一学 · 还有一道题' : '$concept · 每日一学',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                          fontSize: 10.5, color: AppColors.ink400),
-                    ),
-                  ],
+                child: Text(
+                  '今日 · $_summary',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 12, color: AppColors.ink700),
                 ),
               ),
-              const Icon(Icons.chevron_right, size: 18, color: AppColors.ink400),
-            ]),
+              const Text('去看看',
+                  style: TextStyle(fontSize: 12, color: AppColors.brand)),
+              const Icon(Icons.chevron_right_rounded,
+                  size: 16, color: AppColors.brand),
+              if (onMute != null)
+                IconButton(
+                  tooltip: '今天不再提醒',
+                  visualDensity: VisualDensity.compact,
+                  icon: const Icon(Icons.close, size: 15, color: AppColors.ink400),
+                  onPressed: onMute,
+                ),
+            ],
           ),
         ),
       ),
@@ -420,102 +397,6 @@ class _HeaderAction extends StatelessWidget {
     );
   }
 }
-
-/// 首页的「今天有几个待复习」入口条（D237）。
-///
-/// 只在到期数 > 0 时出现：没有待复习就不占屏 —— 首页是选路线页，
-/// 常驻一条空提示只会把路线卡片往下挤。
-class _DueReviewBar extends StatelessWidget {
-  final int count;
-  final VoidCallback onTap;
-
-  const _DueReviewBar({required this.count, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: AppColors.goldSoft,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          child: Row(
-            children: [
-              const Icon(Icons.event_repeat_rounded,
-                  size: 16, color: AppColors.gold),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  '今天有 $count 个知识点到期复习',
-                  style: const TextStyle(fontSize: 12, color: AppColors.ink700),
-                ),
-              ),
-              const Text('去复习',
-                  style: TextStyle(fontSize: 12, color: AppColors.brand)),
-              const Icon(Icons.chevron_right_rounded,
-                  size: 16, color: AppColors.brand),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// 首页的「今天的打卡还没做」提醒条（P3-14）。
-///
-/// 只提醒一件事，且给一个「今天不再提醒」的出口：提醒是为了不漏，不是为了烦人。
-class _CheckinReminderBar extends StatelessWidget {
-  final String title;
-  final int streak;
-  final VoidCallback onTap;
-  final VoidCallback onMute;
-
-  const _CheckinReminderBar({
-    required this.title,
-    required this.streak,
-    required this.onTap,
-    required this.onMute,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: AppColors.brandSoft,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 6, 4, 6),
-          child: Row(
-            children: [
-              const Icon(Icons.today_outlined, size: 16, color: AppColors.brand),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  streak > 0
-                      ? '今天的计划还没打卡 · 已连续 $streak 天'
-                      : '今天的计划还没打卡',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 12, color: AppColors.ink700),
-                ),
-              ),
-              const Text('去打卡',
-                  style: TextStyle(fontSize: 12, color: AppColors.brand)),
-              IconButton(
-                tooltip: '今天不再提醒',
-                visualDensity: VisualDensity.compact,
-                icon: const Icon(Icons.close, size: 15, color: AppColors.ink400),
-                onPressed: onMute,
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 /// 首页顶部的「该备份了」提醒横幅。
 ///
 /// 与 SyncNotice 同形态：一行图标 + 文案 + 操作按钮。点击直接进备份页，

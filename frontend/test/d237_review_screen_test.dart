@@ -1,12 +1,17 @@
-// D237：今日复习页（把已经算好的到期队列做成功能入口）。
+// D237 建页，D255 收敛：「今日」= 今天该做的三件事放一页。
 //
-// 钉住四件事：
-//  1. 空态：没有掌握记录 → 队列空 → 页面写「今天没有到期的复习」（不是「你还没学」）；
-//  2. 页面顺序**等于** `LocalMastery.dueReviews()` 的顺序（不许在 UI 层二次排序，
-//     否则与「学习分析」里的风险排序会不一致）；
-//  3. 装修正「记得」按钮走的同一条链路真的生效：`review_count` +1、`next_review_at` 后移、
-//     队列里少一条；
-//  4. 功能中心有「今日复习」入口（页面不是藏在代码里没人能进）。
+// 为什么收敛（用户实报「今日复习 / 每日一学 / 抗遗忘 功能重复」）：
+// 同一份到期队列以前在五个地方各显一遍，其中首页条与路线图复习卡跟本页语义
+// 完全一样、只是样式不同；再加上「每日一学」这类同样按「今天」起的入口，看着
+// 就像三个功能。现在：队列的渲染只剩这一页（直接嵌 `ReviewCard`），首页与路线图
+// 只留一行汇总；「每日一学」「记忆抽认卡」下线；「概念图谱」并入概念词典。
+//
+// 本文件钉住：
+//  1. 空态：没有掌握记录 → 队列空 → 写「今天没有到期的复习」（不是「你还没学」）；
+//  2. 页面顺序**等于** `LocalMastery.dueReviews()` 的顺序（UI 层不许二次排序）；
+//  3. 一页看全三件事：SRS 到期 / 错题重练（题目级）/ 计划待打卡 —— 但三者不混池；
+//  4. 装修正「记得」走的同一条链路真的生效（`review_count` +1、下次复习后移）；
+//  5. 入口收敛：功能中心有「今日」、首页只有**一条**汇总、没有旧的四字入口。
 //
 // 两条实测踩到的坑，写在这里免得下次重踩：
 //  · 资源加载与播种必须在 `setUp`（真实异步区）里做。测试体跑在 fake async 区，
@@ -22,6 +27,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:marxism_reader/offline/local_db.dart';
 import 'package:marxism_reader/offline/local_mastery.dart';
+import 'package:marxism_reader/offline/local_plans.dart';
+import 'package:marxism_reader/offline/local_retry_queue.dart';
 import 'package:marxism_reader/offline/offline_content.dart';
 import 'package:marxism_reader/screens/home_screen.dart';
 import 'package:marxism_reader/screens/review_screen.dart';
@@ -69,6 +76,9 @@ void main() {
       theme: AppTheme.build(),
       home: const ReviewScreen(routeId: route),
     ));
+    await tester.runAsync(() async {
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    });
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pump(const Duration(milliseconds: 400));
   }
@@ -82,7 +92,9 @@ void main() {
 
       expect(find.text('今天没有到期的复习'), findsWidgets);
       expect(find.textContaining('待复习'), findsNothing);
+      expect(find.text('今天没有非做不可的事'), findsOneWidget);
       expect(find.text('刷新队列'), findsWidgets);
+      expect(find.byTooltip('刷新队列'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });
@@ -120,6 +132,36 @@ void main() {
         }
         lastY = y;
       }
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('三件事同一页，但各说各的（D255）', (tester) async {
+      tester.view.physicalSize = const Size(420, 1800) * 3;
+      tester.view.devicePixelRatio = 3.0;
+      addTearDown(tester.view.reset);
+
+      // 错题队列挂一道到期的题（题目级，不进 SRS 队列）
+      await LocalRetryQueue.add('q_1', sectionId: 'sec_A_01', deferDays: 0);
+      // 计划：还没打卡 → 「计划待打卡」
+      await LocalPlans.ensure();
+      final made = await LocalPlans.createCustom(
+        sectionIds: OfflineContent.allSections
+            .take(5)
+            .map((s) => '${s['id']}')
+            .toList(),
+        title: '每周五章',
+        routeId: route,
+      );
+      expect(made['error'], isNull);
+
+      await pumpReview(tester);
+      expect(find.textContaining('待复习 4 个知识点'), findsOneWidget);
+      expect(find.text('错题重练 1 道'), findsOneWidget);
+      expect(find.textContaining('计划待打卡'), findsWidgets);
+      expect(find.text('去错题本重练'), findsOneWidget);
+      expect(find.text('去打卡'), findsOneWidget);
+      // 错题不进 SRS 队列：到期条目仍是 4
+      expect(LocalMastery.dueReviews(route).length, 4);
       expect(tester.takeException(), isNull);
     });
   });
@@ -178,8 +220,10 @@ void main() {
   group('入口', () {
     setUp(ensureMeta);
 
-    testWidgets('首页有到期复习时显示「去复习」入口条', (tester) async {
-      await seedStale('kn_practice', score: 0.5);
+    Future<void> pumpHome(WidgetTester tester) async {
+      tester.view.physicalSize = const Size(420, 1600) * 3;
+      tester.view.devicePixelRatio = 3.0;
+      addTearDown(tester.view.reset);
       await tester.pumpWidget(
         MultiProvider(
           providers: [
@@ -189,20 +233,51 @@ void main() {
           child: MaterialApp(theme: AppTheme.build(), home: const HomeScreen()),
         ),
       );
+      await tester.runAsync(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+      });
       await tester.pump(const Duration(milliseconds: 400));
       await tester.pump(const Duration(milliseconds: 400));
-      expect(find.textContaining('到期复习'), findsOneWidget);
-      expect(find.text('去复习'), findsOneWidget);
+    }
+
+    testWidgets('首页只有一条汇总，不再各开一个门（D255）', (tester) async {
+      await seedStale('kn_practice', score: 0.5);
+      await pumpHome(tester);
+
+      expect(find.textContaining('今日 ·'), findsOneWidget);
+      expect(find.text('去看看'), findsOneWidget);
+      // 老的「去复习 / 去打卡 / 每日一学」三条各开一个门已经收掉
+      expect(find.text('去复习'), findsNothing);
+      expect(find.text('去打卡'), findsNothing);
+      expect(find.text('每日一学'), findsNothing);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('功能中心有「今日复习」入口', (tester) async {
+    testWidgets('没有到期的东西时首页不加条', (tester) async {
+      await pumpHome(tester);
+      expect(find.textContaining('今日 ·'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('功能中心：有「今日」，没有每日一学 / 记忆抽认卡 / 概念图谱',
+        (tester) async {
+      // 功能中心条目变多后 ListView 只构建视口内条目 → 视口要够高。
+      tester.view.physicalSize = const Size(400, 2600) * 3;
+      tester.view.devicePixelRatio = 3.0;
+      addTearDown(tester.view.reset);
       await tester.pumpWidget(MaterialApp(
         theme: AppTheme.build(),
         home: const ToolsScreen(),
       ));
       await tester.pump(const Duration(milliseconds: 400));
-      expect(find.text('今日复习'), findsOneWidget);
+
+      expect(find.text('今日'), findsOneWidget);
+      expect(find.text('每日一学'), findsNothing);
+      expect(find.text('记忆抽认卡'), findsNothing);
+      expect(find.text('概念图谱'), findsNothing);
+      // 图谱并入词典：词条描述里写明还能看图里的关系
+      expect(find.text('概念词典'), findsOneWidget);
+      expect(find.textContaining('也能看图里的关系'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });

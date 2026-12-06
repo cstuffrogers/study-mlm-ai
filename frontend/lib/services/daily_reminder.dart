@@ -32,6 +32,8 @@ class DailyReminder {
   /// 今天该提醒什么；`null` = 不用提醒（没有到期复习，也没有待打卡的计划）。
   ///
   /// 一次只说一件事：到期复习优先（那是会遗忘的东西），其次才是「计划没打卡」。
+  /// 首页现在只留一条汇总条，需要分开知道「复习多少 / 打卡有没有」——分开取
+  /// 由 [checkinPending] 负责，本方法保留原来的「一次只说一件事」口径。
   static Future<Map<String, dynamic>?> today({
     String routeId = 'route_A',
     DateTime? now,
@@ -45,6 +47,17 @@ class DailyReminder {
     } catch (_) {
       // 复习数据读不到时不要连打卡提醒也一起吞掉
     }
+    return checkinPending(routeId: routeId, now: now);
+  }
+
+  /// 只看「计划今天还没打卡」（不看复习，不受上面那层优先级影响）。
+  ///
+  /// `null` = 没有计划 / 计划暂停或结束 / 今天已打卡 / 今天点了「不再提醒」。
+  static Future<Map<String, dynamic>?> checkinPending({
+    String routeId = 'route_A',
+    DateTime? now,
+  }) async {
+    if (await isMutedToday(now: now)) return null;
     try {
       await LocalPlans.ensure();
       final cur = LocalPlans.current();

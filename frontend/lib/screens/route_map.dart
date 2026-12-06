@@ -4,15 +4,13 @@ import '../models/learning_models.dart';
 import '../services/routes_service.dart';
 import '../services/recommendation_service_api.dart';
 import '../widgets/recommendation_card.dart';
-import '../widgets/review_card.dart';
 import '../services/review_service_api.dart';
 import '../widgets/anim.dart';
 import '../theme/app_theme.dart';
 import 'diagnostic_test.dart';
+import 'review_screen.dart';
 import 'chapter_guide_screen.dart';
-import 'chapter_test.dart';
 import 'profile_dashboard.dart';
-import '../offline/offline_content.dart';
 
 class RouteMapScreen extends StatefulWidget {
   final String routeId;
@@ -29,6 +27,7 @@ class _RouteMapScreenState extends State<RouteMapScreen> {
   final _reviewApi = ReviewApi();
   late Future<RouteSectionsView> _future;
   Recommendation? _rec;
+  /// 交错队列（到期 + 巩固），只用来看「今天有几项」；自评与巩固都去「今日」页做。
   List<ReviewItem> _due = const [];
 
   @override
@@ -48,36 +47,8 @@ class _RouteMapScreenState extends State<RouteMapScreen> {
     } catch (_) {}
   }
 
-  Future<Map<String, dynamic>?> _onReview(String nodeId, double ratio) async {
-    // 不吞异常：失败时由 ReviewCard 向用户明说「记录失败」并保留条目，
-    // 否则点一下什么也没发生（用户实报）。
-    final r = await _reviewApi.submit(
-        nodeId: nodeId, correctRatio: ratio, routeId: widget.routeId);
-    await _loadDue();
-    return r;
-  }
-
-  /// 「去做巩固题」：直接进该知识点所在章节的**试题**。
-  ///
-  /// 原先跳的是「深入学习」导读页 —— 用户点了「去做练习」却落到只读页面，
-  /// 还得再往下翻才找到入口（用户实报：怎么跳到深入学习界面了，应该去试题）。
-  /// 章节测试本身一个知识点只出一道（D176），正好对上「巩固」的语义。
-  /// 无题库的章节由 ChapterTestScreen 自己报「暂无题库」并留在原页，不静默开空卷。
-  void _practice(ReviewItem it) {
-    if (it.sectionId.isEmpty) return;
-    final meta = OfflineContent.sectionMeta(it.sectionId);
-    final title = '${meta?['title'] ?? ''}'.trim();
-    Navigator.push<bool>(context, MaterialPageRoute(
-        builder: (_) => ChapterTestScreen(
-            routeId: widget.routeId,
-            sectionId: it.sectionId,
-            sectionTitle: title.isEmpty ? '章节' : title))).then((back) {
-      if (back == true && mounted) {
-        setState(_reload);
-        _loadDue();
-      }
-    });
-  }
+  /// 真正到期的条目数（交错巩固不算：它自评后也不会离开队列）。
+  int get _dueCount => _due.where((e) => e.kind != 'interleave').length;
 
   void _reload() {
     _future = _svc.sectionsView(widget.routeId);
@@ -148,13 +119,22 @@ class _RouteMapScreenState extends State<RouteMapScreen> {
                   final secs = view.sections;
                   int lastStage = -1;
                   final children = <Widget>[];
-                  if (_due.isNotEmpty) {
+                  if (_dueCount > 0) {
                     children.add(Padding(
                       padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
                       child: AnimatedEntrance(
                           delayMs: 60,
-                          child: ReviewCard(
-                              items: _due, onReview: _onReview, onPractice: _practice)),
+                          child: _TodayNudge(
+                            due: _dueCount,
+                            onTap: () async {
+                              await Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                      builder: (_) =>
+                                          ReviewScreen(routeId: widget.routeId)));
+                              if (mounted) _loadDue();
+                            },
+                          )),
                     ));
                   }
                   if (_rec != null) {
@@ -456,6 +436,56 @@ class _RouteMapScreenState extends State<RouteMapScreen> {
                 ),
               ],
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+
+/// 路线图上的「今日」一行（D255）。
+///
+/// 原先这里是完整的 `ReviewCard`（到期自评 + 巩固建议）。同一份队列在首页、
+/// 路线图、「今日复习」页各画一遍，且路线图这份与整页那份各自维护自评状态，
+/// 一边点完另一边还挂着 —— 现在卡片只存在于「今日」页，这里只留数字与出口。
+class _TodayNudge extends StatelessWidget {
+  final int due;
+  final VoidCallback onTap;
+
+  const _TodayNudge({required this.due, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(AppRadius.card),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(AppRadius.card),
+            border: Border.all(color: AppColors.line),
+          ),
+          child: Row(
+            children: [
+              const Icon(Icons.today_outlined, size: 17, color: AppColors.brand),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  '今日 · 到期复习 $due 项',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 12.5, color: AppColors.ink700),
+                ),
+              ),
+              const Text('去今日页',
+                  style: TextStyle(fontSize: 12, color: AppColors.brand)),
+              const Icon(Icons.chevron_right_rounded,
+                  size: 16, color: AppColors.brand),
+            ],
           ),
         ),
       ),

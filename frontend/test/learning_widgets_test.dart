@@ -101,7 +101,7 @@ void main() {
         return {'node_id': node, 'applied': true, 'next_review_at': '2026-11-26T00:00:00Z'};
       },
     )));
-    expect(find.textContaining('该复习了'), findsOneWidget);
+    expect(find.textContaining('到期复习'), findsOneWidget);
     expect(find.text('实践'), findsOneWidget);
     expect(find.textContaining('保持率'), findsOneWidget);
     await t.tap(find.text('还记得'));
@@ -115,7 +115,7 @@ void main() {
 
   testWidgets('ReviewCard 空列表不渲染', (t) async {
     await t.pumpWidget(_host(const ReviewCard(items: [])));
-    expect(find.textContaining('该复习了'), findsNothing);
+    expect(find.textContaining('到期复习'), findsNothing);
   });
 
   testWidgets('ReviewCard 显示交错巩固标签', (t) async {

@@ -164,7 +164,7 @@ class _ReviewCardState extends State<ReviewCard> {
               ),
               const SizedBox(width: 8),
               const Text(
-                '该复习了 · 抗遗忘',
+                '到期复习',
                 style: TextStyle(
                   fontWeight: FontWeight.w800,
                   color: Color(0xFFB45309),
@@ -193,7 +193,7 @@ class _ReviewCardState extends State<ReviewCard> {
             ),
           ),
           if (due.isNotEmpty) ...[
-            _groupTitle('到期复习 · 自评后立刻排下次时间'),
+            _groupTitle('自评完立刻排下次时间'),
             ...due.map((it) => _dueRow(it)),
           ],
           if (consol.isNotEmpty) ...[

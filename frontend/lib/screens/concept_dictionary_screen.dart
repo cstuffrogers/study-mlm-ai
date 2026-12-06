@@ -5,6 +5,10 @@
 //   · 顶部搜索框（名字 / 原文别名 / 分类 / 定义都能命中，与图谱内检索同档位）；
 //   · 按分类筛选，列表按名字排序（同一份数据每次顺序一样）；
 //   · 点开一条看定义、别名、相邻概念，以及**真实原文出处**（没有出处就不写）。
+//
+// D255：概念图谱不再单独占一个功能中心入口 —— 图谱是「看关系」，词典是「查词」，
+// 查词的人顺着关系看下去才是自然动线。所以图谱的入口收在这里：顶部图标、「在图谱里看
+// 整体关系」一行，以及每条详情里的「在图谱里定位」。
 import 'package:flutter/material.dart';
 
 import '../offline/local_concepts.dart';
@@ -152,6 +156,7 @@ class _ConceptDictionaryScreenState extends State<ConceptDictionaryScreen> {
             ),
           ),
           _chips(),
+          _graphLink(),
           Expanded(
             child: _loading
                 ? const Center(child: CircularProgressIndicator())
@@ -197,6 +202,33 @@ class _ConceptDictionaryScreenState extends State<ConceptDictionaryScreen> {
           );
         },
       ),
+    );
+  }
+
+  Widget _graphLink() {
+    // 图谱是「看关系」、词典是「查词」：不再各占一个功能中心入口（D255），
+    // 想顺着关系看的人在这里就有一条明路，而不是靠猜顶部图标。
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 0, 6, 2),
+      child: Row(children: [
+        const Icon(Icons.hub_outlined, size: 15, color: AppColors.brand),
+        const SizedBox(width: 6),
+        const Expanded(
+          child: Text(
+            '想顺着关系看整体',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: 11.5, color: AppColors.ink500),
+          ),
+        ),
+        TextButton(
+          onPressed: () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const ConceptGraphScreen()),
+          ),
+          child: const Text('打开概念图谱', style: TextStyle(fontSize: 12)),
+        ),
+      ]),
     );
   }
 

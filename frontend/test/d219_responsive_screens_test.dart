@@ -27,9 +27,7 @@ import 'package:marxism_reader/screens/analytics_dashboard.dart';
 import 'package:marxism_reader/screens/badge_screen.dart';
 import 'package:marxism_reader/screens/concept_graph_screen.dart';
 import 'package:marxism_reader/screens/chapter_guide_screen.dart';
-import 'package:marxism_reader/screens/cloze_screen.dart';
 import 'package:marxism_reader/screens/concept_dictionary_screen.dart';
-import 'package:marxism_reader/screens/daily_screen.dart';
 import 'package:marxism_reader/screens/chapter_test.dart';
 import 'package:marxism_reader/screens/data_backup_screen.dart';
 import 'package:marxism_reader/screens/dialogue_history_screen.dart';
@@ -113,15 +111,13 @@ void main() {
     '对话历史': () => const DialogueHistoryScreen(),
     '概念图谱': () => const ConceptGraphScreen(),
     '思想史脉络': () => const TimelineScreen(),
-    '今日复习': () => const ReviewScreen(routeId: 'route_A'),
+    '今日': () => const ReviewScreen(routeId: 'route_A'),
     '学习计划': () => const PlanScreen(routeId: 'route_A'),
     '全文搜索': () => const SearchScreen(),
     '写作训练': () => const WritingScreen(),
     '读书笔记': () => const NotesScreen(),
-    '每日一学': () => const DailyScreen(routeId: 'route_A'),
     '学习日历': () => const StudyCalendarScreen(routeId: 'route_A'),
     '概念词典': () => const ConceptDictionaryScreen(),
-    '记忆抽认卡': () => const ClozeScreen(),
     '同主题并读': () => const ThemeReadingScreen(),
     '自定义计划': () => const PlanCustomScreen(routeId: 'route_A'),
   };

@@ -15,10 +15,7 @@ import 'tts_settings_screen.dart';
 import 'about_screen.dart';
 import 'legal_screen.dart';
 import 'badge_screen.dart';
-import 'cloze_screen.dart';
 import 'concept_dictionary_screen.dart';
-import 'concept_graph_screen.dart';
-import 'daily_screen.dart';
 import 'notes_screen.dart';
 import 'plan_screen.dart';
 import 'review_screen.dart';
@@ -36,18 +33,11 @@ class ToolsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final items = <_ToolItem>[
       _ToolItem(
-        '今日复习',
-        '按记忆曲线到期 · 自评记得与否',
-        Icons.event_repeat_rounded,
+        '今日',
+        '到期复习 · 错题重练 · 计划打卡',
+        Icons.today_outlined,
         AppColors.info,
         (_) => ReviewScreen(routeId: routeId),
-      ),
-      _ToolItem(
-        '每日一学',
-        '每天一条原文 + 一道题 · 换天自动换',
-        Icons.wb_sunny_outlined,
-        AppColors.warning,
-        (_) => DailyScreen(routeId: routeId),
       ),
       _ToolItem(
         '学习计划',
@@ -64,25 +54,11 @@ class ToolsScreen extends StatelessWidget {
         (_) => StudyCalendarScreen(routeId: routeId),
       ),
       _ToolItem(
-        '概念图谱',
-        '概念之间的关系 · 原文出处',
-        Icons.hub_outlined,
-        AppColors.brand,
-        (_) => const ConceptGraphScreen(),
-      ),
-      _ToolItem(
         '概念词典',
-        '按名字查概念 · 定义 · 别名 · 原文出处',
+        '按名字查概念 · 定义、别名、原文出处，也能看图里的关系',
         Icons.menu_book_outlined,
         AppColors.brandDeep,
         (_) => const ConceptDictionaryScreen(),
-      ),
-      _ToolItem(
-        '记忆抽认卡',
-        '原文句子挖空 · 翻面看答案',
-        Icons.style_outlined,
-        AppColors.warning,
-        (_) => const ClozeScreen(),
       ),
       _ToolItem(
         '思想史脉络',
@@ -114,7 +90,7 @@ class ToolsScreen extends StatelessWidget {
       ),
       _ToolItem(
         '读书笔记',
-        '汇总各书笔记 · 导出 Markdown',
+        '汇总各书笔记 · 导出 Markdown / Anki 卡片',
         Icons.bookmarks_outlined,
         AppColors.warning,
         (_) => const NotesScreen(),

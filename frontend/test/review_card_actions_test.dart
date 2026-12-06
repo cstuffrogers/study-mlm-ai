@@ -137,6 +137,6 @@ void main() {
     )));
     await t.tap(find.text('还记得'));
     await t.pumpAndSettle();
-    expect(find.textContaining('该复习了'), findsNothing);
+    expect(find.textContaining('到期复习'), findsNothing);
   });
 }
