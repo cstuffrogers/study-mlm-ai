@@ -50,6 +50,17 @@ class ChangelogEntry {
 /// 更新说明正文。**最新版本在最前面。**
 const List<ChangelogEntry> kChangelog = [
   ChangelogEntry(
+    version: '1.6.4',
+    date: '2026-12-06',
+    groups: [
+      ChangelogGroup('修复', [
+        '概念图谱的节点进一步调小、点与点之间的距离进一步拉开。知识点'
+            '圆点比之前更小，相邻知识点之间留出更宽的空隙，看图谱时不再'
+            '觉得挤、连线也更清楚。布局仍与画布大小匹配，知识点不会超出屏幕。',
+      ]),
+    ],
+  ),
+  ChangelogEntry(
     version: '1.6.3',
     date: '2026-12-06',
     groups: [

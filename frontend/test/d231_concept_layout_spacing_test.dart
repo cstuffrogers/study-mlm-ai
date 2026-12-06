@@ -6,10 +6,11 @@
 // 推开，最终节点圆心间距只有 4~7px，视觉上完全重叠。
 //
 // 修复：初始位置改为网格铺开 + 斥力强度加倍 + 居中引力 + 归一化后
-// 做一次最小间距（32px）硬性推开。
+// 做一次最小间距（44px）硬性推开。节点半径进一步缩小到 6~10px，
+// 让点与点之间留出更宽的可读间距。
 //
 // 这里验可视口径：全图与分类筛选视图下，任意两个节点圆心间距
-// 都不小于 minSep（32px），且页面渲染无异常。
+// 都不小于 minSep（44px），且页面渲染无异常。
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -37,6 +38,28 @@ Map<String, Offset> _grabPos(WidgetTester tester) {
   fail('画布上应有 _GraphPainter，但没有 CustomPaint 带 GraphPainter');
 }
 
+/// 取 _GraphPainter 记录的画布尺寸（用于校验节点不溢出画布）。
+Size _grabCanvas(WidgetTester tester) {
+  for (final cp in tester.widgetList<CustomPaint>(find.byType(CustomPaint))) {
+    final painter = cp.painter;
+    if (painter == null) continue;
+    if (painter.runtimeType.toString().contains('GraphPainter')) {
+      return (painter as dynamic).canvasSize as Size;
+    }
+  }
+  fail('画布上应有 _GraphPainter，但没有 CustomPaint 带 GraphPainter');
+}
+
+/// 断言所有节点都在画布内（留 1px 浮点容差）。
+void _assertInside(Map<String, Offset> pos, Size cs) {
+  for (final o in pos.values) {
+    expect(o.dx, inInclusiveRange(0.0, cs.width),
+        reason: '节点 x ${o.dx.toStringAsFixed(1)} 超出画布宽 ${cs.width}');
+    expect(o.dy, inInclusiveRange(0.0, cs.height),
+        reason: '节点 y ${o.dy.toStringAsFixed(1)} 超出画布高 ${cs.height}');
+  }
+}
+
 /// 计算 pos 中任意两点的最小间距。
 double _minPairDistance(Map<String, Offset> pos) {
   final pts = pos.values.toList();
@@ -57,7 +80,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   if (skipWithoutOfflineAssets()) return;
 
-  const minSep = 32.0;
+  const minSep = 44.0;
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
@@ -91,7 +114,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
   }
 
-  testWidgets('全图：任意两个节点圆心间距不小于 32px', (tester) async {
+  testWidgets('全图：任意两个节点圆心间距不小于 44px', (tester) async {
     await pumpGraph(tester);
 
     final pos = _grabPos(tester);
@@ -103,6 +126,7 @@ void main() {
     expect(minD, greaterThanOrEqualTo(minSep),
         reason: '最小节点间距 ${minD.toStringAsFixed(1)}px < ${minSep}px，\n'
             '节点仍挤在一起。节点坐标：\n$pos');
+    _assertInside(pos, _grabCanvas(tester));
     expect(tester.takeException(), isNull);
   });
 
@@ -118,6 +142,7 @@ void main() {
     expect(minD, greaterThanOrEqualTo(minSep),
         reason: '政治经济学分类下最小节点间距 ${minD.toStringAsFixed(1)}px '
             '< ${minSep}px，节点仍挤在一起。坐标：\n$pos');
+    _assertInside(pos, _grabCanvas(tester));
     expect(tester.takeException(), isNull);
   });
 
@@ -133,6 +158,7 @@ void main() {
     expect(minD, greaterThanOrEqualTo(minSep),
         reason: '科学社会主义分类下最小节点间距 ${minD.toStringAsFixed(1)}px '
             '< ${minSep}px，节点仍挤在一起。坐标：\n$pos');
+    _assertInside(pos, _grabCanvas(tester));
     expect(tester.takeException(), isNull);
   });
 }

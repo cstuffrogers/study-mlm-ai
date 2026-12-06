@@ -547,8 +547,8 @@ Map<String, Offset> _layout(
     }
     // 居中引力：把整体往画布中心收，防止图漂到一角
     for (var i = 0; i < n; i++) {
-      dx[i] += (cx - xs[i]) * 0.01;
-      dy[i] += (cy - ys[i]) * 0.01;
+      dx[i] += (cx - xs[i]) * 0.03;
+      dy[i] += (cy - ys[i]) * 0.03;
     }
     // 温度随迭代降低，最后收敛
     final t = t0 * (1 - it / iterations) + 0.5;
@@ -570,8 +570,8 @@ Map<String, Offset> _layout(
   }
   final spanX = math.max(1e-6, maxX - minX);
   final spanY = math.max(1e-6, maxY - minY);
-  const padX = 46.0;
-  const padY = 34.0;
+  const padX = 36.0;
+  const padY = 28.0;
   final scale = math.min(
     math.max(1.0, w - padX * 2) / spanX,
     math.max(1.0, h - padY * 2) / spanY,
@@ -588,7 +588,9 @@ Map<String, Offset> _layout(
     px[i] = (xs[i] - minX) * scale + offX;
     py[i] = (ys[i] - minY) * scale + offY;
   }
-  const minSep = 32.0;
+  // 用户要求点与点间距明显拉开：固定 44px 最小间距。铺满画布后
+  // 节点已较均匀，推开幅度可控，不靠缩放回压。
+  const minSep = 44.0;
   // 推开目标略大于 minSep，留浮点安全余量，避免推开后因精度恰好等于
   // minSep 时浮点误差让间距略低而无法通过门禁。
   final sepTarget = minSep + 0.5;
@@ -614,7 +616,9 @@ Map<String, Offset> _layout(
     }
     if (!moved) break;
   }
-  // 推开后整体重新居中
+  // 推开后整体重新居中。不做等比缩放——缩放会把已拉开的间距再压回去，
+  // 反而让节点挤在中心。居中即可：铺满后推开幅度通常不大，图基本在
+  // 画布内；即便局部略超，居中也只让边缘少量超出，保住已拉开的间距。
   var mnx = px.first, mxx = px.first, mny = py.first, mxy = py.first;
   for (var i = 1; i < n; i++) {
     mnx = math.min(mnx, px[i]);
@@ -637,6 +641,7 @@ class _GraphPainter extends CustomPainter {
   final List<Map<String, dynamic>> edges;
   final Map<String, Offset> pos;
   final String? selected;
+  Size? canvasSize;
 
   _GraphPainter({
     required this.nodes,
@@ -647,6 +652,7 @@ class _GraphPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    canvasSize = size;
     final sel = selected;
     // 选中节点的直接邻居，用来弱化无关部分
     final near = <String>{?sel};
@@ -698,7 +704,7 @@ class _GraphPainter extends CustomPainter {
       final color = _categoryColors[cat] ?? AppColors.ink500;
       final criticized = '${n['camp'] ?? 'primary'}' == 'criticized';
       final dim = sel != null && !near.contains(id);
-      final r = 9.0 + math.min(7.0, (deg[id] ?? 0) * 1.6);
+      final r = 6.0 + math.min(4.0, (deg[id] ?? 0) * 1.0);
 
       final fill = Paint()
         ..color = dim ? Colors.white.withValues(alpha: 0.65) : Colors.white
@@ -716,7 +722,7 @@ class _GraphPainter extends CustomPainter {
         _dashedCircle(
           canvas,
           o,
-          r + 3.5,
+          r + 3.0,
           Paint()..color = AppColors.danger.withValues(alpha: dim ? 0.3 : 0.8),
         );
         final tp = TextPainter(
@@ -736,7 +742,7 @@ class _GraphPainter extends CustomPainter {
       // 重要度：选中的一定画；邻居次之；再按连接数从多到少
       pending.add((
         id: id,
-        at: o + Offset(0, r + 5),
+        at: o + Offset(0, r + 4),
         dim: dim,
         rank: id == sel ? 1 << 20 : (near.contains(id) ? 1000 : 0) + (deg[id] ?? 0),
       ));
