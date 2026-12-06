@@ -40,7 +40,6 @@ import 'package:marxism_reader/screens/plan_screen.dart';
 import 'package:marxism_reader/screens/review_screen.dart';
 import 'package:marxism_reader/screens/profile_dashboard.dart';
 import 'package:marxism_reader/screens/route_map.dart';
-import 'package:marxism_reader/screens/search_screen.dart';
 import 'package:marxism_reader/screens/source_browser_screen.dart';
 import 'package:marxism_reader/screens/study_calendar_screen.dart';
 import 'package:marxism_reader/screens/theme_reading_screen.dart';
@@ -113,7 +112,6 @@ void main() {
     '思想史脉络': () => const TimelineScreen(),
     '今日': () => const ReviewScreen(routeId: 'route_A'),
     '学习计划': () => const PlanScreen(routeId: 'route_A'),
-    '全文搜索': () => const SearchScreen(),
     '写作训练': () => const WritingScreen(),
     '读书笔记': () => const NotesScreen(),
     '学习日历': () => const StudyCalendarScreen(routeId: 'route_A'),

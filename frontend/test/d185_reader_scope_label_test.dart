@@ -68,13 +68,16 @@ void main() {
   });
 
   group('更新日志', () {
-    test('全文搜索上线后，更新说明如实写明，且不夸大成阅读器内搜索', () {
-      // spec 002 US5 已上线全文搜索：更新说明必须如实写清楚这条新功能。
+    test('全文搜索下线后，更新说明如实写明，且历史条目也不夸大成阅读器内搜索', () {
+      // D256：全文搜索已整体下线（入口、检索资产、后端路由一并移除）。
+      // 用过这个功能的人会问「怎么没了」，所以最新一版说明必须写清楚下线。
       final changelog = _src('lib/config/changelog.dart');
-      expect(changelog, contains('全文搜索'),
-          reason: '全文搜索已上线，更新说明应写明');
-      // 搜索是功能中心的独立入口，阅读器画面里没有搜索框：
-      // 更新说明不许承诺「阅读器内搜索」。
+      final first = changelog.indexOf("ChangelogEntry(");
+      expect(first, greaterThan(-1), reason: '更新日志里没有条目');
+      final head = changelog.substring(first, first + 1200);
+      expect(head, contains('全文搜索'),
+          reason: '最新一版更新说明应写明全文搜索已下线');
+      // 阅读器画面里从来没有搜索框：任何一条更新说明都不许承诺它。
       for (final line in changelog.split(String.fromCharCode(10))) {
         expect(line.contains('阅读器内搜索') || line.contains('阅读器里搜索'),
             isFalse, reason: '更新日志是读者可见文案：$line');

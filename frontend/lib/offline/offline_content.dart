@@ -364,7 +364,7 @@ class OfflineContent {
   static String get stageLabelOfAuto => '';
 
   // ------------------------------------------------------------ 成长套件资产
-  // spec 002 新增四类只读资产：概念图谱、思想史时间线、全文检索语料、计划模板
+  // spec 002 新增三类只读资产：概念图谱、思想史时间线、计划模板
   // 与写作题库。共同约定（与 US2–US6 的降级要求一致）：
   //   · 懒加载，只有打开对应页面才解析；
   //   · 资产缺失/损坏时返回空结构并把 available 置 false，**绝不抛异常**，
@@ -382,11 +382,6 @@ class OfflineContent {
   static Future<void>? _timelineLoading;
   static final Map<String, List<Map<String, dynamic>>> _worksByEra = {};
   static final Map<String, Map<String, dynamic>> _timelineWorkByName = {};
-
-  static Map<String, dynamic> _searchIndex = const {};
-  static String _searchCorpus = '';
-  static bool _searchReady = false;
-  static Future<void>? _searchLoading;
 
   static Map<String, dynamic> _writing = const {};
   static bool _writingReady = false;
@@ -485,43 +480,6 @@ class OfflineContent {
       (_worksTimeline['unknown_era_count'] as num?)?.toInt() ??
       timelineWorks.where((w) => w['precision'] == 'unknown').length;
 
-  /// 全文检索资产：定位表 + 一整块语料。语料是 5.76 MB 正文（UTF-8 约 17 MB），
-  /// 解析成 String 后常驻内存；只在用户真的搜索时加载。
-  static Future<void> ensureSearchIndex() {
-    if (_searchReady) return Future.value();
-    return _searchLoading ??= () async {
-      final root = await _loadGrowth('search_index.json');
-      _searchIndex = root;
-      final corpus = await _load('search_corpus.txt');
-      _searchCorpus = corpus ?? '';
-      _searchReady = true;
-    }();
-  }
-
-  static Map<String, dynamic> get searchIndex => _searchIndex;
-  static String get searchCorpus => _searchCorpus;
-  static bool get searchAvailable =>
-      _searchCorpus.isNotEmpty && searchChunkRows.isNotEmpty;
-
-  /// [著作下标, 出处, chunk_id] 三元组，顺序与语料分段一一对应。
-  static List<List> get searchChunkRows {
-    final raw = _searchIndex['chunks'];
-    if (raw is! List) return const [];
-    return [
-      for (final r in raw)
-        if (r is List && r.length >= 3) r,
-    ];
-  }
-
-  static List<String> get searchWorks {
-    final raw = _searchIndex['works'];
-    if (raw is! List) return const [];
-    return [for (final w in raw) w.toString()];
-  }
-
-  static Map<String, dynamic> get searchMatchRules =>
-      (_searchIndex['match'] as Map?)?.cast<String, dynamic>() ?? const {};
-
   static Future<void> ensureWritingPrompts() {
     if (_writingReady) return Future.value();
     return _writingLoading ??= () async {
@@ -580,10 +538,6 @@ class OfflineContent {
     _timelineLoading = null;
     _worksByEra.clear();
     _timelineWorkByName.clear();
-    _searchIndex = const {};
-    _searchCorpus = '';
-    _searchReady = false;
-    _searchLoading = null;
     _writing = const {};
     _writingReady = false;
     _writingLoading = null;

@@ -25,7 +25,6 @@ ROOT = Path(__file__).resolve().parent.parent
 BACKEND = ROOT / "backend"
 OUT = ROOT / "frontend" / "assets" / "offline"
 # 检索语料的分片分隔符（U+0001，不会出现在正文里）
-SEARCH_SEP = chr(1)  # U+0001
 sys.path.insert(0, str(BACKEND))
 
 # 后端依赖环境变量默认值（不影响导出结果）
@@ -411,59 +410,6 @@ def build_timeline() -> int:
     return _dump(OUT / "works_timeline.json", payload)
 
 
-def build_search() -> int:
-    """全文检索资产：拼好的正文 + 定位表。
-
-    为什么不是倒排索引：全库正文 5.76 MB，2-gram 倒排压完约 17.6 MB、
-    1-gram 约 8.1 MB 且 267 万条目要在手机上常驻 —— 都比「把这 5.76 MB
-    正文扫一遍」更贵。正文按分片顺序用 \\u0001 拼接，定位表给出每片的
-    著作、出处与 chunk_id；检索时在同一个字符串上做子串查找即可，
-    顺带获得短语精确匹配，且前后端算法完全一致（本文件与
-    backend/services/search_service.py 同口径）。
-    """
-    from services import content_provider as cp
-    from services import search_service as ss
-
-    rows = cp.all_chunks()
-    parts: list[str] = []
-    meta: list[list] = []
-    works: list[str] = []
-    work_idx: dict[str, int] = {}
-    for c in rows:
-        text = (c.get("text") or "")
-        text = text.replace("\r", " ").replace("\n", " ").strip()
-        if not text:
-            continue
-        work = c.get("source") or ""
-        if work not in work_idx:
-            work_idx[work] = len(works)
-            works.append(work)
-        parts.append(text)
-        meta.append([work_idx[work], c.get("source_location") or "", c["id"]])
-
-    corpus = SEARCH_SEP.join(parts)
-    corpus_path = OUT / "search_corpus.txt"
-    corpus_path.parent.mkdir(parents=True, exist_ok=True)
-    corpus_path.write_text(corpus, encoding="utf-8")
-    size_corpus = len(corpus.encode("utf-8"))
-
-    index = {
-        "version": 1,
-        "mode": "blob",
-        "scope": ss._scope(),
-        "corpus": "assets/offline/search_corpus.txt",
-        "indexed_chunks": len(meta),
-        "chunks": meta,
-        "works": works,
-        # 前端与后端共用同一套匹配规则，写进资产便于测试直接比对
-        "match": {"max_query": ss.MAX_Q, "context": ss.CONTEXT,
-                  "default_limit": ss.DEFAULT_LIMIT},
-    }
-    size_index = _dump(OUT / "search_index.json", index)
-    print(f"      {len(meta)} chunks / corpus {size_corpus / 1e6:.1f} MB")
-    return size_index + size_corpus
-
-
 def build_plan_templates() -> int:
     from content import learning_plans as lpl
 
@@ -516,9 +462,6 @@ def main() -> None:
     print("[8/9] works timeline ...")
     size_timeline = build_timeline()
 
-    print("[9/12] full-text search corpus ...")
-    size_search = build_search()
-
     print("[10/12] plan templates / writing prompts ...")
     size_plans = build_plan_templates()
     size_writing = build_writing()
@@ -538,12 +481,11 @@ def main() -> None:
             "work_sections": size_index,
             "concepts": size_concepts,
             "works_timeline": size_timeline,
-            "search": size_search,
             "plan_templates": size_plans,
             "writing_prompts": size_writing,
             "total": (size_meta + size_sections + size_quiz + size_chunks
                       + size_knowledge + size_index + size_concepts
-                      + size_timeline + size_search + size_plans + size_writing),
+                      + size_timeline + size_plans + size_writing),
         },
     }
     _dump(OUT / "manifest.json", manifest)

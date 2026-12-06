@@ -4,7 +4,7 @@
 `chat_service.dart` 也不再连 WebSocket。后端只剩 `/api/tts/speak` 一个端点
 被 App 真正调用（Web 端朗读走后端微软神经语音）。其余 12 个学习域路由
 （dialogue / chunk / route / quiz / mastery / recommendation / sync /
-review / analytics / motivation / badge / llm-config / concept / timeline / plan / search / writing）
+review / analytics / motivation / badge / llm-config / concept / timeline / plan / writing）
 保留在此，**默认不挂载**，
 仅供开发调试、测试，或将来恢复「服务端模式」时复用。
 
@@ -30,7 +30,6 @@ from api.legacy import (
     recommendation_routes,
     review_routes,
     route_routes,
-    search_routes,
     sync_routes,
     timeline_routes,
     writing_routes,
@@ -53,7 +52,6 @@ _LEGACY_ROUTERS: list[tuple] = [
     (concept_routes.router, "/api/concepts", "concepts"),
     (timeline_routes.router, "/api/timeline", "timeline"),
     (plan_routes.router, "/api/plans", "plans"),
-    (search_routes.router, "/api/search", "search"),
     (writing_routes.router, "/api/writing", "writing"),
 ]
 

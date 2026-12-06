@@ -11,7 +11,7 @@ import 'package:flutter/material.dart';
 import '../offline/local_writing.dart';
 import '../theme/app_theme.dart';
 import '../widgets/anim.dart';
-import 'search_screen.dart';
+import 'source_browser_screen.dart';
 
 class WritingScreen extends StatefulWidget {
   const WritingScreen({super.key});
@@ -396,15 +396,11 @@ class _WritingEditorScreenState extends State<WritingEditorScreen> {
                 onTap: () => Navigator.push(
                   context,
                   MaterialPageRoute(
-                    builder: (_) => SearchScreen(
-                      initialQuery: claim.length > 8
-                          ? claim.substring(0, 8)
-                          : claim,
-                    ),
+                    builder: (_) => const SourceBrowserScreen(),
                   ),
                 ),
                 child: const Text(
-                  '去检索',
+                  '去原著浏览',
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w700,

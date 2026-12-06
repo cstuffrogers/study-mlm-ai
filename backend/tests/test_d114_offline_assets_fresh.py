@@ -160,25 +160,6 @@ def test_works_timeline_covers_every_work() -> None:
         1 for w in data["works"] if w["precision"] == "unknown")
 
 
-def test_search_index_matches_corpus() -> None:
-    """索引条数、定位表条数、语料分段数三者必须一致，否则偏移全错位。"""
-    data = _asset("search_index.json")
-    rows = data["chunks"]
-    assert data["mode"] == "blob", f"未知检索模式 {data['mode']}"
-    assert data["scope"] in ("all_text", "primary_text_only")
-    assert data["indexed_chunks"] == len(rows), "indexed_chunks 与定位表长度不一致"
-    corpus_path = ROOT / "frontend" / "assets" / "offline" / "search_corpus.txt"
-    assert corpus_path.exists(), f"{FIX_HINT}\n  缺少 search_corpus.txt"
-    corpus = corpus_path.read_text(encoding="utf-8")
-    assert corpus.count(chr(1)) + 1 == len(rows), (
-        f"语料分段数 {corpus.count(chr(1)) + 1} 与定位表 {len(rows)} 不一致")
-    ids = [r[2] for r in rows]
-    assert len(ids) == len(set(ids)), "定位表里 chunk_id 有重复"
-    works = data["works"]
-    assert all(0 <= r[0] < len(works) for r in rows), "定位表著作下标越界"
-    assert all(r[1] and r[2] for r in rows), "定位表存在空出处或空 chunk_id"
-
-
 def test_plan_templates_reference_real_sections() -> None:
     from content.routes import SECTIONS
 

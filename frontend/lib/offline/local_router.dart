@@ -12,7 +12,6 @@ import 'local_badge.dart';
 import 'local_quiz.dart';
 import 'local_concepts.dart';
 import 'local_plans.dart';
-import 'local_search.dart';
 import 'local_timeline.dart';
 import 'local_writing.dart';
 
@@ -88,8 +87,6 @@ class LocalRouter {
         return _timeline(method, rest, query, body);
       case 'plans':
         return _plans(method, rest, query, body, routeId);
-      case 'search':
-        return _search(method, rest, query, body);
       case 'writing':
         return _writing(method, rest, query, body);
       case 'auth':
@@ -223,30 +220,6 @@ class LocalRouter {
       default:
         throw LocalApiException(404, '未知接口: ${rest.join('/')}');
     }
-  }
-
-  // ------------------------------------------------------------ search（全文检索）
-  static Future<Map<String, dynamic>> _search(
-    String method,
-    List<String> rest,
-    Map<String, String> query,
-    Map<String, dynamic> body,
-  ) async {
-    // 契约上主路径是 `/api/search?q=`，也兼容 `/api/search/query?q=`
-    // （后端 search_routes 用的是后者，两边都认，免得前端改路径）。
-    await LocalSearch.ensure();
-    if (rest.length > 1 && rest[1] == 'status') return LocalSearch.status;
-    if (rest.length > 1 && rest[1] != 'query') {
-      throw LocalApiException(404, '未知接口: ${rest.join('/')}');
-    }
-    final limit = int.tryParse(query['limit'] ?? '') ?? LocalSearch.defaultLimit;
-    final offset = int.tryParse(query['offset'] ?? '') ?? 0;
-    return LocalSearch.search(
-      query['q'] ?? '',
-      work: query['work'] ?? '',
-      limit: limit,
-      offset: offset,
-    );
   }
 
   // ------------------------------------------------------------ writing（写作训练）

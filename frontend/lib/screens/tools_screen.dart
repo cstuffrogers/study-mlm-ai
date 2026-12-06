@@ -19,7 +19,6 @@ import 'concept_dictionary_screen.dart';
 import 'notes_screen.dart';
 import 'plan_screen.dart';
 import 'review_screen.dart';
-import 'search_screen.dart';
 import 'study_calendar_screen.dart';
 import 'theme_reading_screen.dart';
 import 'timeline_screen.dart';
@@ -66,13 +65,6 @@ class ToolsScreen extends StatelessWidget {
         Icons.timeline,
         AppColors.gold,
         (_) => const TimelineScreen(),
-      ),
-      _ToolItem(
-        '全文搜索',
-        '本机检索全部原著正文',
-        Icons.search,
-        AppColors.info,
-        (_) => const SearchScreen(),
       ),
       _ToolItem(
         '同主题并读',
