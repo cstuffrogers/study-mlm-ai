@@ -25,7 +25,9 @@ void main() {
     test('功能中心不再有「全文搜索」条目', () {
       expect(tools.contains("'全文搜索'"), isFalse,
           reason: '功能中心仍挂着全文搜索入口');
-      final items = RegExp(r"_ToolItem\(\s*'([^']+)'")
+      // D265 起 `_ToolItem` 第一个参数是分组名，入口名在第二个位置：
+      // 这里仍只数「名字」，条数 18 与「原著浏览」还在都不变。
+      final items = RegExp(r"_ToolItem\(\s*'[^']+',\s*'([^']+)'")
           .allMatches(tools)
           .map((m) => m.group(1)!)
           .toList();

@@ -15,7 +15,9 @@ void main() {
 
   test('「关于」页提到的功能入口名都真的存在', () {
     // dart format 会把菜单项拆成多行，这里容忍换行与缩进
-    final items = RegExp(r"_ToolItem\(\s*'([^']+)'")
+    // dart format 会把菜单项拆成多行，这里容忍换行与缩进；
+    // D265 起第一个参数是分组名，入口名在第二个位置（只取名字做对账）。
+    final items = RegExp(r"_ToolItem\(\s*'[^']+',\s*'([^']+)'")
         .allMatches(tools)
         .map((m) => m.group(1)!)
         .toList();

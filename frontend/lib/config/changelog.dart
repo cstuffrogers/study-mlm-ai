@@ -50,6 +50,22 @@ class ChangelogEntry {
 /// 更新说明正文。**最新版本在最前面。**
 const List<ChangelogEntry> kChangelog = [
   ChangelogEntry(
+    version: '1.7.5',
+    date: '2026-12-07',
+    groups: [
+      ChangelogGroup('新增', [
+        '功能中心按使用频率重排了：每天都用的三项放在最上面，越往下越少用，'
+            '分「每天用 / 每次学完会点 / 隔几天看一次 / 想深挖时才用 / 配置与说明」五组，'
+            '每组上面有一行小标题，不用再从头翻到尾找入口。',
+      ]),
+      ChangelogGroup('变化', [
+        '只调了顺序，功能一个没减也没加：仍是十八项，原来的入口、原来的页面。',
+        '同一组里按学习闭环的先后排——先「读」，再「测」，再「记」，最后才是配置与说明。',
+      ]),
+    ],
+  ),
+
+  ChangelogEntry(
     version: '1.7.4',
     date: '2026-12-06',
     groups: [
