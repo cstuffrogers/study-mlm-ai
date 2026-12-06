@@ -10,6 +10,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../offline/local_notes.dart';
+import '../widgets/note_quote_sheet.dart';
 import '../theme/app_theme.dart';
 import '../widgets/anim.dart';
 import 'work_reader_screen.dart';
@@ -308,6 +309,44 @@ class _NotesScreenState extends State<NotesScreen> {
     );
   }
 
+  /// 点一条笔记：从屏幕下方弹出一个面板，就地显示这条笔记对应的原文那一段。
+  ///
+  /// 以前是直接跳进原文阅读器再自己找是哪一段——用户反馈「还得翻」。改成
+  /// 先弹层看标记的那句话，想接着读原文时再点面板里的「去原文阅读」。
+  Future<void> _openNote(Map<String, dynamic> r) async {
+    final chunkId = '${r['chunk_id']}';
+    final work = '${r['work']}';
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetCtx) => NoteQuoteSheet(
+        work: work,
+        tag: '${r['tag']}',
+        note: '${r['note']}',
+        chunkId: chunkId,
+        para: r['para'] as int?,
+        onJump: chunkId.isEmpty
+            ? null
+            : () {
+                Navigator.pop(sheetCtx);
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => WorkReaderScreen(
+                      work: work,
+                      title: work,
+                      // 带上分片 id：阅读器会直接翻到这段所在的页，
+                      // 并把这一段用底色标出来（不然翻过去了也找不到那条笔记的位置）。
+                      focusChunkId: chunkId,
+                    ),
+                  ),
+                );
+              },
+      ),
+    );
+  }
+
   Widget _list() {
     final rows = _visible;
     return ListView.builder(
@@ -335,22 +374,7 @@ class _NotesScreenState extends State<NotesScreen> {
             borderRadius: BorderRadius.circular(14),
             child: InkWell(
               borderRadius: BorderRadius.circular(14),
-              onTap: _selecting
-                  ? toggle
-                  : (chunkId.isEmpty
-                        ? null
-                        : () => Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => WorkReaderScreen(
-                                work: '${r['work']}',
-                                title: '${r['work']}',
-                                // 带上分片 id：阅读器会直接翻到这段所在的页，
-                                // 并把这一段用底色标出来（不然翻过去了也找不到那条笔记的位置）。
-                                focusChunkId: chunkId,
-                              ),
-                            ),
-                          )),
+              onTap: _selecting ? toggle : () => _openNote(r),
               // 长按也能入多选：不必先点右上角按钮
               onLongPress: toggle,
               child: Padding(
@@ -433,7 +457,7 @@ class _NotesScreenState extends State<NotesScreen> {
                                   ),
                                   SizedBox(width: 4),
                                   Text(
-                                    '点开看原文',
+                                    '点开看原文段落',
                                     style: TextStyle(
                                       fontSize: 11.5,
                                       color: AppColors.ink400,
