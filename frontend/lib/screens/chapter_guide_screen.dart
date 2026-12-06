@@ -11,6 +11,7 @@ import '../services/mastery_service_api.dart';
 import '../services/chat_service.dart';
 import '../services/sync_controller.dart';
 import '../models/message.dart';
+import '../offline/local_concepts.dart';
 import '../widgets/chunk_tag.dart';
 import '../widgets/chat_markdown.dart';
 import '../widgets/speak_button.dart';
@@ -23,6 +24,7 @@ import '../widgets/author_art.dart';
 import '../theme/app_theme.dart';
 import '../utils/extension_hint.dart';
 import 'chapter_test.dart';
+import 'concept_graph_screen.dart';
 import 'llm_config_screen.dart';
 import 'work_reader_screen.dart';
 
@@ -85,6 +87,9 @@ class _ChapterGuideScreenState extends State<ChapterGuideScreen> {
   Map<String, dynamic> _profile = const {};
   bool _loading = true;
   String? _error;
+  /// 概念图谱资产是否就绪（28KB，进页按需加载）。未就绪或本章知识点对不上
+  /// 任何概念时，行尾不出现「图谱」按钮——不硬凑一个无关概念。
+  bool _graphReady = false;
 
   // 朗读 / 提问浮窗状态
   bool _sheetOpen = false;
@@ -152,12 +157,22 @@ class _ChapterGuideScreenState extends State<ChapterGuideScreen> {
     try {
       final j = await ContentApi().guide(widget.routeId, widget.sectionId);
       if (!mounted) return;
+      // 概念图谱资产按需加载：本章知识点能对上概念才给「图谱」按钮（D261）。
+      // 资产缺失/损坏不影响导读本身，所以失败也继续往下走。
+      try {
+        await LocalConcepts.ensure();
+      } catch (e) {
+        // 资产缺失/损坏只意味着这一版没有图谱入口，不拦导读。
+        debugPrint('概念图谱资产不可用：$e');
+      }
+      if (!mounted) return;
       setState(() {
         _guide = (j['guide'] as Map?)?.cast<String, dynamic>();
         _nodes = (j['nodes'] as List?) ?? const [];
         _extensions = (j['extensions'] as List?) ?? const [];
         _localWork = (j['local_work'] ?? '').toString();
         _sourceLinks = (j['source_links'] as Map?)?.cast<String, dynamic>() ?? const {};
+        _graphReady = LocalConcepts.available;
         _loading = false;
       });
       // 学情档案用于「该加强哪部分理解」提醒（失败不阻断导读）
@@ -1068,6 +1083,7 @@ height: 1.6,
                 ),
               ),
             ),
+            _graphButton(n),
             _linkChip(link ??
                 ((n['source_chunk_id'] ?? '').toString().isNotEmpty
                     ? <String, dynamic>{
@@ -1095,6 +1111,107 @@ height: 1.6,
       ],
     ),
   );
+
+  // ==================== 本章知识点 → 概念图谱（D261） ====================
+
+  /// 知识点行尾的「图谱」按钮：能对上概念就带用户跳到图谱里那个位置。
+  ///
+  /// 对不上（图谱只收 55 个核心概念，很多教学点本来就没对应节点）就不显示，
+  /// 而不是给一个点了去全图的假入口。
+  Widget _graphButton(Map<String, dynamic> n) {
+    if (!_graphReady) return const SizedBox.shrink();
+    final hits = LocalConcepts.nodeConcepts('${n['name'] ?? ''}');
+    if (hits.isEmpty) return const SizedBox.shrink();
+    final tip = hits.length == 1
+        ? '在概念图谱里定位「${hits.first['name']}」'
+        : '在概念图谱里定位（图谱里有 ${hits.length} 个相关概念，可自选）';
+    return Padding(
+      padding: const EdgeInsets.only(left: 6),
+      child: Tooltip(
+        message: tip,
+        child: InkWell(
+          onTap: () => _openGraph('${n['name'] ?? ''}', hits),
+          borderRadius: BorderRadius.circular(6),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+            decoration: BoxDecoration(
+              color: AppColors.brand.withValues(alpha: 0.06),
+              borderRadius: BorderRadius.circular(6),
+              border: Border.all(color: AppColors.brand.withValues(alpha: 0.25)),
+            ),
+            child: const Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.hub_outlined, size: 12, color: AppColors.brand),
+                SizedBox(width: 3),
+                Text('图谱',
+                    style: TextStyle(fontSize: 10.5, color: AppColors.brand)),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openGraph(
+    String nodeName,
+    List<Map<String, dynamic>> hits,
+  ) async {
+    var concept = hits.first;
+    if (hits.length > 1) {
+      final picked = await _pickConcept(nodeName, hits);
+      if (picked == null) return;
+      concept = picked;
+    }
+    if (!mounted) return;
+    await Navigator.of(context).push<void>(MaterialPageRoute(
+      builder: (_) => ConceptGraphScreen(
+        initialFocusName: '${concept['name']}'.trim(),
+      ),
+    ));
+  }
+
+  /// 一个知识点名里同时出现多个概念时（「物质与意识」），让用户自己选。
+  Future<Map<String, dynamic>?> _pickConcept(
+    String nodeName,
+    List<Map<String, dynamic>> hits,
+  ) {
+    return showModalBottomSheet<Map<String, dynamic>>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+              child: Text(
+                '「$nodeName」在图谱里对应多个概念，选一个看',
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.ink700,
+                ),
+              ),
+            ),
+            for (final h in hits)
+              ListTile(
+                dense: true,
+                title: Text('${h['name']}',
+                    style: const TextStyle(fontSize: 14)),
+                subtitle: Text('${h['category'] ?? ''}',
+                    style: const TextStyle(fontSize: 12)),
+                trailing: const Icon(Icons.chevron_right, size: 18),
+                onTap: () => Navigator.pop(ctx, h),
+              ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+  }
 
   // ==================== 延伸阅读（扩展读物·分档） ====================
   static const _kindColor = <String, Color>{

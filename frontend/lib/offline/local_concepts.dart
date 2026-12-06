@@ -145,6 +145,50 @@ class LocalConcepts {
     return out;
   }
 
+  /// 知识点 → 图谱里的概念（章节导读「本章知识点」右侧的图谱按钮用，D261）。
+  ///
+  /// 两边粒度不同：图谱是 55 个核心概念，章节知识点是 108 条教学点，标题
+  /// 多是「哲学唯物主义三项特征」这种概括语，本来就不是一一对应。所以只按
+  /// **字面**从硬到软对，命中即停：
+  ///   · `name`     知识点名 == 概念名；
+  ///   · `alias`    知识点名 == 原文别名（「社会关系的总和」→ 人的本质）；
+  ///   · `contains` 知识点名里含某个概念名/别名（「实践观点」→ 实践），
+  ///                取最长的那个标记，避免「矛盾的主要方面」跳到「矛盾」。
+  /// 长度并列的多个概念（「物质与意识」）全都返回，界面让用户自己选，
+  /// 不替用户猜；一条都对不上返回空列表，界面干脆不给按钮。
+  ///
+  /// 这里**不做**同现匹配（P1-7），也不按 `source_chunk_id` 猜：实测
+  /// 「社会关系总和」与「直观」共用同一段原文，按出处猜会跳到错的概念。
+  static List<Map<String, dynamic>> nodeConcepts(String nodeName) {
+    final term = nodeName.trim();
+    if (term.isEmpty || !available) return const [];
+    final direct = byName(term);
+    if (direct != null) return [<String, dynamic>{...direct, 'how': 'name'}];
+    final byAlias = <Map<String, dynamic>>[];
+    for (final c in OfflineContent.graphConcepts) {
+      if (aliasesOf('${c['name']}').contains(term)) {
+        byAlias.add(<String, dynamic>{...c, 'how': 'alias'});
+      }
+    }
+    if (byAlias.isNotEmpty) return byAlias;
+    var best = 0;
+    var hits = <Map<String, dynamic>>[];
+    for (final c in OfflineContent.graphConcepts) {
+      final cname = '${c['name']}';
+      var len = 0;
+      for (final m in <String>[cname, ...aliasesOf(cname)]) {
+        if (m.length >= 2 && term.contains(m) && m.length > len) len = m.length;
+      }
+      if (len == 0) continue;
+      if (len > best) {
+        best = len;
+        hits = <Map<String, dynamic>>[];
+      }
+      if (len == best) hits.add(<String, dynamic>{...c, 'how': 'contains'});
+    }
+    return hits.length <= 3 ? hits : hits.take(3).toList();
+  }
+
   /// 「考这个概念」：概念 → 知识点 → **同一章**的一小组题。
   ///
   /// 只在一章内挑题：重练接口是章节级的，跨章的小卷开不出来。没有知识点、
