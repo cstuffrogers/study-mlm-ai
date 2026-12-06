@@ -326,6 +326,9 @@ class _NotesScreenState extends State<NotesScreen> {
         note: '${r['note']}',
         chunkId: chunkId,
         para: r['para'] as int?,
+        // 旧版本记的笔记没存分片 id，列表里按「著作 + 段落下标」补回来了，
+        // 弹层要标注位置是推算的。
+        inferred: r['chunk_id_inferred'] == true,
         onJump: chunkId.isEmpty
             ? null
             : () {

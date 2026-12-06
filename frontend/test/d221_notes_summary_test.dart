@@ -61,14 +61,17 @@ void main() {
     expect((LocalDb.notesIndex['works'] as Map)['大众哲学'], 1);
   });
 
-  test('旧笔记没有 chunkId 也能读能导出', () async {
+  test('旧笔记没有 chunkId 也能读能导出（按段落下标补回出处，并标成推算）', () async {
     await seed(LocalStoreKeys.reader('共产党宣言', LocalStoreKeys.readerNotes), [
       {'p': 3, 'n': '这句要背下来', 'g': '金句', 'c': 1, 't': 9, 'i': 2},
     ]);
 
     final rows = await LocalNotes.allNotes();
     expect(rows.length, 1);
-    expect('${rows.first['chunk_id']}', '');
+    // D233：旧笔记没记 chunkId 时，按当时的段落下标从整本分片表补回，
+    // 并明确标成「推算的」——不冒充精确出处，也不叫用户重记一遍。
+    expect('${rows.first['chunk_id']}', isNotEmpty);
+    expect(rows.first['chunk_id_inferred'], true);
     expect('${rows.first['note']}', '这句要背下来');
 
     final md = await LocalNotes.exportMarkdown();

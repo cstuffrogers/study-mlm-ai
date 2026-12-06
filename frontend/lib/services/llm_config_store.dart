@@ -9,8 +9,10 @@
 // 与后端的差异（必须如实告知用户，不能假装等同）：
 //   本机没有 .env 概念，因此「清空字段」= 恢复内置缺省值，不存在环境变量回落。
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:path_provider/path_provider.dart';
 
 import '../offline/local_db.dart';
 import '../offline/local_store_keys.dart';
@@ -168,52 +170,138 @@ class LlmConfigStore {
   /// 本次进程里是否用冗余副本救回过配置（界面据此提示用户「不用重填」）。
   static bool restoredFromShadow = false;
 
+  /// 本次进程里是否用**独立文件副本**救回过配置：只有主存储与独立小键一起没了
+  /// （应用被卸载重装 / 系统清理了本机数据）才会走到，提示语要说实话。
+  static bool restoredFromFileCopy = false;
+
+  static void _restoreFromShadow(Map<String, dynamic> shadow) =>
+      _restoreFromCopy(shadow);
+
   /// 把副本写回主存储。同步改内存 + 异步落盘，不阻塞调用方（load 是同步的）。
   ///
   /// 不做「只恢复一次」的门闩：写回后 settings 里就有 llm_config 了，下次 _raw()
   /// 不会再走到这里；真加了门闩反而会让「恢复一次后被用户清掉」的情形再也不救。
-  static void _restoreFromShadow(Map<String, dynamic> shadow) {
-    restoredFromShadow = true;
-    debugPrint('LlmConfigStore: 主存储里的 AI 配置不完整，已从冗余副本自愈');
-    LocalDb.settings[_key] = jsonDecode(jsonEncode(shadow)) as Map;
+  static void _restoreFromCopy(Map<String, dynamic> cfg,
+      {bool fileCopy = false}) {
+    if (fileCopy) {
+      restoredFromFileCopy = true;
+    } else {
+      restoredFromShadow = true;
+    }
+    debugPrint('LlmConfigStore: 主存储里的 AI 配置不完整，已从'
+        '${fileCopy ? '独立文件副本' : '冗余副本'}自愈');
+    LocalDb.settings[_key] = jsonDecode(jsonEncode(cfg)) as Map;
     LocalDb.flushKey('settings').catchError((Object e) {
       debugPrint('LlmConfigStore: 自愈写回失败（内存已可用）：$e');
     });
   }
 
-  /// 启动时补一份冗余副本（幂等）。
+  // ------------------------------------------------------------ 独立文件副本
+  //
+  // 为什么还要第三份：前两份（设置大文档里的 llm_config、独立小键）都住在
+  // SharedPreferences 里，那是同一个存储后端——它整体出问题（文件损坏、被系统
+  // 清理、插件迁移换了文件名）时两份会一起丢。文件副本走另一个子系统，多撑一层。
+  // 这份只是副本，读写失败一律忽略：任何一侧坏掉都不能让配置页打不开（D233）。
+  static const String _fileName = 'llm_config.json';
+
+  /// 仅供测试：把文件副本指到临时目录（`flutter test` 里没有 path_provider）。
+  @visibleForTesting
+  static Directory? debugDirOverride;
+
+  static Future<File?> _file() async {
+    if (kIsWeb) return null; // Web 只有 localStorage 一个存储后端，没有第二处可放
+    try {
+      final dir = debugDirOverride ?? await getApplicationSupportDirectory();
+      return File('${dir.path}${Platform.pathSeparator}$_fileName');
+    } catch (e) {
+      debugPrint('LlmConfigStore: 拿不到本机目录，跳过文件副本：$e');
+      return null;
+    }
+  }
+
+  /// 读文件副本（读不出来当作没有）。
+  static Future<Map<String, dynamic>> _fileRaw() async {
+    try {
+      final f = await _file();
+      if (f == null || !await f.exists()) return const {};
+      final v = jsonDecode(await f.readAsString());
+      return v is Map ? v.cast<String, dynamic>() : const {};
+    } catch (e) {
+      debugPrint('LlmConfigStore: 文件副本读不出来（当作没有）：$e');
+      return const {};
+    }
+  }
+
+  /// 写/删文件副本（`cfg` 为 null 即删除）。失败只记日志，绝不抛给界面。
+  static Future<void> _writeFile(Map<String, dynamic>? cfg) async {
+    try {
+      final f = await _file();
+      if (f == null) return;
+      if (cfg == null) {
+        if (await f.exists()) await f.delete();
+        return;
+      }
+      await f.parent.create(recursive: true);
+      await f.writeAsString(jsonEncode(cfg), flush: true);
+    } catch (e) {
+      debugPrint('LlmConfigStore: 文件副本写不进去（忽略）：$e');
+    }
+  }
+
+  /// 启动时补两份副本（幂等）。
   ///
   /// 老用户升级上来时主存储里已有密钥、副本还是空的：这一跑就等于把副本「种」上，
-  /// 以后这份大文档再读坏就丢不了密钥了。
+  /// 以后这份大文档再读坏就丢不了密钥了。反过来，主存储与副本都空了（整份本机
+  /// 数据被清），就从文件副本里救回来并写回——不用用户重填一遍（D233）。
   static Future<void> ensureShadow() async {
     await LocalDb.ensure();
     final shadow = _shadowRaw();
+    final disk = await _fileRaw();
     final cur = LocalDb.settings[_key];
 
     if (cur is! Map) {
       // 主存储整份没了（设置文档读坏 / 被清）：启动时就补回来并写回主存储，
       // 这样「本机数据」统计与导出也立刻看得到密钥（D220）。
-      if (shadow.isNotEmpty) _restoreFromShadow(shadow);
+      if (shadow.isNotEmpty) {
+        _restoreFromCopy(shadow);
+        if (jsonEncode(disk) != jsonEncode(shadow)) await _writeFile(shadow);
+        return;
+      }
+      if (disk.isNotEmpty) {
+        _restoreFromCopy(disk, fileCopy: true);
+        await LocalDb.setExtra(LocalStoreKeys.llmConfigShadow, jsonEncode(disk));
+      }
       return;
     }
 
     final cfg = Map<String, dynamic>.from(cur);
     final mine = cfg['LLM_API_KEY'];
-    final spare = shadow['LLM_API_KEY'];
     if (mine is! String || mine.isEmpty) {
+      // 只剩残缺配置（少了密钥）：先问独立小键，再问文件副本，补回后三处对齐。
+      final spare = shadow['LLM_API_KEY'];
+      final onDisk = disk['LLM_API_KEY'];
       if (spare is String && spare.isNotEmpty) {
-        // 只剩残缺配置（少了密钥）：从副本补回，主存储与副本一起对齐。
         cfg['LLM_API_KEY'] = spare;
-        _restoreFromShadow(cfg);
+        _restoreFromCopy(cfg);
         await LocalDb.setExtra(LocalStoreKeys.llmConfigShadow, jsonEncode(cfg));
+        await _writeFile(cfg);
+        return;
+      }
+      if (onDisk is String && onDisk.isNotEmpty) {
+        cfg['LLM_API_KEY'] = onDisk;
+        _restoreFromCopy(cfg, fileCopy: true);
+        await LocalDb.setExtra(LocalStoreKeys.llmConfigShadow, jsonEncode(cfg));
+        await _writeFile(cfg);
         return;
       }
     }
 
-    // 主存储是唯一权威（含用户主动清空密钥后的空配置）：启动时把副本对齐。
+    // 主存储是唯一权威（含用户主动清空密钥后的空配置）：启动时把两份副本对齐。
     final want = jsonEncode(cfg);
-    if (LocalDb.extra(LocalStoreKeys.llmConfigShadow) == want) return;
-    await LocalDb.setExtra(LocalStoreKeys.llmConfigShadow, want);
+    if (LocalDb.extra(LocalStoreKeys.llmConfigShadow) != want) {
+      await LocalDb.setExtra(LocalStoreKeys.llmConfigShadow, want);
+    }
+    if (jsonEncode(disk) != want) await _writeFile(cfg);
   }
 
   /// 生效配置（缺省值补齐）
@@ -339,6 +427,8 @@ class LlmConfigStore {
     await LocalDb.flushKey('settings');
     // 同步维护独立副本：主存储（settings 这一整份文档）万一读坏了，密钥还能自愈回来。
     await LocalDb.setExtra(LocalStoreKeys.llmConfigShadow, jsonEncode(saved));
+    // 再落一份到独立文件（不同的存储子系统）：共享存储整体出问题时还能救回来。
+    await _writeFile(saved);
     return status();
   }
 
@@ -348,6 +438,8 @@ class LlmConfigStore {
     LocalDb.settings.remove(_key);
     await LocalDb.flushKey('settings');
     await LocalDb.setExtra(LocalStoreKeys.llmConfigShadow, null);
+    // 三份一起清：否则下次启动会从文件副本把刚清掉的密钥「复活」回来。
+    await _writeFile(null);
     return status();
   }
 

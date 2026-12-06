@@ -503,6 +503,34 @@ Map<String, Offset> _layout(
   final dy = List<double>.filled(n, 0);
   final cx = w / 2;
   final cy = h / 2;
+
+  // 分类簇（用户实报：唯物论 / 政治经济学 / 科学社会主义 / 辩证法 / 认识论
+  // 这几个分类里的点散得太开，而整个图又挤在一起）。做法：每个分类占一个
+  // 「锚点」，节点被本簇锚点吸住 → 簇内收得紧；锚点之间按圆环摊开 → 簇间
+  // 拉得开。最小间距兜底也分两档：同簇 inSep、异簇 outSep。
+  final catOf = <String>[];
+  for (var i = 0; i < n; i++) {
+    catOf.add('${nodes[i]['category'] ?? ''}');
+  }
+  final cats = <String>[];
+  for (var i = 0; i < n; i++) {
+    if (!cats.contains(catOf[i])) cats.add(catOf[i]);
+  }
+  cats.sort();
+  final anchor = <Offset>[];
+  {
+    final ringR = math.min(w, h) * 0.30;
+    for (var c = 0; c < cats.length; c++) {
+      if (cats.length == 1) {
+        anchor.add(Offset(cx, cy));
+      } else {
+        final a = 2 * math.pi * c / cats.length - math.pi / 2;
+        anchor.add(Offset(cx + math.cos(a) * ringR, cy + math.sin(a) * ringR));
+      }
+    }
+  }
+  final clusterOf = [for (var i = 0; i < n; i++) cats.indexOf(catOf[i])];
+
   const iterations = 600;
   final t0 = math.min(w, h) * 0.12;
   for (var it = 0; it < iterations; it++) {
@@ -545,10 +573,11 @@ Map<String, Offset> _layout(
       dx[b] += ux * f;
       dy[b] += uy * f;
     }
-    // 居中引力：把整体往画布中心收，防止图漂到一角
+    // 引力：主要吸向**本簇锚点**（簇才成形），另加一点全局居中，防止图漂走
     for (var i = 0; i < n; i++) {
-      dx[i] += (cx - xs[i]) * 0.03;
-      dy[i] += (cy - ys[i]) * 0.03;
+      final a = anchor[clusterOf[i]];
+      dx[i] += (a.dx - xs[i]) * 0.06 + (cx - xs[i]) * 0.008;
+      dy[i] += (a.dy - ys[i]) * 0.06 + (cy - ys[i]) * 0.008;
     }
     // 温度随迭代降低，最后收敛
     final t = t0 * (1 - it / iterations) + 0.5;
@@ -572,53 +601,85 @@ Map<String, Offset> _layout(
   final spanY = math.max(1e-6, maxY - minY);
   const padX = 36.0;
   const padY = 28.0;
-  final scale = math.min(
+  var scale = math.min(
     math.max(1.0, w - padX * 2) / spanX,
     math.max(1.0, h - padY * 2) / spanY,
   );
+  // 「为了铺满画布」的等比放大会把点距拉到很大：筛选到某个分类只剩 5 个点时，
+  // 铺满后点距能到 110px（用户实报：辩证法 / 认识论 的点散得太开）。
+  // 这里给放大设一个上限：放完还要保证最近的一对点不超过 maxSep。
+  const maxSep = 56.0;
+  var minRaw = double.infinity;
+  for (var i = 0; i < n; i++) {
+    for (var j = i + 1; j < n; j++) {
+      final ddx = xs[i] - xs[j];
+      final ddy = ys[i] - ys[j];
+      final d = math.sqrt(ddx * ddx + ddy * ddy);
+      if (d < minRaw) minRaw = d;
+    }
+  }
+  if (minRaw.isFinite && minRaw > 0 && minRaw * scale > maxSep) {
+    scale = maxSep / minRaw;
+  }
   final offX = (w - spanX * scale) / 2;
   final offY = (h - spanY * scale) / 2;
 
   // 最小间距兜底：力导向偶尔仍会留几对贴得很近的节点（尤其没有连线的
-  // 孤立节点，斥力不足以把它们完全推开）。归一化后做一次硬性推开，
-  // 保证任意两个节点圆心间距不小于 minSep。
+  // 孤立节点，斥力不足以把它们完全推开）。归一化后做一次硬性推开。
+  // 两档目标：同簇更紧（簇看起来是一团），异簇更开（簇与簇之间留白）。
   final px = List<double>.filled(n, 0);
   final py = List<double>.filled(n, 0);
   for (var i = 0; i < n; i++) {
     px[i] = (xs[i] - minX) * scale + offX;
     py[i] = (ys[i] - minY) * scale + offY;
   }
-  // 用户要求点与点间距明显拉开：固定 44px 最小间距。铺满画布后
-  // 节点已较均匀，推开幅度可控，不靠缩放回压。
-  const minSep = 44.0;
-  // 推开目标略大于 minSep，留浮点安全余量，避免推开后因精度恰好等于
-  // minSep 时浮点误差让间距略低而无法通过门禁。
-  final sepTarget = minSep + 0.5;
-  for (var pass = 0; pass < 100; pass++) {
-    var moved = false;
-    for (var i = 0; i < n; i++) {
-      for (var j = i + 1; j < n; j++) {
-        final ddx = px[j] - px[i];
-        final ddy = py[j] - py[i];
-        final d2 = ddx * ddx + ddy * ddy;
-        if (d2 < sepTarget * sepTarget) {
-          final d = math.max(0.01, math.sqrt(d2));
-          final ov = (sepTarget - d) / 2;
-          final ux = ddx / d;
-          final uy = ddy / d;
-          px[i] -= ux * ov;
-          py[i] -= uy * ov;
-          px[j] += ux * ov;
-          py[j] += uy * ov;
-          moved = true;
+  // 同簇点距：比异簇小，但不至于挨在一起看不清。
+  const inSep = 48.0;
+  // 异簇点距：比同簇大一截，簇与簇才会分开。
+  const outSep = 86.0;
+  // 推开目标略大于阈值，留浮点安全余量。
+  const inTarget = inSep + 0.5;
+  const outTarget = outSep + 0.5;
+  // 夹进画布时留的边距：节点半径最大 10 + 标签一点余量。
+  const edge = 14.0;
+
+  void push(int passes) {
+    for (var pass = 0; pass < passes; pass++) {
+      var moved = false;
+      for (var i = 0; i < n; i++) {
+        for (var j = i + 1; j < n; j++) {
+          final t = clusterOf[i] == clusterOf[j] ? inTarget : outTarget;
+          final ddx = px[j] - px[i];
+          final ddy = py[j] - py[i];
+          final d2 = ddx * ddx + ddy * ddy;
+          if (d2 < t * t) {
+            final d = math.max(0.01, math.sqrt(d2));
+            final ov = (t - d) / 2;
+            final ux = ddx / d;
+            final uy = ddy / d;
+            px[i] -= ux * ov;
+            py[i] -= uy * ov;
+            px[j] += ux * ov;
+            py[j] += uy * ov;
+            moved = true;
+          }
         }
       }
+      // 每轮都把节点夹回画布：否则推开后边缘节点跑到画布外，用户根本看不到。
+      for (var i = 0; i < n; i++) {
+        px[i] = px[i].clamp(edge, math.max(edge, w - edge));
+        py[i] = py[i].clamp(edge, math.max(edge, h - edge));
+      }
+      if (!moved) break;
     }
-    if (!moved) break;
   }
+
+  push(120);
+  // 推开 + 夹边会互相拉扯：再补一轮，让被夹住的边缘节点也尽量达标。
+  push(60);
+
   // 推开后整体重新居中。不做等比缩放——缩放会把已拉开的间距再压回去，
-  // 反而让节点挤在中心。居中即可：铺满后推开幅度通常不大，图基本在
-  // 画布内；即便局部略超，居中也只让边缘少量超出，保住已拉开的间距。
+  // 反而让节点挤在中心。
   var mnx = px.first, mxx = px.first, mny = py.first, mxy = py.first;
   for (var i = 1; i < n; i++) {
     mnx = math.min(mnx, px[i]);
@@ -631,7 +692,10 @@ Map<String, Offset> _layout(
 
   final out = <String, Offset>{};
   for (var i = 0; i < n; i++) {
-    out[ids[i]] = Offset(px[i] - mnx + offX2, py[i] - mny + offY2);
+    out[ids[i]] = Offset(
+      (px[i] - mnx + offX2).clamp(0.0, w),
+      (py[i] - mny + offY2).clamp(0.0, h),
+    );
   }
   return out;
 }

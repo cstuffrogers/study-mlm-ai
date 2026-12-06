@@ -226,6 +226,13 @@ class _LlmConfigScreenState extends State<LlmConfigScreen> {
                     _messageCard('本机设置文件上次没读完整（多半是升级装包时被中断），'
                         'AI 配置已从独立副本自动恢复，不用重新填写。建议点一下「测试连接」确认可用。'),
                   ],
+                  // 两份 SharedPreferences 里的配置都没了（应用被卸载重装 / 系统清掉了
+                  // 本机数据）时，从独立文件副本救回来的——同样必须说出来。
+                  if (LlmConfigStore.restoredFromFileCopy) ...[
+                    const SizedBox(height: 10),
+                    _messageCard('本机存储里的 AI 配置整个不在了（应用被重装或本机数据被清理过），'
+                        '已从本机文件副本自动恢复，不用重新填写。建议点一下「测试连接」确认可用。'),
+                  ],
                   // 存储真的不可用时必须当场说明，否则用户以为已经存好了，
                   // 更新/重启后又要重填一遍（D220）。
                   if (s['persisted'] == false) ...[

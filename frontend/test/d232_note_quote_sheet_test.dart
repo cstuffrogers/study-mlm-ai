@@ -138,9 +138,11 @@ void main() {
     expect(find.text('已定位到这条笔记所在的段落'), findsOneWidget);
   });
 
-  testWidgets('没有原文出处的笔记：面板只提示看自己的笔记，不给跳转', (tester) async {
+  testWidgets('连段落下标都没有的笔记：面板只提示看自己的笔记，不给跳转', (tester) async {
+    // D233 起：只缺 `ci`（有段落下标）的旧笔记会按著作 + 段落下标补回分片，
+    // 真的取不到原文的只剩「连段落下标也没存」的那种。
     await seed(LocalStoreKeys.reader(work, LocalStoreKeys.readerNotes), [
-      {'ci': '', 'i': 0, 'n': '早期版本记的笔记', 'g': '', 'c': 1, 't': 1},
+      {'ci': '', 'n': '早期版本记的笔记', 'g': '', 'c': 1, 't': 1},
     ]);
     await pumpNotes(tester);
 

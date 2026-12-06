@@ -22,6 +22,7 @@ class NoteQuoteSheet extends StatefulWidget {
     required this.note,
     required this.chunkId,
     this.para,
+    this.inferred = false,
     this.onJump,
   });
 
@@ -39,6 +40,10 @@ class NoteQuoteSheet extends StatefulWidget {
 
   /// 段落下标（该分片内的第几段）。
   final int? para;
+
+  /// 分片 id 是「按著作 + 段落下标补回」的（旧版本笔记没存分片 id）。
+  /// 位置是推算出来的，界面上要明说，不能当成必然对。
+  final bool inferred;
 
   /// 点「去原文阅读」时回调（由页面决定怎么跳）。
   final VoidCallback? onJump;
@@ -270,13 +275,29 @@ class _NoteQuoteSheetState extends State<NoteQuoteSheet> {
           left: BorderSide(color: AppColors.gold.withValues(alpha: 0.7), width: 3),
         ),
       ),
-      child: SelectableText(
-        _quote,
-        style: const TextStyle(
-          fontSize: 15,
-          height: 1.7,
-          color: AppColors.ink900,
-        ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SelectableText(
+            _quote,
+            style: const TextStyle(
+              fontSize: 15,
+              height: 1.7,
+              color: AppColors.ink900,
+            ),
+          ),
+          if (widget.inferred) ...[
+            const SizedBox(height: 8),
+            Text(
+              '这条笔记是旧版本记的，段落位置按当时的段落下标推算，可能与实际位置略有出入。',
+              style: TextStyle(
+                fontSize: 12,
+                height: 1.5,
+                color: AppColors.ink500.withValues(alpha: 0.95),
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }

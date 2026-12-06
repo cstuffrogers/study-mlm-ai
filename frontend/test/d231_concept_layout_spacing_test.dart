@@ -5,12 +5,20 @@
 // ~266px，平均间距 5px），又没有足够的斥力与最小间距约束把孤立节点
 // 推开，最终节点圆心间距只有 4~7px，视觉上完全重叠。
 //
-// 修复：初始位置改为网格铺开 + 斥力强度加倍 + 居中引力 + 归一化后
-// 做一次最小间距（44px）硬性推开。节点半径进一步缩小到 6~10px，
-// 让点与点之间留出更宽的可读间距。
+// 修复：初始位置改为网格铺开 + 斥力强度加倍 + 归一化后做最小间距硬性推开。
 //
-// 这里验可视口径：全图与分类筛选视图下，任意两个节点圆心间距
-// 都不小于 minSep（44px），且页面渲染无异常。
+// D233（用户二次实报）：只看「最小间距 ≥ N」不够 —— 用户要的是
+//   ① 全图里「点与点之间距离再大一点」；
+//   ② 唯物论 / 政治经济学 / 科学社会主义 / 辩证法 / 认识论 这几个分类
+//      内部的点别散那么开（分类要成一团）。
+// 所以布局改成「按分类成簇」：节点吸向本簇锚点，最小间距分两档 ——
+// 同簇 inSep(48)、异簇 outSep(86)，簇内紧凑、簇与簇之间留白。
+// 筛选到单个分类时也不再为了铺满画布把点拉到 100px+（上限 56px）。
+//
+// 这里验可视口径：
+//   · 全图：任意两点 ≥ 46px；跨分类的最近一对 ≥ 1.4× 同分类最近一对；
+//   · 分类筛选视图：任意两点 ≥ 44px，且不超过 62px（别散得太开）；
+//   · 节点不溢出画布、渲染无异常。
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -60,6 +68,21 @@ void _assertInside(Map<String, Offset> pos, Size cs) {
   }
 }
 
+/// 取当前布局里每个节点的分类（画家手里有 nodes 原始数据）。
+Map<String, String> _categoryOf(WidgetTester tester) {
+  for (final cp in tester.widgetList<CustomPaint>(find.byType(CustomPaint))) {
+    final painter = cp.painter;
+    if (painter == null) continue;
+    if (painter.runtimeType.toString().contains('GraphPainter')) {
+      final nodes = (painter as dynamic).nodes as List;
+      return {
+        for (final n in nodes) '${(n as Map)['id']}': '${n['category'] ?? ''}',
+      };
+    }
+  }
+  fail('画布上应有 _GraphPainter，但没有 CustomPaint 带 GraphPainter');
+}
+
 /// 计算 pos 中任意两点的最小间距。
 double _minPairDistance(Map<String, Offset> pos) {
   final pts = pos.values.toList();
@@ -81,6 +104,8 @@ void main() {
   if (skipWithoutOfflineAssets()) return;
 
   const minSep = 44.0;
+  // 单分类视图里点距的上限：不希望为了铺满画布把点拉到 100px+
+  const maxSpread = 62.0;
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
@@ -114,18 +139,39 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
   }
 
-  testWidgets('全图：任意两个节点圆心间距不小于 44px', (tester) async {
+  testWidgets('全图：簇内够紧但不相压，簇与簇之间明显更开', (tester) async {
     await pumpGraph(tester);
 
     final pos = _grabPos(tester);
-    // 全图应有 53 个节点
     expect(pos.length, greaterThanOrEqualTo(20),
         reason: '全图节点数应足够多，实际 ${pos.length}');
 
-    final minD = _minPairDistance(pos);
-    expect(minD, greaterThanOrEqualTo(minSep),
-        reason: '最小节点间距 ${minD.toStringAsFixed(1)}px < ${minSep}px，\n'
-            '节点仍挤在一起。节点坐标：\n$pos');
+    final cat = _categoryOf(tester);
+    final same = <double>[];
+    final cross = <double>[];
+    final keys = pos.keys.toList();
+    for (var i = 0; i < keys.length; i++) {
+      for (var j = i + 1; j < keys.length; j++) {
+        final a = pos[keys[i]]!, b = pos[keys[j]]!;
+        final d = math.sqrt(
+            (a.dx - b.dx) * (a.dx - b.dx) + (a.dy - b.dy) * (a.dy - b.dy));
+        (cat[keys[i]] == cat[keys[j]] ? same : cross).add(d);
+      }
+    }
+    expect(same, isNotEmpty, reason: '全图里应有同分类的节点对');
+    expect(cross, isNotEmpty, reason: '全图里应有跨分类的节点对');
+
+    final minSame = same.reduce(math.min);
+    final minCross = cross.reduce(math.min);
+    // 同簇：不小于 46px（比 D231 的 44 再大一点，点更好认）
+    expect(minSame, greaterThanOrEqualTo(46.0),
+        reason: '同分类最近两点 ${minSame.toStringAsFixed(1)}px < 46px，\n'
+            '分类内部仍挤在一起。坐标：\n$pos');
+    // 异簇：至少比同簇宽 1.4 倍（用户要求：分类内部收拢、簇与簇拉开）
+    expect(minCross, greaterThan(minSame * 1.4),
+        reason: '簇间最近 ${minCross.toStringAsFixed(1)}px 与簇内最近 '
+            '${minSame.toStringAsFixed(1)}px 差得不够（不足 1.4 倍），\n'
+            '分类之间看不出分界。坐标：\n$pos');
     _assertInside(pos, _grabCanvas(tester));
     expect(tester.takeException(), isNull);
   });
@@ -142,6 +188,9 @@ void main() {
     expect(minD, greaterThanOrEqualTo(minSep),
         reason: '政治经济学分类下最小节点间距 ${minD.toStringAsFixed(1)}px '
             '< ${minSep}px，节点仍挤在一起。坐标：\n$pos');
+    expect(minD, lessThanOrEqualTo(maxSpread),
+        reason: '政治经济学分类下最小节点间距 ${minD.toStringAsFixed(1)}px '
+            '> ${maxSpread}px，为了铺满画布把点拉太开了。坐标：\n$pos');
     _assertInside(pos, _grabCanvas(tester));
     expect(tester.takeException(), isNull);
   });
@@ -158,6 +207,9 @@ void main() {
     expect(minD, greaterThanOrEqualTo(minSep),
         reason: '科学社会主义分类下最小节点间距 ${minD.toStringAsFixed(1)}px '
             '< ${minSep}px，节点仍挤在一起。坐标：\n$pos');
+    expect(minD, lessThanOrEqualTo(maxSpread),
+        reason: '科学社会主义分类下最小节点间距 ${minD.toStringAsFixed(1)}px '
+            '> ${maxSpread}px，为了铺满画布把点拉太开了。坐标：\n$pos');
     _assertInside(pos, _grabCanvas(tester));
     expect(tester.takeException(), isNull);
   });

@@ -142,7 +142,44 @@ class LocalNotes {
       if (c != 0) return c;
       return ((a['para'] as int?) ?? 0).compareTo((b['para'] as int?) ?? 0);
     });
+    await _backfillChunkIds(rows);
     return rows;
+  }
+
+  /// 补回旧笔记的「原文出处」。
+  ///
+  /// v1.6.1 之前记的笔记只存了段落下标 `i`，没存分片 id `ci`，笔记页点开
+  /// 只能显示「这条笔记没有记下原文出处」。这里按「整本分片表 + 段落下标」
+  /// 把分片 id 补上：原文段落仍然是从离线包里按段落下标取出来的真文本，
+  /// 不编造内容；下标是按整本的段落序号算的，界面上会明确提示是「推算」的。
+  static Future<void> _backfillChunkIds(List<Map<String, dynamic>> rows) async {
+    var need = false;
+    for (final r in rows) {
+      if ('${r['chunk_id']}'.isEmpty && r['para'] != null) {
+        need = true;
+        break;
+      }
+    }
+    if (!need) return;
+    try {
+      await OfflineContent.ensureChunks();
+    } catch (_) {
+      return; // 离线资产缺失：保持原样，界面仍会提示没有出处
+    }
+    final cache = <String, List<Map<String, dynamic>>>{};
+    for (final r in rows) {
+      if ('${r['chunk_id']}'.isNotEmpty) continue;
+      final p = r['para'] as int?;
+      if (p == null || p < 0) continue;
+      final work = '${r['work']}';
+      final chunks = cache[work] ??= OfflineContent.chunksOfWork(work);
+      if (p >= chunks.length) continue;
+      final id = '${chunks[p]['id'] ?? ''}';
+      if (id.isEmpty) continue;
+      r['chunk_id'] = id;
+      // 界面上要说明这是按段落下标推算的位置，不是笔记里记下的。
+      r['chunk_id_inferred'] = true;
+    }
   }
 
   /// 笔记所在段落的原文（导出时带上，否则「标签 + 想法」脱离上下文没法看）。
