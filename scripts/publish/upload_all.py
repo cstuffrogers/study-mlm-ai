@@ -13,6 +13,7 @@
 from __future__ import annotations
 
 import argparse
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -42,16 +43,34 @@ def read_version() -> str:
     return "未知"
 
 
+def _flutter_exe() -> str | None:
+    """找 flutter 可执行文件。
+
+    Windows 上 subprocess 传裸 "flutter" 不会像 shell 那样去 PATH 里匹配
+    .bat/.cmd 扩展名，会直接 FileNotFoundError（实测）。所以先 shutil.which，
+    再补 .bat/.cmd 候选。
+    """
+    for name in ("flutter", "flutter.bat", "flutter.cmd", "flutter.exe"):
+        p = shutil.which(name)
+        if p:
+            return p
+    return None
+
+
 def build_apk() -> bool:
     say()
     say("[构建] flutter build apk --release …（约 2 分钟）")
+    exe = _flutter_exe()
+    if not exe:
+        say("[失败] 找不到 flutter 命令：把它加进 PATH，或先手动构建安装包。")
+        return False
     try:
         rc = subprocess.call(
-            ["flutter", "build", "apk", "--release"],
+            [exe, "build", "apk", "--release"],
             cwd=str(ROOT / "frontend"),
         )
-    except FileNotFoundError:
-        say("[失败] 找不到 flutter 命令：把它加进 PATH，或先手动构建安装包。")
+    except OSError as e:
+        say(f"[失败] 调用 flutter 失败：{e}")
         return False
     if rc != 0:
         say(f"[失败] 构建失败（退出码 {rc}），未上传。")
