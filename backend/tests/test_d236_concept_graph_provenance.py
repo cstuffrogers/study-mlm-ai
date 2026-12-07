@@ -97,7 +97,7 @@ def test_every_relation_source_covers_at_least_one_endpoint(chunks: dict[str, st
 
 
 def test_relation_sources_prefer_both_endpoints(chunks: dict[str, str]):
-    """两端同现的比例不许退化（当前 69/73）。"""
+    """两端同现的比例不许退化（当前 76/80）。"""
     both = 0
     for r in cg.RELATIONS:
         text = chunks[r["source"]]
@@ -171,6 +171,6 @@ def test_every_concept_yields_a_real_quote():
 
 
 def test_scale_does_not_regress():
-    """审计基线：53 概念 / 64 关系（D236 修复后 55 / 73），只许增不许减。"""
-    assert len(cg.CONCEPTS) >= 55
-    assert len(cg.RELATIONS) >= 73
+    """审计基线：53 概念 / 64 关系（D236 修复后 55 / 73，D268 后 59 / 80），只许增不许减。"""
+    assert len(cg.CONCEPTS) >= 59
+    assert len(cg.RELATIONS) >= 80

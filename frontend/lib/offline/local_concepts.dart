@@ -59,13 +59,15 @@ class LocalConcepts {
     };
   }
 
-  /// 搜索：名称精确 > 前缀 > 包含（名称或定义）。空查询返回空列表。
+  /// 搜索：名称精确 > 前缀 > 包含（名称或定义）> 别名或分类。
+  /// 空查询返回空列表。
   static Map<String, dynamic> search(String q) {
     final term = q.trim();
     if (term.isEmpty) return {'items': <dynamic>[], 'total': 0};
     final exact = <Map<String, dynamic>>[];
     final prefix = <Map<String, dynamic>>[];
     final contains = <Map<String, dynamic>>[];
+    final byAlias = <Map<String, dynamic>>[];
     for (final c in OfflineContent.graphConcepts) {
       final name = '${c['name']}';
       final row = {
@@ -81,9 +83,13 @@ class LocalConcepts {
       } else if (name.contains(term) ||
           '${c['definition'] ?? ''}'.contains(term)) {
         contains.add(row);
+      } else if ('${c['category'] ?? ''}'.contains(term) ||
+          aliasesOf(name).any((a) => a.contains(term))) {
+        // 原著词序与教材相反时（「本质和现象」），按别名也要能搜到。
+        byAlias.add(row);
       }
     }
-    final items = [...exact, ...prefix, ...contains];
+    final items = [...exact, ...prefix, ...contains, ...byAlias];
     return {'items': items, 'total': items.length};
   }
 
@@ -126,7 +132,7 @@ class LocalConcepts {
   ///
   /// 只认**同名**与**原文别名**：实测「同现」匹配会把顺带提及的词也算上
   /// （「实践」那段里有「直观」），那样「考这个概念」考的就未必是这个概念。
-  /// 55 个概念里 16 个有同名知识点，其余概念没有对应考点就明说没有。
+  /// 59 个概念里 20 个有同名知识点，其余概念没有对应考点就明说没有。
   static List<Map<String, dynamic>> nodesFor(String name) {
     final concept = byName(name);
     if (concept == null) return const [];
@@ -148,7 +154,7 @@ class LocalConcepts {
 
   /// 知识点 → 图谱里的概念（章节导读「本章知识点」右侧的图谱按钮用，D261）。
   ///
-  /// 两边粒度不同：图谱是 55 个核心概念，章节知识点是 108 条教学点，标题
+  /// 两边粒度不同：图谱是 59 个核心概念，章节知识点是 112 条教学点，标题
   /// 多是「哲学唯物主义三项特征」这种概括语，本来就不是一一对应。所以只按
   /// **字面**从硬到软对，命中即停：
   ///   · `name`     知识点名 == 概念名；
@@ -193,10 +199,10 @@ class LocalConcepts {
   /// 分类掌握（D263）：把能对上概念的**知识点**按 6 个概念分类摊开。
   ///
   /// 为什么以知识点为单位、不以概念为单位：掌握度本来就记在知识点上，
-  /// 55 个概念里只有 16 个有同名知识点（剩下 39 个没有考点，永远算不出掌握，
-  /// 画进进度条只会永远是「未动」）；反过来 108 条知识点里有 71 条能字面对上
+  /// 59 个概念里只有 20 个有同名知识点（剩下 39 个没有考点，永远算不出掌握，
+  /// 画进进度条只会永远是「未动」）；反过来 112 条知识点里有 75 条能字面对上
   /// 概念，摊到 6 个分类上分布均匀。对不上概念的 37 条**不计入**，
-  /// 返回值里的 `unmapped` 如实报数，界面须写明，不许拿它们凑满 108。
+  /// 返回值里的 `unmapped` 如实报数，界面须写明，不许拿它们凑满 112。
   ///
   /// 对上多个概念的知识点（如「物质与意识」）按 [nodeConcepts] 的第一个口径
   /// 只算一次（D261 的长标记优先），否则分类计数会互相重复。

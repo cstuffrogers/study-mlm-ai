@@ -29,7 +29,7 @@ void main() {
 
   test('每个概念详情的第一条出处都是它自己的分片', () async {
     final concepts = OfflineContent.graphConcepts;
-    expect(concepts.length, greaterThanOrEqualTo(55));
+    expect(concepts.length, greaterThanOrEqualTo(59));
     final bad = <String>[];
     for (final c in concepts) {
       final name = '${c['name']}';

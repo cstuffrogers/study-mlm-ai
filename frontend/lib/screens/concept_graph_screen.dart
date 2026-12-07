@@ -651,7 +651,11 @@ Map<String, Offset> _layout(
   cats.sort();
   final anchor = <Offset>[];
   {
-    final ringR = math.min(w, h) * 0.30;
+    // 簇环半径随节点数长：固定 0.30 在节点变多后，同簇最小间距会被挤破
+    // （D268 加了 4 个概念、图上 59 个点时掉到 44.6px），这里每多一个点
+    // 放大 1%，上限 0.45 —— 55 个点及以下与改动前完全一致。
+    final grow = ((n - 55).clamp(0, 15)) * 0.01;
+    final ringR = math.min(w, h) * math.min(0.45, 0.30 + grow);
     for (var c = 0; c < cats.length; c++) {
       if (cats.length == 1) {
         anchor.add(Offset(cx, cy));
@@ -806,8 +810,10 @@ Map<String, Offset> _layout(
     }
   }
 
+  push(240);
+  // 推开 + 夹边会互相拉扯：再补几轮，让被夹住的边缘节点也尽量达标
+  // （节点多了以后一轮推不满，D268 起加两轮）。
   push(120);
-  // 推开 + 夹边会互相拉扯：再补一轮，让被夹住的边缘节点也尽量达标。
   push(60);
 
   // 推开后整体重新居中。不做等比缩放——缩放会把已拉开的间距再压回去，
@@ -1280,7 +1286,7 @@ class _DetailSheet extends StatelessWidget {
 
   /// 「考这个概念」：概念 → 知识点 → 同一章的一小组题（P1-7）。
   ///
-  /// 没有同名知识点的概念不给卷子（55 个概念里 16 个有考点），点下去直说
+  /// 没有同名知识点的概念不给卷子（59 个概念里 20 个有考点），点下去直说
   /// 「题库还没覆盖」，不拿相邻概念的题顶替。
   Future<void> _quiz(BuildContext context, String name) async {
     final plan = await LocalConcepts.quizPlan(name);

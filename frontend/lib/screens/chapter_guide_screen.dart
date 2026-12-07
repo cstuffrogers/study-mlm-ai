@@ -1116,7 +1116,7 @@ height: 1.6,
 
   /// 知识点行尾的「图谱」按钮：能对上概念就带用户跳到图谱里那个位置。
   ///
-  /// 对不上（图谱只收 55 个核心概念，很多教学点本来就没对应节点）就不显示，
+  /// 对不上（图谱只收 59 个核心概念，很多教学点本来就没对应节点）就不显示，
   /// 而不是给一个点了去全图的假入口。
   Widget _graphButton(Map<String, dynamic> n) {
     if (!_graphReady) return const SizedBox.shrink();

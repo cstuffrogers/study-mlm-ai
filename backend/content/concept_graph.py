@@ -48,6 +48,10 @@ ALIASES: dict[str, tuple[str, ...]] = {
     "唯心主义": ("唯心论",),
     "对立统一规律": ("对立统一", "对立面的统一"),
     "矛盾的普遍性与特殊性": ("矛盾的普遍性", "矛盾的特殊性", "普遍性和特殊性"),
+    "现象与本质": ("现象和本质", "本质和现象", "假象"),
+    "形式与内容": ("形式和内容",),
+    "必然与偶然": ("必然性", "偶然性", "必然和偶然"),
+    "可能性与现实性": ("可能性", "现实性", "可能和现实"),
     "实践标准": ("实践是检验真理的唯一标准", "检验真理的标准"),
     "思维的此岸性": ("此岸性",),
     "能动的反映论": ("能动的、革命的反映论", "能动的革命的反映论", "革命的反映论"),
@@ -323,6 +327,46 @@ _CONCEPTS: tuple[dict, ...] = (
         camp="primary",
         authority_score=1.0,
         source_chunk_id="CH-DZJX-125",
+    ),
+    dict(
+        id="C-现象与本质",
+        name="现象与本质",
+        definition="外表上变化不定的形状是现象，内部的一定的关系和作用是本质；"
+                   "现象包括与本质相反的假象，都是本质的表现。",
+        category="辩证法",
+        camp="primary",
+        authority_score=1.0,
+        source_chunk_id="CH-DZ-289",
+    ),
+    dict(
+        id="C-形式与内容",
+        name="形式与内容",
+        definition="变化发展的全部过程是内容，内容本身的结构状态是形式；内容处于优越地位、"
+                   "起决定作用，形式对内容有促进或阻碍的反作用。",
+        category="辩证法",
+        camp="primary",
+        authority_score=1.0,
+        source_chunk_id="CH-DZ-306",
+    ),
+    dict(
+        id="C-必然与偶然",
+        name="必然与偶然",
+        definition="事物按规律变化有一种一定不移的性质，这就是必然性；"
+                   "不是一定非出现不可的事件是偶然性，必然性要通过无数偶然性贯彻自己。",
+        category="辩证法",
+        camp="primary",
+        authority_score=1.0,
+        source_chunk_id="CH-DZ-346",
+    ),
+    dict(
+        id="C-可能性与现实性",
+        name="可能性与现实性",
+        definition="事物的出现只在一定情形下会成为事实，这就是可能性；"
+                   "实在的可能性在一定条件下转为现实性，人的主观努力是重要条件。",
+        category="辩证法",
+        camp="primary",
+        authority_score=1.0,
+        source_chunk_id="CH-DZ-374",
     ),
     dict(
         id="C-形而上学",
@@ -743,6 +787,16 @@ _RELATIONS: tuple[tuple, ...] = (
     ("C-主要矛盾", "C-矛盾", "form_of", "主要矛盾是矛盾体系中居于支配地位、决定事物性质的特殊情形", "CH-MDL-049"),
     ("C-主要矛盾", "C-矛盾的主要方面", "derives", "抓主要矛盾要同时抓住矛盾的主要方面", "CH-DZJX-125"),
     ("C-矛盾的主要方面", "C-矛盾", "form_of", "矛盾的主要方面是矛盾双方中取得支配地位的一方", "CH-DZJX-125"),
+    ("C-现象与本质", "C-辩证法", "form_of", "本质和现象是唯物辩证法的基本范畴", "CH-DZJX-080"),
+    ("C-形式与内容", "C-辩证法", "form_of", "形式和内容是唯物辩证法的基本范畴", "CH-DZJX-080"),
+    ("C-必然与偶然", "C-辩证法", "form_of", "必然和偶然是唯物辩证法的基本范畴", "CH-DZJX-080"),
+    ("C-可能性与现实性", "C-辩证法", "form_of", "可能和现实是唯物辩证法的基本范畴", "CH-DZJX-080"),
+    ("C-现象与本质", "C-形式与内容", "derives",
+     "事物的形式往往造成外表的假象、模糊内容，是现象与本质矛盾的因素之一", "CH-DZ-308"),
+    ("C-可能性与现实性", "C-对立统一规律", "form_of",
+     "可能性和现实性这对范畴是对立统一规律的更进一步的具体化", "CH-DZJX-186"),
+    ("C-必然与偶然", "C-可能性与现实性", "determines",
+     "现实之所以成为现实，由其内部的规律性、必然性决定，细节受偶然性影响", "CH-DZJX-186"),
     # 认识论
     ("C-实践", "C-认识", "determines", "实践决定认识：是认识的来源、动力、标准与目的", "CH-DZ-127"),
     ("C-认识", "C-实践", "derives", "认识回到实践接受检验并指导实践", "CH-DZ-127"),
@@ -912,7 +966,7 @@ def search(q: str) -> list[dict]:
     term = (q or "").strip()
     if not term:
         return []
-    exact, prefix, contains = [], [], []
+    exact, prefix, contains, by_alias = [], [], [], []
     for c in CONCEPTS:
         name = c["name"]
         row = {"id": c["id"], "name": name, "category": c["category"]}
@@ -922,4 +976,8 @@ def search(q: str) -> list[dict]:
             prefix.append(row)
         elif term in name or term in c["definition"]:
             contains.append(row)
-    return exact + prefix + contains
+        elif term in c["category"] or any(
+            term in a for a in ALIASES.get(name, ())
+        ):
+            by_alias.append(row)
+    return exact + prefix + contains + by_alias
