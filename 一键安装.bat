@@ -7,17 +7,24 @@ REM ============================================================
 chcp 65001 >nul
 cd /d "%~dp0"
 
-where python >nul 2>nul
+REM  Actually run the candidate interpreter instead of trusting `where python`:
+REM  on many machines "python" is only the Microsoft Store placeholder, which
+REM  prints nothing and makes this window look empty.
+call "%~dp0scripts\_python_cmd.bat"
 if errorlevel 1 goto nopython
 
-python "%~dp0scripts\oneclick.py" install
+echo [INFO] Python %PY_VER%  (command: %PY_CMD%)
+echo.
+
+%PY_CMD% "%~dp0scripts\oneclick.py" install %*
+set "RC=%ERRORLEVEL%"
+
+echo.
+if not "%RC%"=="0" echo [ERROR] Install ended with exit code %RC%. See the messages above.
 echo.
 pause
-exit /b 0
+exit /b %RC%
 
 :nopython
-echo [ERROR] Python not found. Please install Python 3.10+ and add it to PATH.
-echo         Download: https://www.python.org/downloads/
-echo.
-pause
+call "%~dp0scripts\_python_missing.bat"
 exit /b 1

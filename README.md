@@ -152,6 +152,9 @@ flutter build apk --release
 
 > 所有逻辑在 `scripts/oneclick.py`（纯标准库），`.bat`/`.sh` 仅为薄封装（避免 Windows GBK 控制台中文乱码）。
 
+**常见故障：双击 `一键安装.bat`，窗口里只有一行 `Press any key to continue`。**
+这不是项目的问题，是这台机器上没有**可用的** Python 3：很多 Windows 上 PATH 里的 `python` 只是「应用执行别名」占位程序（`%LOCALAPPDATA%\Microsoft\WindowsApps\python.exe`），运行它不打印任何东西、只弹微软商店，所以窗口看起来是空的。现在两个 `.bat` 会先真正跑一遍解释器（`python` → `py -3` → `python3`）并打印找到的版本；找不到就停下来说明原因和修法（装 Python 3.10+ 且勾选 *Add python.exe to PATH*，或在 设置 → 应用 → 高级应用设置 → 应用执行别名 里关掉 `python.exe`/`python3.exe`），不会再给一个空窗口。
+
 ### 🔑 网址 / 账号 / 密码
 
 | 项 | 值 |
