@@ -153,7 +153,7 @@ flutter build apk --release
 > 所有逻辑在 `scripts/oneclick.py`（纯标准库），`.bat`/`.sh` 仅为薄封装（避免 Windows GBK 控制台中文乱码）。
 
 **常见故障：双击 `一键安装.bat`，窗口里只有一行 `Press any key to continue`。**
-这不是项目的问题，是这台机器上没有**可用的** Python 3：很多 Windows 上 PATH 里的 `python` 只是「应用执行别名」占位程序（`%LOCALAPPDATA%\Microsoft\WindowsApps\python.exe`），运行它不打印任何东西、只弹微软商店，所以窗口看起来是空的。现在两个 `.bat` 会先真正跑一遍解释器（`python` → `py -3` → `python3`）并打印找到的版本；找不到就停下来说明原因和修法（装 Python 3.10+ 且勾选 *Add python.exe to PATH*，或在 设置 → 应用 → 高级应用设置 → 应用执行别名 里关掉 `python.exe`/`python3.exe`），不会再给一个空窗口。
+这不是项目的问题，是这台机器上没有**可用的** Python 3：很多 Windows 上 PATH 里的 `python` 只是「应用执行别名」占位程序（`%LOCALAPPDATA%\Microsoft\WindowsApps\python.exe`），运行它不打印任何东西、只弹微软商店，所以窗口看起来是空的。现在 `一键安装.bat` 的处理是：① 不再信 `where python`，而是**真的执行**每个候选（`python` / `py -3` / `python3` / `python.org` 默认安装目录，只看 major=3）并回显找到的版本；② **一个都没有就自动下载并静默安装 Python 3.12**——用户级安装（`InstallAllUsers=0`，装到 `%LOCALAPPDATA%\Programs\Python\Python312`，**不需要管理员权限**，约 27 MB），安装包依次从华为云 / npmmirror / 官方三个源取，校验大小与 PE 头再执行，装完按绝对路径探测（当前窗口的 PATH 是启动时快照，不会自动带上新装的解释器）；③ 只有下载或安装真的失败，才停下来说明原因与手动修法（装 Python 3.10+ 且勾选 *Add python.exe to PATH*，或在 设置 → 应用 → 高级应用设置 → 应用执行别名 里关掉 `python.exe`/`python3.exe`）。`一键启动.bat` / `停止.bat` 只探测不下载（先找 `backend\.venv` 里的解释器）。
 
 ### 🔑 网址 / 账号 / 密码
 
