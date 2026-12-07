@@ -323,7 +323,7 @@ def test_d122_quotes_verbatim():
 
 def test_d122_chapter_count_unchanged():
     from content.routes import SECTIONS
-    assert len(SECTIONS) == 32
+    assert len(SECTIONS) == 33
 
 # 依赖 sources/texts/ 原著正文；无正文时由 conftest.py 自动跳过。
 pytestmark = pytest.mark.needs_texts

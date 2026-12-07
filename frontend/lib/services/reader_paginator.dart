@@ -8,7 +8,10 @@ import 'package:flutter/material.dart';
 class ReaderPage {
   final String text; // 段间以 \n\n 分隔
   final List<int> paraIndexes; // 本页涉及的全局段落下标（升序去重）
-  const ReaderPage(this.text, this.paraIndexes);
+  /// 本页要在其首段上方画节标题的段落下标（= 新一节的第一段）。
+  /// 分页时已经为标题行留了高度，渲染端必须用同一份数据画，否则页面溢出。
+  final List<int> headingParas;
+  const ReaderPage(this.text, this.paraIndexes, {this.headingParas = const []});
 }
 
 class TocEntry {
@@ -40,40 +43,69 @@ class ReaderPaginator {
   static double textWidth(double width) => width - blockPaddingH * 2;
   // 每个段落块在渲染时比纯文字行高多出的垂直开销（上下内边距）。
   static double blockOverhead() => blockPaddingV * 2;
+  /// 节标题与其下方正文之间的间距（分页与渲染必须一致）。
+  static const double headingGap = 10;
 
   /// [textScaler] 必须与渲染侧一致：系统「字体大小/显示大小」放大后，
   /// 渲染出来的行比按 1.0 测出来的高，分页就会多塞一行，最后一行被裁掉
   /// （用户实报「原文页最后一行显示不全」）。实测 1.3 倍时**每一页**都溢出。
+  ///
+  /// [headings]：段落下标 → 节标题。传了才为标题行留高度（并在
+  /// [ReaderPage.headingParas] 里记下该在哪一页画），不传时行为与以前完全一致。
   static ReaderDoc paginate(
       {required List<String> paragraphs,
       required double width,
       required double height,
       required TextStyle style,
-      TextScaler textScaler = TextScaler.noScaling}) {
+      TextScaler textScaler = TextScaler.noScaling,
+      Map<int, String> headings = const {},
+      TextStyle? headingStyle}) {
     final usable = height - cushion;
     final measureWidth = textWidth(width);
+    // 节标题行高：和渲染端用同一个样式量，量偏了就是「标题把正文挤下页」。
+    double headingHeight(String text) {
+      final lines = _splitLines(
+          text.replaceAll('\n', ' ').trim(),
+          measureWidth,
+          headingStyle ?? style,
+          textScaler);
+      var h = 0.0;
+      for (final l in lines) {
+        h += l.height;
+      }
+      return h;
+    }
+
     final pages = <ReaderPage>[];
     var buf = StringBuffer();
     final pars = <int>[];
+    var heads = <int>[];
     var curH = 0.0;
 
     void flush() {
       if (pars.isEmpty && buf.isEmpty) return;
-      pages.add(ReaderPage(buf.toString(), List.of(pars)));
+      pages.add(ReaderPage(buf.toString(), List.of(pars),
+          headingParas: List.of(heads)));
       buf = StringBuffer();
       pars.clear();
+      heads.clear();
       curH = 0.0;
     }
 
     for (var i = 0; i < paragraphs.length; i++) {
       final text = paragraphs[i].replaceAll('\r', '').replaceAll('\n', '').trim();
       if (text.isEmpty) continue;
+      final headText = (headings[i] ?? '').trim();
+      // 标题高度只在本段的**第一块**上算一次：段落跨页时后半段不再留标题位。
+      var headH =
+          headText.isEmpty ? 0.0 : headingHeight(headText) + headingGap;
       final lines = _splitLines(text, measureWidth, style, textScaler);
       var idx = 0;
       while (idx < lines.length) {
         final needGap = pars.isNotEmpty;
         // 每个新段落块在渲染时额外占 blockOverhead()，段间另有 paraGap。
-        final avail = usable - curH - blockOverhead() - (needGap ? paraGap : 0);
+        final avail =
+            usable - curH - headH - blockOverhead() - (needGap ? paraGap : 0);
         // 贪心取「实际高度累加不超过可用高度」的整行
         var take = 0;
         var acc = 0.0;
@@ -97,7 +129,12 @@ class ReaderPaginator {
         if (buf.isNotEmpty) buf.write('\n\n');
         buf.write(piece);
         if (pars.isEmpty || pars.last != i) pars.add(i);
-        curH += blockOverhead() + (needGap ? paraGap : 0) + acc;
+        final headAdd = headH;
+        if (headAdd > 0) {
+          heads.add(i);
+          headH = 0;
+        }
+        curH += headAdd + blockOverhead() + (needGap ? paraGap : 0) + acc;
         idx += take;
         if (idx < lines.length) flush();
       }

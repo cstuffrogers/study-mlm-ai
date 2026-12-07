@@ -120,6 +120,25 @@ def _is_chapter_head(para: str) -> bool:
     return bool(_CHAPTER_HEAD_RE.match(para)) and "，" not in para
 
 
+# 节标题白名单：行内小标题（「二十 七十二变 ——现象和本质」）。
+#
+# 为什么只对登记过的著作开放：中文正文里「一、本党定名为中国共产党」这类编号
+# 条款本身就是正文（《中国共产党第一个纲领》全篇是条目），通用正则一放开就会
+# 把正文当标题——既丢掉正文（`continue`），又让后面所有分片继承一个假节名。
+# 所以按文件登记 + 只认「汉字数字 + 空白 + 短行」，宁缺勿错。
+_SECTION_HEADS: dict[str, re.Pattern[str]] = {
+    "0-大众哲学.txt": re.compile(r"^[一二三四五六七八九十]{1,3}\s+\S[^\n]{0,28}$"),
+}
+
+
+def _is_section_head(filename: str, para: str) -> bool:
+    """登记过的著作里，判断一行是不是「节」的小标题。"""
+    pat = _SECTION_HEADS.get(Path(filename).name)
+    if pat is None:
+        return False
+    return bool(pat.match(para))
+
+
 class TextLoader:
     """从 sources/texts/ 读取中文原文"""
 
@@ -150,10 +169,11 @@ class TextLoader:
         )
 
     def read_paragraphs(self, filename: str) -> list[dict]:
-        """读取并按段落切分，返回 [{paragraph_id, text, chapter_hint}]
+        """读取并按段落切分，返回 [{paragraph_id, text, chapter_hint, section_hint}]
 
         切分策略：
           - "第X章"/"第X节" 标记作 chapter_hint
+          - 登记过的著作（见 _SECTION_HEADS）的节小标题作 section_hint（只记出处）
           - 空行分隔的连续文本块作一个段落
           - 硬换行体（镜像/OCR 按列宽硬回车）先把句子拼回段落，再按段落落片
           - 过短段落（<20 字）跳过
@@ -166,6 +186,7 @@ class TextLoader:
             # 按空行切段
             raw_paras = re.split(r"\n\s*\n", text)
         current_chapter = ""
+        current_section = ""
         for i, para in enumerate(raw_paras):
             para = para.strip()
             if not para:
@@ -173,14 +194,21 @@ class TextLoader:
             # 检测章节标记
             if _is_chapter_head(para):
                 current_chapter = para
+                current_section = ""
                 continue
-            # 跳过过短段落（目录、页码等）
+            # 节标题：只改出处（chapter_hint/section_hint），不改切分——
+            # 收进来会让分片 id 整体位移，抽掉会丢掉原本以标题开头的分片正文。
+            if _is_section_head(filename, para):
+                current_section = para
+            # 跳过过短段落（目录、页码等）。登记过的节标题即便很短也照旧跳过：
+            # 它不是正文，但上面的 current_section 已经记住了它。
             if len(para) < 20:
                 continue
             paragraphs.append({
                 "paragraph_id": f"{Path(filename).stem}-p{len(paragraphs)+1}",
                 "text": para,
                 "chapter_hint": current_chapter,
+                "section_hint": current_section,
             })
         return paragraphs
 

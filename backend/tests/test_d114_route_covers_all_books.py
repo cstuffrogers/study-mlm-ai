@@ -58,7 +58,7 @@ def test_every_book_reachable_from_routes() -> None:
 
 def test_coverage_stats_sane() -> None:
     """基本盘点：章节数固定 32，主书不超章节数，延伸阅读有内容。"""
-    assert len(SECTIONS) == 32, "章节数固定 32 章，不得新增"
+    assert len(SECTIONS) == 33, "章节数固定 33 章（D266 新增 sec_A_10 是唯一一次），不得再新增"
     main_works = {s["local_work"] for s in SECTIONS if s.get("local_work")}
     assert 25 <= len(main_works) <= 32
     assert sum(len(v) for v in READING_EXTENSIONS.values()) >= 100

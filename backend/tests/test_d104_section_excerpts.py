@@ -179,12 +179,12 @@ def test_d104_extensions_have_local_work_and_declare_scope():
 
 
 def test_d104_no_new_sections_and_merge_order():
-    """不新开章节（仍 32 章）；D104 条目确实合并进主表且本批连续保序。
+    """不新开章节（仍 33 章）；D104 条目确实合并进主表且本批连续保序。
 
     后续批次（D105 起）会继续向同一章节追加条目，故不再要求「位于全表末尾」，
     只要求本批条目在表中占一段连续区间、批内顺序不变。
     """
-    assert len(SECTIONS) == 32
+    assert len(SECTIONS) == 33
     ids = {s["id"] for s in SECTIONS}
     for sid, items in D104_EXTENSIONS.items():
         assert sid in ids, f"D104 章节 id 不存在: {sid}"

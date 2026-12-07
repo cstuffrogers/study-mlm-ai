@@ -308,7 +308,7 @@ def main():
     # outline_chapter.json: sec_A_02
 
     file_sections = {
-        'route_A.json': {'sec_A_00', 'sec_A_01', 'sec_A_03', 'sec_A_04', 'sec_A_05',
+        'route_A.json': {'sec_A_00', 'sec_A_01', 'sec_A_10', 'sec_A_03', 'sec_A_04', 'sec_A_05',
                          'sec_A_06', 'sec_A_07', 'sec_A_08', 'sec_A_09',
                          'sec_A_11', 'sec_A_12', 'sec_A_13', 'sec_A_14'},
         'route_B.json': {'sec_B_00', 'sec_B_01', 'sec_B_02', 'sec_B_03', 'sec_B_04',

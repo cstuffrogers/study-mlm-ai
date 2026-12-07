@@ -165,12 +165,12 @@ def test_d103_extensions_have_local_work_and_declare_excerpt():
 
 
 def test_d103_no_new_sections_and_merge_order():
-    """不新开章节（仍 32 章）；D103 条目确实合并进主表且保持本批内部顺序。
+    """不新开章节（仍 33 章）；D103 条目确实合并进主表且保持本批内部顺序。
 
     注：D104 等后续批次会继续向同一章节追加，故不再要求本批位于全表末尾，
     只要求本批条目连续、按原顺序排列（不改写既有顺序）。
     """
-    assert len(SECTIONS) == 32
+    assert len(SECTIONS) == 33
     for sid, items in D103_EXTENSIONS.items():
         assert sid in READING_EXTENSIONS, f"D103 章节 id 不存在: {sid}"
         titles = [it["title"] for it in READING_EXTENSIONS[sid]]

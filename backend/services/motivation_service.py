@@ -13,7 +13,7 @@ from sqlalchemy import select
 from services.learning_db import session_scope
 from services import mastery_service as ms
 from services import review_service
-from content.knowledge_graph import KNOWLEDGE_NODES
+from content.knowledge_graph import concept_nodes
 from content.routes import SECTIONS
 from model.models_learning import QuizAttempt, StruggleSignal
 
@@ -37,7 +37,7 @@ def _node_brief(n: dict, m_map: dict) -> dict:
     }
 
 # 里程碑定义（key, 文案, 达成条件由 _milestones 计算）
-_MASTER_STEPS = [1, 3, 6, len(KNOWLEDGE_NODES)]
+_MASTER_STEPS = [1, 3, 6]  # 终点档（「全部知识点」）在 _milestones 里按概念数动态补
 _STREAK_STEPS = [3, 7]
 
 
@@ -78,8 +78,10 @@ async def motivation_state(user_id: str, route_id: str) -> dict:
 
     # 掌握 / 复习
     m_map = await ms.get_mastery_map(user_id, route_id)
-    mastered = sum(1 for n in KNOWLEDGE_NODES if m_map.get(n["id"], {}).get("level") == "mastered")
-    proficient = sum(1 for n in KNOWLEDGE_NODES
+    # D188：共享知识点按概念只算一条
+    concepts = concept_nodes(route_id)
+    mastered = sum(1 for n in concepts if m_map.get(n["id"], {}).get("level") == "mastered")
+    proficient = sum(1 for n in concepts
                      if m_map.get(n["id"], {}).get("level") in ("proficient", "mastered"))
     status = await review_service.review_status(user_id, route_id)
     due_count = status["due_count"]
@@ -106,12 +108,12 @@ async def motivation_state(user_id: str, route_id: str) -> dict:
     milestones = _milestones(mastered, streak, len(attempts))
 
     # 5) 下一步（easy win 优先，降低受挫时负荷）
-    next_best = _next_best_action(level, m_map, due_count, avg_recent)
+    next_best = _next_best_action(level, m_map, due_count, avg_recent, route_id)
 
     # 6) 已掌握 / 薄弱知识点列表（供前端「进度平稳」卡片点击展开查看）
-    mastered_nodes = [_node_brief(n, m_map) for n in KNOWLEDGE_NODES
+    mastered_nodes = [_node_brief(n, m_map) for n in concepts
                       if m_map.get(n["id"], {}).get("level") == "mastered"]
-    weak_nodes = [_node_brief(n, m_map) for n in KNOWLEDGE_NODES
+    weak_nodes = [_node_brief(n, m_map) for n in concepts
                   if m_map.get(n["id"], {}).get("level") in ("unseen", "beginner")]
 
     return {
@@ -144,10 +146,11 @@ def _encourage(level: str, avg_recent, mastered: int) -> str:
     return "开局不错，保持好奇和追问。理解马克思的问题意识，比记住结论更重要。"
 
 
-def _next_best_action(level: str, m_map: dict, due_count: int, avg_recent) -> dict:
+def _next_best_action(level: str, m_map: dict, due_count: int, avg_recent,
+                      route_id: str = "") -> dict:
     if level == "high":
         # 找一个已掌握/熟悉节点做 easy win 重建信心
-        for n in KNOWLEDGE_NODES:
+        for n in concept_nodes(route_id):
             lv = m_map.get(n["id"], {}).get("level")
             if lv in ("proficient", "mastered"):
                 return {"kind": "easy_win", "node_id": n["id"],
@@ -167,7 +170,8 @@ def _next_best_action(level: str, m_map: dict, due_count: int, avg_recent) -> di
 
 def _milestones(mastered: int, streak: int, total_attempts: int) -> list[dict]:
     out = []
-    for step in _MASTER_STEPS:
+    steps = [*_MASTER_STEPS, len(concept_nodes())]
+    for step in steps:
         out.append({"key": f"master_{step}", "label": f"目标：贯通 {step} 个知识点",
                     "category": "贯通", "achieved": mastered >= step})
     for step in _STREAK_STEPS:

@@ -108,22 +108,27 @@ SECTIONS: list[dict] = [
         "local_work": "关于费尔巴哈的提纲", "work_short": "关于费尔巴哈的提纲",
     },
     {
-        "id": "sec_A_06", "route_id": "route_A", "order_index": 3, "stage_no": 0,
+        "id": "sec_A_10", "route_id": "route_A", "order_index": 3, "stage_no": 0,
+        "work": "艾思奇《大众哲学》", "title": "思想和范畴：看得见的变化背后", "is_foundation": False,
+        "local_work": "大众哲学", "work_short": "大众哲学",
+    },
+    {
+        "id": "sec_A_06", "route_id": "route_A", "order_index": 4, "stage_no": 0,
         "work": "马克思、恩格斯《共产党宣言》", "title": "入门必读：共产党宣言", "is_foundation": False,
         "local_work": "共产党宣言", "work_short": "共产党宣言",
     },
     {
-        "id": "sec_A_07", "route_id": "route_A", "order_index": 4, "stage_no": 0,
+        "id": "sec_A_07", "route_id": "route_A", "order_index": 5, "stage_no": 0,
         "work": "马克思、恩格斯《德意志意识形态》", "title": "唯物史观的创立：德意志意识形态", "is_foundation": False,
         "local_work": "德意志意识形态", "work_short": "德意志意识形态",
     },
     {
-        "id": "sec_A_11", "route_id": "route_A", "order_index": 5, "stage_no": 0,
+        "id": "sec_A_11", "route_id": "route_A", "order_index": 6, "stage_no": 0,
         "work": "恩格斯《路德维希·费尔巴哈和德国古典哲学的终结》", "title": "哲学基本问题与德国古典哲学的终结", "is_foundation": False,
         "local_work": "路德维希·费尔巴哈和德国古典哲学的终结", "work_short": "路德维希·费尔巴哈和德国古典哲学的终结",
     },
     {
-        "id": "sec_A_03", "route_id": "route_A", "order_index": 6, "stage_no": 0,
+        "id": "sec_A_03", "route_id": "route_A", "order_index": 7, "stage_no": 0,
         "work": "毛泽东《实践论》《矛盾论》", "title": "实践的辩证法：从《实践论》到《矛盾论》", "is_foundation": False,
         "local_work": "实践论", "work_short": "实践论",
         # 本章标题含两部著作：《实践论》是主文，《矛盾论》的知识点
@@ -131,27 +136,27 @@ SECTIONS: list[dict] = [
         "extra_local_works": ["矛盾论"],
     },
     {
-        "id": "sec_A_04", "route_id": "route_A", "order_index": 7, "stage_no": 0,
+        "id": "sec_A_04", "route_id": "route_A", "order_index": 8, "stage_no": 0,
         "work": "列宁《哲学笔记》", "title": "辩证法的体系化：哲学笔记", "is_foundation": False,
         "local_work": "哲学笔记", "work_short": "哲学笔记",
     },
     {
-        "id": "sec_A_12", "route_id": "route_A", "order_index": 8, "stage_no": 0,
+        "id": "sec_A_12", "route_id": "route_A", "order_index": 9, "stage_no": 0,
         "work": "马克思《1844年经济学哲学手稿》", "title": "异化劳动与人的解放：1844年经济学哲学手稿", "is_foundation": False,
         "local_work": "1844年经济学哲学手稿", "work_short": "1844年经济学哲学手稿",
     },
     {
-        "id": "sec_A_08", "route_id": "route_A", "order_index": 9, "stage_no": 0,
+        "id": "sec_A_08", "route_id": "route_A", "order_index": 10, "stage_no": 0,
         "work": "马克思《资本论（第一卷节选）》", "title": "剩余价值与资本主义积累：资本论", "is_foundation": False,
         "local_work": "资本论（第一卷节选）", "work_short": "资本论（第一卷节选）",
     },
     {
-        "id": "sec_A_05", "route_id": "route_A", "order_index": 10, "stage_no": 0,
-        "work": "马克思《哥达纲领批判》", "title": "政治经济学批判：哥达纲领批判", "is_foundation": False,
+        "id": "sec_A_05", "route_id": "route_A", "order_index": 11, "stage_no": 0,
+        "work": "马克思《哥达纲领批判》", "title": "哥达纲领批判：过渡时期与按劳分配", "is_foundation": False,
         "local_work": "哥达纲领批判", "work_short": "哥达纲领批判",
     },
     {
-        "id": "sec_A_09", "route_id": "route_A", "order_index": 11, "stage_no": 0,
+        "id": "sec_A_09", "route_id": "route_A", "order_index": 12, "stage_no": 0,
         "work": "马克思《法兰西内战》", "title": "打碎旧国家机器：法兰西内战", "is_foundation": False,
         "local_work": "法兰西内战", "work_short": "法兰西内战",
     },
@@ -253,13 +258,13 @@ SECTIONS: list[dict] = [
     # 刻意放在路线 A 末尾：先用短篇原典建立问题意识，再用体系教科书收口，避免教条化。
     # order_index 取 12/13（段内续序），不改动既有 id 与 order_index，确保推荐链不变。
     {
-        "id": "sec_A_13", "route_id": "route_A", "order_index": 12, "stage_no": 0,
+        "id": "sec_A_13", "route_id": "route_A", "order_index": 13, "stage_no": 0,
         "work": "斯大林《辩证唯物主义和历史唯物主义》", "title": "体系收拢（一）：辩证唯物主义要义",
         "is_foundation": False,
         "local_work": "辩证唯物主义和历史唯物主义", "work_short": "辩证唯物主义和历史唯物主义",
     },
     {
-        "id": "sec_A_14", "route_id": "route_A", "order_index": 13, "stage_no": 0,
+        "id": "sec_A_14", "route_id": "route_A", "order_index": 14, "stage_no": 0,
         "work": "艾思奇《辩证唯物主义历史唯物主义》", "title": "体系收拢（二）：历史唯物主义要义",
         "is_foundation": False,
         "local_work": "辩证唯物主义历史唯物主义（艾思奇）", "work_short": "辩证唯物主义历史唯物主义",

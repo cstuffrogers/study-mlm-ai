@@ -16,7 +16,9 @@ class LocalInsight {
     final radar = <String, List<double>>{for (final d in kDims) d: <double>[]};
     final dist = <String, int>{for (final lv in kLevels) lv: 0};
     final weak = <Map<String, dynamic>>[];
-    for (final n in OfflineContent.allNodes) {
+    // D188：共享知识点按概念只算一条（否则分布里同一个概念出现两次）
+    final concepts = conceptNodes(routeId: routeId);
+    for (final n in concepts) {
       final nodeId = '${n['id']}';
       final dim = '${n['ability_dim'] ?? ''}';
       final rec = mastery[nodeId] as Map<String, dynamic>?;
@@ -68,10 +70,9 @@ class LocalInsight {
       // 单机原先硬截 6 条 → `weak-top?n=50` 在线 50 条、单机永远 ≤6 条。
       'weak_points': weak,
       'mastery_distribution': dist,
-      'assessed_nodes': OfflineContent.allNodes
-          .where((n) => mastery.containsKey('${n['id']}'))
-          .length,
-      'total_nodes': OfflineContent.allNodes.length,
+      'assessed_nodes':
+          concepts.where((n) => mastery.containsKey('${n['id']}')).length,
+      'total_nodes': concepts.length,
       'summary': summaryText(weak),
       // 与后端 `profile_service.build_profile()` 同键：档案编译时间。
       'updated_at': nowIso(),
@@ -114,7 +115,7 @@ class LocalInsight {
     final mastered = <String>[];
     final reinforce = <String>[];
     final tags = <String, dynamic>{};
-    for (final n in OfflineContent.allNodes) {
+    for (final n in conceptNodes(routeId: routeId)) {
       final rec = mastery['${n['id']}'] as Map<String, dynamic>?;
       if (rec == null) continue;
       if (windowDays != null) {
@@ -374,7 +375,7 @@ class LocalInsight {
     final mastery = LocalMastery.masteryMap(routeId);
     var mastered = 0;
     var proficient = 0;
-    for (final n in OfflineContent.allNodes) {
+    for (final n in conceptNodes(routeId: routeId)) {
       final lv = '${(mastery['${n['id']}'] as Map?)?['level'] ?? ''}';
       // 后端口径（`motivation_service`）：proficient = proficient + mastered。
       if (lv == 'proficient' || lv == 'mastered') proficient++;
@@ -385,7 +386,7 @@ class LocalInsight {
     // 已掌握 / 薄弱知识点列表（供「进度平稳」卡片点击展开查看）
     final masteredNodes = <Map<String, dynamic>>[];
     final weakNodes = <Map<String, dynamic>>[];
-    for (final n in OfflineContent.allNodes) {
+    for (final n in conceptNodes(routeId: routeId)) {
       final nodeId = n['id'] as String;
       final rec = (mastery[nodeId] as Map?)?.cast<String, dynamic>() ?? const {};
       final lv = rec['level'] as String? ?? 'unseen';
@@ -424,7 +425,7 @@ class LocalInsight {
     if (dueCount >= 5) drivers.add('待复习积压 $dueCount 项');
     final streak = streakOf(attempts);
     final milestones = <Map<String, dynamic>>[];
-    for (final step in [1, 3, 6, OfflineContent.allNodes.length]) {
+    for (final step in [1, 3, 6, conceptNodes().length]) {
       milestones.add({
         'key': 'master_$step',
         'label': '目标：贯通 $step 个知识点',
@@ -487,7 +488,7 @@ class LocalInsight {
   static Map<String, dynamic> _nextBest(String level,
       Map<String, dynamic> mastery, int dueCount, double? avgRecent) {
     if (level == 'high') {
-      for (final n in OfflineContent.allNodes) {
+      for (final n in conceptNodes()) {
         final lv = '${(mastery['${n['id']}'] as Map?)?['level'] ?? ''}';
         if (lv == 'proficient' || lv == 'mastered') {
           return {
@@ -528,7 +529,8 @@ class LocalInsight {
   // ------------------------------------------------------------ 分析
   static Map<String, dynamic> overview(String routeId, {int streakDays = 14}) {
     final mastery = LocalMastery.masteryMap(routeId);
-    final nodes = OfflineContent.allNodes;
+    // D188：共享知识点按概念只算一条
+    final nodes = conceptNodes(routeId: routeId);
     final dist = <String, int>{for (final lv in kLevels) lv: 0};
     final radar = <String, List<double>>{for (final d in kDims) d: <double>[]};
     var assessed = 0;

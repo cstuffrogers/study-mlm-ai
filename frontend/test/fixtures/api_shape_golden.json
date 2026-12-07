@@ -5,6 +5,11 @@
   "seed": "先 POST /api/quiz/section/sec_A_00/start 再全答 A 提交；再 POST /api/review/submit(kn_practice,1.0)",
   "what": "联网后端 /api/* 响应键集合（深度 2），供单机版形状对齐门禁使用"
  },
+ "data_keyed": {
+  "error_breakdown": "错因类别计数：出现哪些类别取决于抽到哪些题型",
+  "mastery": "知识点掌握：键是本章知识点 id，随章节内容增删",
+  "source_tags": "标签强度：键是读者可见的知识点名，随内容改名"
+ },
  "optional_keys": {
   "GET /api/analytics/overview": [
    "avg_retention",
@@ -73,6 +78,7 @@
    ],
    "error_breakdown": [
     "concept_layer_confusion",
+    "real_unknown",
     "term_misuse"
    ],
    "mastery_distribution": [
@@ -436,7 +442,8 @@
    "mastery": [
     "kn_a00_agnostic",
     "kn_a00_basic",
-    "kn_a00_parties"
+    "kn_a00_parties",
+    "kn_a01_matter"
    ]
   },
   "POST /api/mastery/summary": {
@@ -452,7 +459,8 @@
    "source_tags": [
     "哲学是世界观",
     "唯物论与唯心论两大阵营",
-    "日常感想与完整哲学"
+    "日常感想与完整哲学",
+    "物质与意识"
    ]
   },
   "POST /api/quiz/section/sec_A_02/start": {

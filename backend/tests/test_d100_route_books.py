@@ -3,7 +3,7 @@
 对应 `.local/route_books_audit.md`。核心红线：
   1) 只补**可靠著作**：每条 classic/historical 若挂 `local_work`，必须指向真实入库正文；
      导读型必须带 caution 且不得带外链；
-  2) **不新开章节**（32 章不变），不改动既有章节主文与既有 22 部正文；
+  2) **不新开章节**（33 章不变；D266 新增 sec_A_10 后），不改动既有章节主文与既有 22 部正文；
   3) 版本/节选事实必须如实声明：合编、抽出成篇、合著、决议第一部分、卷本、非官方版本降档；
   4) 红线项不得因「补书」被放进正面路径：批判对象 7 本、托洛茨基系列、非官方拼接版。
 """
@@ -44,8 +44,8 @@ _ALL_WORKS = set(available_works())
 
 def test_d100_chapters_unchanged():
     """补书不膨胀章节：仍是 32 章，章节 id 与原主文一一对应。"""
-    assert len(SECTIONS) == 32
-    assert len({s["id"] for s in SECTIONS}) == 32
+    assert len(SECTIONS) == 33
+    assert len({s["id"] for s in SECTIONS}) == 33
     assert {s["id"] for s in SECTIONS if s["route_id"] == "route_A"}
     assert {s["id"] for s in SECTIONS if s["route_id"] == "route_B"}
     assert {s["id"] for s in SECTIONS if s["route_id"] == "route_C"}
@@ -415,7 +415,7 @@ def test_d101_book_registration_and_chunk_ids_still_valid():
     ids = [c["id"] for c in chunks]
     assert len(ids) == len(set(ids))
     assert len(BOOKS) == len(_ALL_WORKS) == 229
-    assert len(SECTIONS) == 32
+    assert len(SECTIONS) == 33
 
 # 依赖 sources/texts/ 原著正文；无正文时由 conftest.py 自动跳过。
 import pytest

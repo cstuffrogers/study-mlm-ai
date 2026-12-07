@@ -604,6 +604,14 @@ for _sid, _items in _D190.items():
     READING_EXTENSIONS.setdefault(_sid, []).extend(_items)
 del _sid, _items, _D190
 
+# D266：新章节 sec_A_10（《大众哲学》第五章·思想和范畴）的延伸阅读。
+# 详见 reading_extensions_d266.py 头注释：只挂库内已有正文的著作。
+from content.reading_extensions_d266 import D266_EXTENSIONS as _D266
+
+for _sid, _items in _D266.items():
+    READING_EXTENSIONS.setdefault(_sid, []).extend(_items)
+del _sid, _items, _D266
+
 # 镜像补录：D98/D99 写作时此处无正文，故一律导读；现已从 D 盘镜像照录 22 部入库，
 # 对其中确有原文的条目挂 local_work 并更新 caution（其余仍保持导读）。
 # D100 的条目自带 local_work，apply_upgrades 只处理匹配到且尚无 local_work 的条目。

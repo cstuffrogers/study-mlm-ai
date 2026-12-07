@@ -416,7 +416,7 @@ def test_d123_quotes_verbatim():
 
 def test_d123_chapter_count_unchanged():
     from content.routes import SECTIONS
-    assert len(SECTIONS) == 32
+    assert len(SECTIONS) == 33
 
 
 def test_d123_trim_reproducible_from_backup():

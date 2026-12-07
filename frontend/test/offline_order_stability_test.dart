@@ -18,7 +18,6 @@
 //
 // 后端侧同门禁：`backend/tests/test_d136_order_stability.py`。
 import 'package:flutter_test/flutter_test.dart';
-import 'package:marxism_reader/offline/offline_content.dart';
 
 import 'helpers/offline_assets_guard.dart';
 import 'package:marxism_reader/offline/local_mastery.dart';
@@ -49,8 +48,9 @@ void main() {
   test('未评估节点也算薄弱点（后端 profile 会列，单机原先跳过）', () async {
     final prof = await _get('/api/mastery/profile');
     final weak = (prof['weak_points'] as List).cast<Map>();
-    expect(weak.length, OfflineContent.allNodes.length,
-        reason: '全新用户应把全部节点列为薄弱点（score=0）');
+    // D188：同一概念只算一条（《哥达纲领批判》A/C 两章共三个知识点）
+    expect(weak.length, conceptNodes(routeId: 'route_A').length,
+        reason: '全新用户应把全部概念列为薄弱点（score=0），同一概念不重复');
     expect(weak.map((w) => w['level']).toSet(), {'unseen'});
   });
 

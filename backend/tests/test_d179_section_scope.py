@@ -9,7 +9,8 @@ sec_A_01「体系化」= 第三章 + 第四章（160 片，锚点全在认识论
 
 本文件钉住四件事：
   ① 两章各自的范围正确、互不重叠、合起来正好是前四章；
-  ② 第五章「思想和范畴」（134 片 / 5.2 万字）不属于任何一章，不在任何范围里；
+  ② D266 之后第五章「思想和范畴」（134 片 / 5.2 万字）归 sec_A_10，范围正好是第五章，
+     与前三章的范围互不重叠，三章合起来正好是全书五章 380 片（全文放入，不裁剪）；
   ③ 没登记的章节不带范围（整本），且旧调用方式（不传 section_id）行为不变；
   ④ 解析不出（著作不符 / index 为空）时退回整本，绝不产生打不开的死链。
 """
@@ -73,19 +74,24 @@ def test_scopes_are_disjoint_and_cover_the_first_four_chapters():
     assert a["chunk_count"] == 86 and b["chunk_count"] == 160
 
 
-def test_chapter_five_belongs_to_no_section():
-    """第五章「思想和范畴」没有任何章节任务对应，不该落进任何范围。"""
+def test_chapter_five_is_covered_by_a10_and_stays_disjoint():
+    """D266：第五章「思想和范畴」归 sec_A_10，范围正好是第五章，不与前四章重叠。"""
+    scope = chapter_source(get_section("sec_A_10"), "sec_A_10")["scope"]
     ch5 = _in_scope(DZ, ["第五章"])
-    assert len(ch5) == 134
+    assert scope["chapters"] == ["第五章"]
+    assert scope["chunk_count"] == len(ch5) == 134
+    assert scope["first_chunk_id"] == ch5[0]["id"] == "CH-DZ-247"
+    assert scope["last_chunk_id"] == ch5[-1]["id"] == "CH-DZ-380"
     ids5 = {c["id"] for c in ch5}
+    span = [c["id"] for c in _chunks(DZ)]
     for sid in ("sec_A_00", "sec_A_01"):
-        scope = chapter_source(get_section(sid), sid)["scope"]
-        span = [c["id"] for c in _chunks(DZ)]
-        lo = span.index(scope["first_chunk_id"])
-        hi = span.index(scope["last_chunk_id"])
+        other = chapter_source(get_section(sid), sid)["scope"]
+        lo = span.index(other["first_chunk_id"])
+        hi = span.index(other["last_chunk_id"])
         assert not (ids5 & set(span[lo:hi + 1])), f"{sid} 的范围混进了第五章"
-    # 第五章仍然完整保留在库里（全文放入，不裁剪）
-    assert ids5 <= {c["id"] for c in _chunks(DZ)}
+    # 三章范围合起来正好是全书五章 380 片（全文放入，不裁剪）
+    covered = 134 + 86 + 160
+    assert covered == len(span) == 380
 
 
 def test_unscoped_sections_stay_whole_book():

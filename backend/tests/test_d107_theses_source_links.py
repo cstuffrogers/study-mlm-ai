@@ -68,7 +68,7 @@ def test_theses_sections_local_work_resolves():
 
 
 def test_all_sections_local_work_in_library():
-    """全路线：32 章的 local_work 一律要在库内有正文，杜绝「路线指了本没入库的书」。"""
+    """全路线：33 章的 local_work 一律要在库内有正文，杜绝「路线指了本没入库的书」。"""
     books = {c["source"] for c in _chunks()}
     missing = [
         (s["id"], s["local_work"])

@@ -251,7 +251,7 @@ def build_chunks() -> int:
     # 文件里的同一段重了，阅读器不必再列一遍」。必须随包下发，否则离线阅读会重现重复。
     keep = ("id", "text", "source", "source_location", "layer",
             "authority_score", "orthodoxy_tag", "paragraph_id", "logical_type",
-            "reading_hidden")
+            "reading_hidden", "section")
     rows = [{k: c.get(k) for k in keep if c.get(k) is not None} for c in cp.all_chunks()]
 
     by_work: dict[str, list] = defaultdict(list)

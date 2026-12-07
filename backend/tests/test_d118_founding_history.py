@@ -222,7 +222,7 @@ def test_d118_mounted_in_expected_sections():
 # 4) 规模与时间轴
 # ----------------------------------------------------------------------------
 def test_d118_chapters_still_32():
-    assert len(SECTIONS) == 32, "不得新开章节"
+    assert len(SECTIONS) == 33, "不得新开章节"
 
 
 def test_d118_earliest_chinese_text_moved_to_1918():

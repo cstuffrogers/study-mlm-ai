@@ -61,6 +61,15 @@ void main() {
     final paths = (fixture['paths'] as Map).cast<String, dynamic>();
     final optional =
         ((fixture['optional_keys'] as Map?) ?? const {}).cast<String, dynamic>();
+    // 「数据键」层级：键本身是内容/作答数据（错因类别、知识点 id、标签名），
+    // 出现哪些取决于抽到哪些题；两侧种子各是本语言实现，抽题未必逐题相同，
+    // 故不比对它里面的键，只要求该层级能取到。
+    final dataKeyed = ((fixture['data_keyed'] as Map?) ?? const {})
+        .keys
+        .map((k) => '$k')
+        .toSet();
+    bool isDataKeyed(String scope) =>
+        dataKeyed.contains(scope.split('.').last.replaceAll('[]', ''));
 
     // —— 与黄金样本同种子：空作答（全错），叶子分低、weak_points 非空
     final started = await LocalRouter.post('/api/quiz/section/sec_A_00/start', const {});
@@ -92,6 +101,13 @@ void main() {
         final want = (golden[scope] as List).map((e) => '$e').toSet();
         // 联网那一侧该层级本身就是空对象 / 空列表 → 没有键要单机版覆盖。
         if (want.isEmpty) continue;
+        // 数据键层级（错因类别 / 知识点 id / 标签名）不比键，只要层级在
+        if (isDataKeyed(scope)) {
+          if (!actual.containsKey(scope)) {
+            failures.add('$key :: 单机版没有层级 $scope（联网有 ${want.toList()..sort()}）');
+          }
+          continue;
+        }
         final have = (actual[scope] ?? const <String>[]).toSet();
         if (have.isEmpty && opt.contains(scope)) continue;
         if (have.isEmpty) {

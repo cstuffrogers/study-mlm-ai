@@ -152,10 +152,11 @@ def test_theses_are_not_split_by_chapter():
 
 
 def test_only_declared_works_register_a_scope():
-    """登记面收窄：只允许这四章带范围（D206 艾思奇下篇、D208 国家与革命前五章）。"""
-    assert set(SECTION_SCOPES) == {"sec_A_00", "sec_A_01", "sec_A_14", "sec_B_02"}
+    """登记面收窄：只允许这五章带范围（D206 艾思奇下篇、D208 国家与革命前五章、
+    D266 大众哲学第五章）。"""
+    assert set(SECTION_SCOPES) == {"sec_A_00", "sec_A_01", "sec_A_10", "sec_A_14", "sec_B_02"}
     by_sid = {sid: spec["work"] for sid, spec in SECTION_SCOPES.items()}
-    assert by_sid == {"sec_A_00": DZ, "sec_A_01": DZ, "sec_A_14": DZJX,
+    assert by_sid == {"sec_A_00": DZ, "sec_A_01": DZ, "sec_A_10": DZ, "sec_A_14": DZJX,
                       "sec_B_02": "国家与革命"}
 
 

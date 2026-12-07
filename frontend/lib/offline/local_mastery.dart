@@ -73,6 +73,30 @@ String canonicalNodeId(String nodeId) {
   return nodeId;
 }
 
+/// 去重后的知识点清单：同一概念（共享知识点）只保留一条。
+///
+/// 计数场景（共多少知识点、已掌握几个、薄弱清单）直接遍历 `allNodes` 会把
+/// 《哥达纲领批判》的三个知识点数成六个——A、C 两章各有一个节点 id，
+/// 掌握度本身写库时已归一到 canonical 一条。
+///
+/// 传了 `routeId` 时，共享概念优先取**本路线那一章**的节点（`kn_c01_*` 而不是
+/// `kn_a05_*`），否则 C 线用户点「薄弱点」会跳到 A 线的章节页。
+List<Map<String, dynamic>> conceptNodes({String routeId = ''}) {
+  final picked = <String, Map<String, dynamic>>{};
+  final order = <String>[];
+  for (final n in OfflineContent.allNodes) {
+    final id = '${n['id']}';
+    final canon = canonicalNodeId(id);
+    if (!picked.containsKey(canon)) {
+      picked[canon] = n;
+      order.add(canon);
+    } else if (routeId.isNotEmpty && nodeRoute(id) == routeId) {
+      picked[canon] = n;
+    }
+  }
+  return [for (final c in order) picked[c]!];
+}
+
 List<String> nodeFamily(String nodeId) {
   for (final g in sharedNodeGroups) {
     if (g.contains(nodeId)) return g;

@@ -51,6 +51,13 @@ CHAPTER_GUIDES: dict[str, dict] = {
              "世界只有一个，在不同人的眼睛里却呈现为各种不同的面貌。艾思奇指出，各种世界观之所以不同，根源于人们所处的社会地位不同，"
              "因而哲学思想是有阶级性的。但种类尽管复杂，「都可以归结为唯物论和唯心论两种世界观的斗争」；"
              "至于正确与否，标准在于能否正确反映整个世界发展的总规律。这一「两大阵营」的坐标系，是随后学习辩证唯物论各项原理的入口。"},
+            {"heading": "唯物论的根本思想：物质是第一位的", "body":
+             "第二章接着交代唯物论的世界观究竟主张什么。艾思奇说，唯物论的根本思想，是承认物质有独立的存在和自己的规律，"
+             "物质是第一位的东西，精神是第二位的、派生的东西。客观物质的变化、发展，是依照它自己本身的性质，"
+             "通过一定的关系和过程，也就是通过它自己本身的规律：顺风行船，船才能前进，逆风行船，就不可能前进，"
+             "因为帆船靠风力推动，是它的客观规律。所以人不能违背客观物质本身的规律任意改变事物，"
+             "只能利用这些规律、顺着这些规律去推动事物，才能达到目的。精神也不是独立存在的东西，"
+             "只是从客观物质中产生出来的：先有了人的脑髓然后有人的思想，先有椅子然后才有椅子的感觉。"},
         ],
         "source_note": "导读为学习辅助，非原著正文；原著正文已收录，可点“查看原文”对照阅读。恩格斯对哲学基本问题的经典表述见《路德维希·费尔巴哈和德国古典哲学的终结》。",
     },
@@ -58,7 +65,7 @@ CHAPTER_GUIDES: dict[str, dict] = {
         "title": "体系化：唯物论·辩证法·认识论",
         "work": "艾思奇《大众哲学》",
         "work_author": "艾思奇",
-        "background": "《大众哲学》把马克思主义哲学讲成大众的哲学：不搬术语，而是拿糖和药、胡桃、岳飞这些身边事例，把认识论和辩证法的基本规律讲透。本章读第三章（辩证法唯物论的认识论）与第四章（唯物辩证法的基本规律），把上一章立起的哲学坐标系，落到怎么认识世界、世界怎样发展上；本章三个知识点（物质与意识、实践与认识、对立统一规律），原文的抓手分别是糖与药、胡桃、岳飞。",
+        "background": "《大众哲学》把马克思主义哲学讲成大众的哲学：不搬术语，而是拿糖和药、胡桃、岳飞这些身边事例，把认识论和辩证法的基本规律讲透。本章读第三章（辩证法唯物论的认识论）与第四章（唯物辩证法的基本规律），把上一章立起的哲学坐标系，落到怎么认识世界、世界怎样发展上；本章两个知识点（实践与认识、对立统一规律），原文的抓手分别是胡桃和岳飞；开篇的糖与药，讲的是外物到底能不能认识。本书还专有一章《思想和范畴》，讲本质与现象、形式与内容、必然与偶然、可能性与现实性这几对范畴；本路线不设专章，想读时可从原著浏览里直接找到。",
         "discussion": [
             "艾思奇用糖和药的味道反驳不可知论：为什么一条舌尖上的感觉也能反映外物的客观性质？",
             "他把实践比作打破胡桃壳的行动，并强调实践是要打破现状而不是保守现状。结合自己一次道理懂了却做不出来的经历，说说这句话的意思。",
@@ -132,10 +139,10 @@ CHAPTER_GUIDES: dict[str, dict] = {
             {"heading": "对立统一是辩证法的核心", "body": "列宁提出：『可以把辩证法简要地确定为关于对立面的统一的学说。这样就会抓住辩证法的核心。』对立面的统一、斗争与转化，是理解一切发展、一切矛盾的钥匙。"},
             {"heading": "辩证法、逻辑、认识论的统一", "body": "在唯物辩证法看来，客观世界的辩证法（辩证法）、思维把握它的逻辑（逻辑学）、以及人对它的认识过程（认识论）是一致的。这一统一为《资本论》从抽象到具体的方法奠定了哲学前提。"},
         ],
-        "source_note": "导读为学习辅助，非原著正文；原著正文已收录，可点“查看原文”对照阅读。",
+        "source_note": "导读为学习辅助，非原著正文；原著正文已收录，可点“查看原文”对照阅读。正文按人民出版社版整理，扫描识别尚未逐字校对，个别字词、页眉与栏间文字可能存在错乱。",
     },
     "sec_A_05": {
-        "title": "政治经济学批判：哥达纲领批判",
+        "title": "哥达纲领批判：过渡时期与按劳分配",
         "work": "马克思《哥达纲领批判》",
         "work_author": "马克思",
         "background": "《哥达纲领批判》（1875）是马克思对德国社会民主党纲领草案的逐条批判，也是他晚期政治经济学批判的重要文献。马克思在这里清算『公平分配』『劳动是一切财富的源泉』等拉萨尔主义辞句，指出消费资料的分配归根到底取决于生产方式，并第一次明确划分共产主义社会第一阶段与高级阶段。",
@@ -518,8 +525,8 @@ CHAPTER_GUIDES: dict[str, dict] = {
         ],
         "sections": [
             {"heading": "哲学基本问题与唯物、唯心两大阵营", "body": "恩格斯指出，全部哲学的基本问题是思维和存在的关系问题。它包含两个方面：一是思维与存在何者为本原（划分唯物主义与唯心主义），二是思维能否正确认识存在（划分可知论与不可知论）。"},
-            {"heading": "费尔巴哈的‘半截子唯物主义’", "body": "费尔巴哈恢复了唯物主义的权威，但他停留在自然观上的唯物主义，在历史领域仍然是唯心主义——他讲的是抽象的人，而非处于社会关系中的人。马克思恩格斯由此走向历史唯物主义。"},
-            {"heading": "对黑格尔辩证法的批判继承", "body": "黑格尔的辩证法是倒立着的，其『合理内核』被唯心主义外壳所窒息。马克思恩格斯剥去唯心主义外壳，把辩证法建立在唯物主义基础上，实现了哲学史上的革命变革。"},
+            {"heading": "费尔巴哈为什么停在半路上", "body": "费尔巴哈恢复了唯物主义的权威，但他停留在自然观上的唯物主义，在历史领域仍然是唯心主义——恩格斯说他下半截是唯物主义者，上半截是唯心主义者。他讲的是抽象的人，而非处于社会关系中的人。马克思恩格斯由此走向历史唯物主义。"},
+            {"heading": "对黑格尔辩证法的批判继承", "body": "黑格尔的辩证法是倒立着的：他体系中革命的方面即辩证方法，被过分茂密的保守的方面所闷死。马克思恩格斯剥去唯心主义外壳，把辩证法建立在唯物主义基础上，实现了哲学史上的变革。"},
         ],
         "source_note": "导读为学习辅助，非原著正文；原著正文已收录，可点“查看原文”对照阅读。",
     },
@@ -553,7 +560,7 @@ CHAPTER_GUIDES: dict[str, dict] = {
             {"heading": "贫农是革命的先锋", "body": "毛泽东把农民分为富农、中农、贫农，指出贫农占农村人口的大多数，受压迫最深、革命要求最强烈，是打倒封建势力的先锋。"},
             {"heading": "革命不是请客吃饭", "body": "毛泽东以鲜明语言指出革命是一个阶级推翻一个阶级的暴烈行动，批评那种对农民运动指手画脚的『君子』态度，为革命的群众路线奠定了认识基础。"},
         ],
-        "source_note": "导读为学习辅助，非原著正文；原著正文已收录，可点“查看原文”对照阅读。",
+        "source_note": "导读为学习辅助，非原著正文；原著正文已收录，可点“查看原文”对照阅读。正文保留了原书校勘符号与异体字，个别字词可能存在识别误差。",
     },
     "sec_B_10": {
         "title": "实事求是：改造我们的学习",
@@ -686,6 +693,73 @@ CHAPTER_GUIDES: dict[str, dict] = {
         "source_note": "导读为学习辅助，非原著正文；原著正文已收录，可点“查看原文”对照阅读。"
                        "正文按 1961/1978 年人民出版社版整理，个别字词可能存在识别误差。",
     },
+    "sec_A_10": {
+        "title": "思想和范畴：看得见的变化背后",
+        "work": "艾思奇《大众哲学》",
+        "work_author": "艾思奇",
+        "background": "《大众哲学》第五章（思想和范畴）是全书最长的一章，共七节：先讲思想怎么用概念、"
+                      "范畴、判断、推理去反映世界，以及形式论理学与辩证法论理学的分歧；再把几对范畴一对一对拆开——"
+                      "现象与本质、形式与内容、规律与因果、必然与偶然、目的性与可能性及现实性。本章取其中四对，"
+                      "原文里的抓手依次是孙悟空的七十二变、老虎和蚂蚁的谈话、逃难路上和尚说的在劫者难逃，"
+                      "以及猫为什么生来要吃老鼠。读完前两章的唯物论与辩证法，这一章回答的是：那些看得见的变化背后，"
+                      "我们到底凭什么说它一定会这样。",
+        "discussion": [
+            "艾思奇说假象也是本质的表现。既然是假的，为什么还说它表现本质？用美帝国主义代表初来中国时的公正面貌说明。",
+            "老虎与蚂蚁的谈话引出形式与内容。为什么他不赞成用瓶子和酒来比喻形式与内容？",
+            "他把哲学上的自由讲成对必然性的认识。这句话与你平常说的自由是一回事吗？",
+        ],
+        "sections": [
+            {"heading": "思想的秘密：概念、范畴、判断、推理",
+             "body": "这一章先从思想本身入手。我们口里说得出的名词，都是一定的概念；把性质相同的许多事物概括起来给它一个名字，"
+                     "就是概念在做的事。包括范围最广的概念叫范畴。思想反映世界的方法，就是应用概念和范畴，以及它们中间的"
+                     "结合关系：概念与概念结合成判断，许多判断结合成推理。推理的能力使我们能预测事变的发展。"
+                     "接着艾思奇把两种研究思想的学问摆在一起：形式论理学只研究思想的形式，把思想同客观事物的变化发展孤立开来，"
+                     "定了同一律、矛盾律、排中律三条定律；辩证法论理学则要求运用概念、判断、推理时联系客观事实、注意事实的各方面"
+                     "及其矛盾、联系事实的变化发展。他用卓别麟和滑稽大王的对话说明：卓别麟是滑稽大王，滑稽大王却不一定是卓别麟——"
+                     "任何一句最普通的话都已经是一个对立的统一。形式论理学是低级的思想方法，只能包括在辩证法里应用，不能有单独地盘。"},
+            {"heading": "现象与本质：孙悟空的七十二变",
+             "body": "孙悟空变鱼变鸟，捣乱闯祸的本质一点没变。艾思奇由此立起两个范畴：事物外表上变化不定的形状是现象方面，"
+                     "事物内部的一定的关系、作用是本质方面。这两方面常常不一致，甚至好像相反——美帝国主义的代表初来时俨然一位"
+                     "和平使者，独裁政府也开国民大会、制宪法。在现象中表现得和本质完全相反的，哲学上叫做假象。"
+                     "但假象并不打消本质，它正是本质的表现：虚伪的公正面貌是为着欺骗世界、更便利于侵略。"
+                     "他用河水作比：表面上有向岸流的、打漩涡的、飞溅到空中的，甚至倒流的，可河水的总方向始终往下。"
+                     "本质平常不暴露在表面上，只凭直接的感性认识就要为现象所迷；要认识本质，必须以大量的现象认识做基础，"
+                     "加以分析研究，才能由现象深入到本质、由一系列的本质深入到更深的层次。他举封建土地关系为例：按本质说，"
+                     "是地主依靠农民的劳动生活；从表面现象看，情形却好像恰恰相反，好像是农民依靠了地主。几千年来地主拿这个表面"
+                     "现象做理由，农民也为这种现象所迷。"},
+            {"heading": "形式与内容：老虎和蚂蚁的谈话",
+             "body": "老虎单独生活，蚂蚁集体生活。任何事物都在一定的形式中发展变化，发展变化的全部过程就是它的内容；"
+                     "形式则是内容本身的结构状态，不是从外面装上去的东西。形式不同，内容却可能基本相同：游击战与运动战形式不同，"
+                     "内容都是人民的爱国自卫战争；希特勒的国民投票与罗斯福的选举外表相同，内容却大不相同。"
+                     "有人爱用瓶子和酒比喻形式与内容，艾思奇说这个比喻并不完全恰当：没有酒瓶子还是瓶子，没有瓶子酒还是酒，"
+                     "那是外在的关系；而方形桌子在制造时就同时形成，绝不是先做成一张桌子再把方形装上去。内容和形式是内在关系，"
+                     "其中内容是优越的、起决定作用的：一定的内容要求一定的形式，不适合内容要求的形式在发展过程中会被淘汰。"
+                     "但形式也不是完全被动：适合内容时它促进内容发展，不适合时它阻碍内容发展。所以革命工作首先要看有没有具体内容，"
+                     "不要看形式上像不像；其次才按具体情况和条件采取适当的形式，并在多种形式中掌握主要的形式。"},
+            {"heading": "必然与偶然：逃难路上的在劫者难逃",
+             "body": "逃难的人问和尚走哪条路好，和尚答在劫者难逃——这话滑头，却也点出了一种想法：事情有它躲不开的性质。"
+                     "事物按规律变化，有一种一定不移的性质，这就是必然性；它来自事物本身发展的情况和周围的条件，不是神灵的意志。"
+                     "与它相反的是偶然性：不是一定非出现不可、事实上却出现了的事件。有人主张凡事都有原因，所以都是必然的、"
+                     "没有偶然——艾思奇反驳说，有原因并不等于必然：以大量存在的、有广泛影响的条件作原因，结果才成为支配的规律、"
+                     "才有必然性；只在一个时间一个地点个别人身上存在的细微条件，产生的是偶然事件。必然性一定要通过无数偶然性"
+                     "贯彻自己，偶然性又会转化为必然性，就像无数小溪汇成长江大河。所以认识事物不单要认识规律性，还要把发展中的"
+                     "必然倾向从偶然事件里分别出来：认识必然，就有了自由，行动上有自觉性，不为偶然变故所迷惑动摇；不认识必然，"
+                     "就是盲目性，要走错路、碰钉子。"},
+            {"heading": "可能性与现实性：猫是为吃老鼠而生的",
+             "body": "猫的牙齿、爪子、眼睛都像专为吃老鼠长的，于是有人说事物都是为着一定的目的而存在。艾思奇说，事物的存在"
+                     "适合一定的目的，这叫做目的性；但目的论的世界观以为一切都是预先安排好的目的，那是否认事物本身的规律性，"
+                     "接近宗教迷信。唯物论的回答是：客观事物的目的性归根到底都是规律性的产物——喝水的例子太简单，"
+                     "生物构造的目的性来自生物进化规律，人类行为的目的性来自社会发展规律，人的目的决定于他的社会地位。"
+                     "驳倒目的论并不等于宿命论：人的目的能否实现，要看它是否合乎社会发展规律。接下来他讲可能性："
+                     "事物的出现只在一定情形下才会成为事实，这就是可能性；在一定情况下的确可以成为事实的叫实在的可能性，"
+                     "根本不能成为事实、只在主观上以为可能的叫抽象的可能性，那是脱离事实的无益空想。"
+                     "可能性变成事实、并在发展中成为巩固的必然的东西，就叫可能性转变为现实性。一种可能性能否实现，"
+                     "决定于各种条件，而人的主观努力就是一个重要条件：条件有利还要抓得住、指导得正确，否则成为现实性的，"
+                     "就不是加速成功，而是拖延和更重的代价。"},
+        ],
+        "source_note": "导读为学习辅助，非原著正文；原著正文已收录，可点“查看原文”对照阅读。"
+                       "正文据电子版整理，未逐字参校纸本，个别字词可能存在误差。",
+    },
 }
 
 
@@ -700,15 +774,15 @@ ROUTE_NODES: dict[str, list[dict]] = {
     # ---------------- 路线 A：阶段0 革命前·理论奠基 ----------------
     "sec_A_00": [
         {"id": "kn_a00_basic", "name": "哲学是世界观", "ability_dim": "materialism", "exam_weight": 0.85,
-         "definition": "哲学思想是对整个世界的根本认识或根本看法（世界观），同时又是思想方法。", "source_chunk_id": "CH-DZ-015"},
+         "definition": "哲学思想是对整个世界的根本认识或根本看法（世界观），同时又是思想方法。", "source_chunk_id": "CH-DZ-016"},
         {"id": "kn_a00_parties", "name": "唯物论与唯心论两大阵营", "ability_dim": "materialism", "exam_weight": 0.80,
          "definition": "各种世界观归根到底归结为唯物论和唯心论两种世界观的斗争；哲学思想有阶级性。", "source_chunk_id": "CH-DZ-032"},
         {"id": "kn_a00_agnostic", "name": "日常感想与完整哲学", "ability_dim": "epistemology", "exam_weight": 0.75,
          "definition": "日常感想片断含糊、不算完整哲学；须经研究才成体系，正确哲学须反映世界发展总规律。", "source_chunk_id": "CH-DZ-002"},
+        {"id": "kn_a01_matter", "name": "物质与意识", "ability_dim": "materialism", "exam_weight": 0.85,
+         "definition": "唯物论的根本思想，是承认物质有独立的存在和自己的规律：物质是第一位的东西，精神是第二位的、派生的东西。", "source_chunk_id": "CH-DZ-037"},
     ],
     "sec_A_01": [
-        {"id": "kn_a01_matter", "name": "物质与意识", "ability_dim": "materialism", "exam_weight": 0.85,
-         "definition": "物质决定意识，意识具有能动反作用。", "source_chunk_id": "CH-DZ-096"},
         {"id": "kn_a01_contradiction", "name": "对立统一规律", "ability_dim": "dialectics", "exam_weight": 0.90,
          "definition": "矛盾是事物发展的根本动力，是辩证法的实质与核心。", "source_chunk_id": "CH-DZ-214"},
         {"id": "kn_a01_practice", "name": "实践与认识", "ability_dim": "epistemology", "exam_weight": 0.90,
@@ -756,7 +830,7 @@ ROUTE_NODES: dict[str, list[dict]] = {
     ],
     "sec_B_02": [
         {"id": "kn_b02_power", "name": "政权问题", "ability_dim": "political_economy", "exam_weight": 0.90,
-         "definition": "革命的根本问题是国家政权问题。", "source_chunk_id": "CH-GJGM-015"},
+         "definition": "被压迫阶级要求得解放，非进行暴力革命、非消灭统治阶级的国家政权机构不可。", "source_chunk_id": "CH-GJGM-015"},
         {"id": "kn_b02_smash", "name": "打碎与重建", "ability_dim": "political_economy", "exam_weight": 0.85,
          "definition": "打碎旧官僚军事机器并建立新型国家。", "source_chunk_id": "CH-GJGM-121"},
         {"id": "kn_b02_commune", "name": "巴黎公社经验", "ability_dim": "political_economy", "exam_weight": 0.80,
@@ -768,19 +842,19 @@ ROUTE_NODES: dict[str, list[dict]] = {
         {"id": "kn_b03_method", "name": "阶级分析方法", "ability_dim": "historical_materialism", "exam_weight": 0.90,
          "definition": "以经济地位为基础分析各阶级政治态度。", "source_chunk_id": "CH-JJFX-005"},
         {"id": "kn_b03_peasant", "name": "农民同盟军", "ability_dim": "historical_materialism", "exam_weight": 0.85,
-         "definition": "贫农是无产阶级最可靠的同盟军。", "source_chunk_id": "CH-JJFX-001"},
+         "definition": "贫农属于半无产阶级，是农村中一个数量极大的群众；所谓农民问题，主要就是他们的问题。", "source_chunk_id": "CH-JJFX-006"},
     ],
     "sec_B_04": [
         {"id": "kn_b04_massline", "name": "群众路线", "ability_dim": "epistemology", "exam_weight": 0.90,
-         "definition": "从群众中来，到群众中去，是基本领导方法。", "source_chunk_id": "CH-HLDZ-013"},
+         "definition": "领导者必须与群众取得联系，把领导者与群众两方面的经验综合起来；只有这样，领导才是正确的。", "source_chunk_id": "CH-HLDZ-013"},
         {"id": "kn_b04_survey", "name": "调查研究（领导方法）", "ability_dim": "epistemology", "exam_weight": 0.85,
          "definition": "没有调查就没有发言权（领导工作中的运用）。", "source_chunk_id": "CH-HLDZ-005"},
-        {"id": "kn_b04_cadre", "name": "出主意用干部", "ability_dim": "political_economy", "exam_weight": 0.75,
-         "definition": "领导者的任务主要是出主意、用干部并检查落实。", "source_chunk_id": "CH-HLDZ-001"},
+        {"id": "kn_b04_cadre", "name": "用人行政", "ability_dim": "political_economy", "exam_weight": 0.75,
+         "definition": "领导者的任务就是用人行政：提出任务、选拔干部、检查落实。", "source_chunk_id": "CH-HLDZ-008"},
     ],
     "sec_B_05": [
         {"id": "kn_b05_survey", "name": "没有调查没有发言权", "ability_dim": "epistemology", "exam_weight": 0.95,
-         "definition": "不了解实际情况就没有发言权，结论产生于调查之后。", "source_chunk_id": "CH-FDBB-020"},
+         "definition": "一切结论产生于调查情况的末尾，而不是在它的先头；不作调查，就想不出解决那个问题的好办法。", "source_chunk_id": "CH-FDBB-002"},
         {"id": "kn_b05_antidogma", "name": "反对本本主义", "ability_dim": "epistemology", "exam_weight": 0.90,
          "definition": "反对把书本当教条、脱离实际的照搬，主张理论联系实际。", "source_chunk_id": "CH-FDBB-001"},
         {"id": "kn_b05_independent", "name": "独立自主", "ability_dim": "historical_materialism", "exam_weight": 0.85,
@@ -805,7 +879,7 @@ ROUTE_NODES: dict[str, list[dict]] = {
         {"id": "kn_c02_twostep", "name": "中国革命两步走", "ability_dim": "political_economy", "exam_weight": 0.90,
          "definition": "第一步新民主主义革命，第二步社会主义革命，前者为后者准备条件。", "source_chunk_id": "CH-XMZ-009"},
         {"id": "kn_c02_society", "name": "新民主主义社会", "ability_dim": "political_economy", "exam_weight": 0.85,
-         "definition": "过渡性社会形态，多种经济成分并存，社会主义因素居领导地位。", "source_chunk_id": "CH-XMZ-040"},
+         "definition": "新民主主义共和国：既区别于欧美式资产阶级专政的共和国，也区别于苏联式无产阶级专政的共和国，是殖民地半殖民地国家在革命时期采取的第三种国家形式。", "source_chunk_id": "CH-XMZ-040"},
         {"id": "kn_c02_leadership", "name": "无产阶级领导权", "ability_dim": "political_economy", "exam_weight": 0.85,
          "definition": "新民主主义革命必须由无产阶级（经过共产党）领导。", "source_chunk_id": "CH-XMZ-021"},
     ],
@@ -821,7 +895,7 @@ ROUTE_NODES: dict[str, list[dict]] = {
         {"id": "kn_c04_factor", "name": "调动一切积极因素", "ability_dim": "historical_materialism", "exam_weight": 0.90,
          "definition": "调动一切积极因素为社会主义事业服务是基本方针。", "source_chunk_id": "CH-SDGX-003"},
         {"id": "kn_c04_agric", "name": "农轻重关系", "ability_dim": "political_economy", "exam_weight": 0.85,
-         "definition": "以农业为基础、工业为主导，正确处理农轻重关系。", "source_chunk_id": "CH-SDGX-010"},
+         "definition": "发展重工业有两种办法：从长远看，多发展一些农业、轻工业，会使重工业发展得多些和快些，基础更加稳固。", "source_chunk_id": "CH-SDGX-010"},
         {"id": "kn_c04_balance", "name": "统筹兼顾", "ability_dim": "political_economy", "exam_weight": 0.80,
          "definition": "兼顾国家、集体、个人三者利益。", "source_chunk_id": "CH-SDGX-020"},
     ],
@@ -845,37 +919,38 @@ ROUTE_NODES: dict[str, list[dict]] = {
     "sec_A_07": [
         {"id": "kn_a07_social", "name": "社会存在决定社会意识", "ability_dim": "historical_materialism", "exam_weight": 0.95, "definition": "不是意识决定生活，而是生活决定意识；意识是现实物质生活过程的反映。", "source_chunk_id": "CH-DYZT-026"},
         {"id": "kn_a07_production", "name": "物质生产是历史前提", "ability_dim": "historical_materialism", "exam_weight": 0.85, "definition": "物质生活资料的生产是一切历史的基本条件与前提。", "source_chunk_id": "CH-DYZT-024"},
-        {"id": "kn_a07_contradiction", "name": "生产力与交往形式的矛盾", "ability_dim": "historical_materialism", "exam_weight": 0.9, "definition": "一切历史冲突根源于生产力与交往形式（生产关系）之间的矛盾。", "source_chunk_id": "CH-DYZT-096"},
+        {"id": "kn_a07_contradiction", "name": "生产力与交往形式的矛盾", "ability_dim": "historical_materialism", "exam_weight": 0.9, "definition": "一切历史冲突根源于生产力与交往形式（生产关系）之间的矛盾。", "source_chunk_id": "CH-DYZT-097"},
     ],
     "sec_A_08": [
-        {"id": "kn_a08_commodity", "name": "商品二因素与劳动二重性", "ability_dim": "political_economy", "exam_weight": 0.9, "definition": "商品是使用价值与价值的统一，劳动二重性是理解政治经济学的枢纽。", "source_chunk_id": "CH-ZBL-001"},
+        {"id": "kn_a08_commodity", "name": "商品二因素与劳动二重性", "ability_dim": "political_economy", "exam_weight": 0.9, "definition": "商品是使用价值与价值的统一，劳动二重性是理解政治经济学的枢纽。", "source_chunk_id": "CH-ZBL-021"},
         {"id": "kn_a08_surplus", "name": "剩余价值的生产", "ability_dim": "political_economy", "exam_weight": 0.95, "definition": "资本家无偿占有工人剩余劳动创造的剩余价值，是资本主义剥削的本质。", "source_chunk_id": "CH-ZBL-365"},
         {"id": "kn_a08_accumulation", "name": "资本主义积累的一般规律", "ability_dim": "political_economy", "exam_weight": 0.9, "definition": "积累导致财富与贫困两极积累，激化基本矛盾，最终『剥夺者被剥夺』。", "source_chunk_id": "CH-ZBL-908"},
     ],
     "sec_A_09": [
-        {"id": "kn_a09_smash", "name": "打碎旧国家机器", "ability_dim": "historical_materialism", "exam_weight": 0.95, "definition": "工人阶级不能简单掌握现成国家机器来达到自己的目的，必须打碎它。", "source_chunk_id": "CH-FLNZ-023"},
+        {"id": "kn_a09_smash", "name": "打碎旧国家机器", "ability_dim": "historical_materialism", "exam_weight": 0.95, "definition": "工人阶级不能简单掌握现成国家机器来达到自己的目的，必须打碎它。", "source_chunk_id": "CH-FLNZ-100"},
         {"id": "kn_a09_commune", "name": "巴黎公社：劳动者政治形式", "ability_dim": "historical_materialism", "exam_weight": 0.9, "definition": "公社以人民武装代替常备军、公职人员选举可撤换领工人工资，是新型国家政权。", "source_chunk_id": "CH-FLNZ-107"},
         {"id": "kn_a09_state", "name": "国家是阶级压迫工具", "ability_dim": "historical_materialism", "exam_weight": 0.85, "definition": "国家本质上是维护统治阶级利益、镇压被压迫阶级的工具。", "source_chunk_id": "CH-FLNZ-020"},
     ],
     "sec_B_06": [
         {"id": "kn_b06_monopoly", "name": "帝国主义是垄断资本主义", "ability_dim": "political_economy", "exam_weight": 0.9, "definition": "垄断代替自由竞争是帝国主义的根本经济特征。", "source_chunk_id": "CH-DGZY-035"},
-        {"id": "kn_b06_five", "name": "帝国主义五大基本特征", "ability_dim": "political_economy", "exam_weight": 0.95, "definition": "垄断组织、金融资本与金融寡头、资本输出、国际垄断同盟、列强瓜分世界。", "source_chunk_id": "CH-DGZY-148"},
-        {"id": "kn_b06_onesided", "name": "政治经济发展不平衡规律", "ability_dim": "historical_materialism", "exam_weight": 0.85, "definition": "发展不平衡使社会主义革命可能首先在一国或数国取得胜利。", "source_chunk_id": "CH-DGZY-137"},
+        {"id": "kn_b06_five", "name": "帝国主义五大基本特征", "ability_dim": "political_economy", "exam_weight": 0.95, "definition": "垄断组织、金融资本与金融寡头、资本输出、国际垄断同盟、列强瓜分世界。", "source_chunk_id": "CH-DGZY-195"},
+        {"id": "kn_b06_onesided", "name": "政治经济发展不平衡规律", "ability_dim": "historical_materialism", "exam_weight": 0.85, "definition": "在资本主义制度下，各个企业、各个工业部门和各个国家的发展必然是不平衡的、跳跃式的；这种不平衡是资本主义生产方式的根本条件。", "source_chunk_id": "CH-DGZY-136"},
     ],
     "sec_B_08": [
-        {"id": "kn_b08_strategy", "name": "战略与策略的统一", "ability_dim": "dialectics", "exam_weight": 0.9, "definition": "把对共产主义的忠诚同善于灵活运用一切斗争形式结合起来。", "source_chunk_id": "CH-YZB-127"},
+        {"id": "kn_b08_strategy", "name": "战略与策略的统一", "ability_dim": "dialectics", "exam_weight": 0.9, "definition": "要掌握一切斗争手段和方法，学会用一种形式去补充和代替另一种形式，使策略适应形式的更替。", "source_chunk_id": "CH-YZB-121"},
         {"id": "kn_b08_masses", "name": "争取群众是胜利根本", "ability_dim": "historical_materialism", "exam_weight": 0.9, "definition": "先锋队须在议会、工会等一切场合争取群众，反对自我孤立。", "source_chunk_id": "CH-YZB-031"},
         {"id": "kn_b08_leadership", "name": "领袖·政党·阶级·群众", "ability_dim": "historical_materialism", "exam_weight": 0.85, "definition": "群众划分为阶级、阶级由政党领导、政党由领袖集团主持，四者不可分离。", "source_chunk_id": "CH-YZB-001"},
     ],
     "sec_A_11": [
         {"id": "kn_a11_basicq", "name": "哲学基本问题", "ability_dim": "materialism", "exam_weight": 0.9, "definition": "思维和存在的关系问题是全部哲学特别是近代哲学的重大的基本问题。", "source_chunk_id": "CH-FEBH-025"},
-        {"id": "kn_a11_half", "name": "费尔巴哈的‘半截子唯物主义’", "ability_dim": "historical_materialism", "exam_weight": 0.85, "definition": "费尔巴哈自然观唯物、历史观唯心，唯物主义未能贯彻到底。", "source_chunk_id": "CH-FEBH-005"},
-        {"id": "kn_a11_dialectic", "name": "黑格尔辩证法的合理内核", "ability_dim": "dialectics", "exam_weight": 0.85, "definition": "黑格尔哲学以唯心主义外壳包裹辩证法合理内核，马克思批判地继承。", "source_chunk_id": "CH-FEBH-011"},
+        {"id": "kn_a11_half", "name": "费尔巴哈的下半截唯物主义", "ability_dim": "historical_materialism", "exam_weight": 0.85,
+         "definition": "费尔巴哈停留在半路上：他下半截是唯物主义者，上半截是唯心主义者。", "source_chunk_id": "CH-FEBH-073"},
+        {"id": "kn_a11_dialectic", "name": "黑格尔辩证法的合理内核", "ability_dim": "dialectics", "exam_weight": 0.85, "definition": "黑格尔体系中革命的方面即辩证方法，被过分茂密的保守的方面所闷死；批判地继承须把辩证法从唯心主义外壳中剥出来。", "source_chunk_id": "CH-FEBH-014"},
     ],
     "sec_A_12": [
         {"id": "kn_a12_alienation", "name": "异化劳动四重规定", "ability_dim": "political_economy", "exam_weight": 0.9, "definition": "劳动产品、劳动活动、人的类本质、人与人的异化。", "source_chunk_id": "CH-SG-196"},
         {"id": "kn_a12_private", "name": "异化劳动与私有财产", "ability_dim": "political_economy", "exam_weight": 0.85, "definition": "异化劳动是私有财产的根源，二者相互作用。", "source_chunk_id": "CH-SG-157"},
-        {"id": "kn_a12_communism", "name": "共产主义是异化的积极扬弃", "ability_dim": "historical_materialism", "exam_weight": 0.85, "definition": "共产主义是私有财产即人的自我异化的积极的扬弃。", "source_chunk_id": "CH-SG-239"},
+        {"id": "kn_a12_communism", "name": "共产主义是异化的积极扬弃", "ability_dim": "historical_materialism", "exam_weight": 0.85, "definition": "共产主义是私有财产即人的自我异化的积极的扬弃。", "source_chunk_id": "CH-SG-245"},
     ],
     "sec_B_09": [
         {"id": "kn_b09_peasant", "name": "农民问题与贫农先锋", "ability_dim": "historical_materialism", "exam_weight": 0.9, "definition": "农民问题是中国革命的基本问题，贫农是革命的先锋。", "source_chunk_id": "CH-HN-011"},
@@ -883,8 +958,8 @@ ROUTE_NODES: dict[str, list[dict]] = {
         {"id": "kn_b09_investigate", "name": "调查研究方法", "ability_dim": "epistemology", "exam_weight": 0.85, "definition": "通过实地考察、开调查会掌握第一手材料，反对空谈。", "source_chunk_id": "CH-HN-002"},
     ],
     "sec_B_10": [
-        {"id": "kn_b10_shishi", "name": "实事求是", "ability_dim": "epistemology", "exam_weight": 0.9, "definition": "从客观实际出发，研究事物的内部联系即规律性。", "source_chunk_id": "CH-GZ-013"},
-        {"id": "kn_b10_subjectivism", "name": "主观主义批判", "ability_dim": "epistemology", "exam_weight": 0.85, "definition": "教条主义、经验主义脱离实际，是党性不纯的表现。", "source_chunk_id": "CH-GZ-001"},
+        {"id": "kn_b10_shishi", "name": "实事求是", "ability_dim": "epistemology", "exam_weight": 0.9, "definition": "“实事”是客观存在着的一切事物，“是”是客观事物的内部联系即规律性，“求”就是我们去研究。", "source_chunk_id": "CH-GZ-015"},
+        {"id": "kn_b10_subjectivism", "name": "主观主义批判", "ability_dim": "epistemology", "exam_weight": 0.85, "definition": "教条主义、经验主义脱离实际，是党性不纯的一种表现，是共产党的大敌。", "source_chunk_id": "CH-GZ-013"},
         {"id": "kn_b10_method", "name": "理论联系实际", "ability_dim": "epistemology", "exam_weight": 0.85, "definition": "学习的目的全在于应用，要有的放矢。", "source_chunk_id": "CH-GZ-015"},
     ],
     "sec_C_06": [
@@ -893,7 +968,7 @@ ROUTE_NODES: dict[str, list[dict]] = {
         {"id": "kn_c06_state", "name": "国家的起源与消亡", "ability_dim": "historical_materialism", "exam_weight": 0.9, "definition": "国家是阶级矛盾不可调和的产物，随阶级消失而消亡。", "source_chunk_id": "CH-JT-175"},
     ],
     "sec_C_07": [
-        {"id": "kn_c07_service", "name": "文艺为人民大众", "ability_dim": "historical_materialism", "exam_weight": 0.9, "definition": "文艺为人民大众、首先为工农兵服务。", "source_chunk_id": "CH-YA-002"},
+        {"id": "kn_c07_service", "name": "文艺为人民大众", "ability_dim": "historical_materialism", "exam_weight": 0.9, "definition": "文艺为人民大众、首先为工农兵服务。", "source_chunk_id": "CH-YA-023"},
         {"id": "kn_c07_politics", "name": "文艺与政治", "ability_dim": "historical_materialism", "exam_weight": 0.85, "definition": "文艺从属于政治，又反作用于政治。", "source_chunk_id": "CH-YA-028"},
         {"id": "kn_c07_popularize", "name": "普及与提高·两个标准", "ability_dim": "dialectics", "exam_weight": 0.8, "definition": "普及与提高辩证统一，政治标准与艺术标准统一。", "source_chunk_id": "CH-YA-020"},
     ],
@@ -915,19 +990,33 @@ ROUTE_NODES: dict[str, list[dict]] = {
     "sec_A_14": [
         {"id": "kn_a14_unity", "name": "辩证唯物主义与历史唯物主义不可分割", "ability_dim": "historical_materialism", "exam_weight": 0.85,
          "definition": "马克思主义哲学是由一整块钢铁铸成的整体，去掉任一基本前提即离开客观真理。",
-         "source_chunk_id": "CH-DZJX-251"},
+         "source_chunk_id": "CH-DZJX-250"},
         {"id": "kn_a14_mode", "name": "生产方式是社会发展的决定力量", "ability_dim": "historical_materialism", "exam_weight": 0.95,
          "definition": "生产方式是社会发展变革的最后决定力量；生产力与生产关系的矛盾是一切社会形态的基本矛盾。",
-         "source_chunk_id": "CH-DZJX-267"},
+         "source_chunk_id": "CH-DZJX-266"},
         {"id": "kn_a14_basesuper", "name": "经济基础与上层建筑", "ability_dim": "historical_materialism", "exam_weight": 0.9,
          "definition": "社会形态是经济基础与上层建筑的统一；经济基础决定上层建筑，上层建筑反作用于经济基础。",
-         "source_chunk_id": "CH-DZJX-299"},
+         "source_chunk_id": "CH-DZJX-298"},
         {"id": "kn_a14_classstate", "name": "阶级与国家", "ability_dim": "historical_materialism", "exam_weight": 0.9,
          "definition": "阶级社会的矛盾必然表现为阶级斗争；国家是阶级统治的工具，是上层建筑中最主要的东西。",
-         "source_chunk_id": "CH-DZJX-323"},
+         "source_chunk_id": "CH-DZJX-322"},
         {"id": "kn_a14_masses", "name": "人民群众是历史的创造者", "ability_dim": "historical_materialism", "exam_weight": 0.9,
          "definition": "从生产方式是社会存在和发展的基础出发，肯定人民群众的决定作用，同时承认个别人物的重大作用。",
-         "source_chunk_id": "CH-DZJX-426"},
+         "source_chunk_id": "CH-DZJX-425"},
+    ],
+    "sec_A_10": [
+        {"id": "kn_a10_essence", "name": "现象与本质", "ability_dim": "dialectics", "exam_weight": 0.85,
+         "definition": "外表上变化不定的形状是现象，内部的一定的关系和作用是本质；现象包括与本质相反的假象，都是本质的表现。",
+         "source_chunk_id": "CH-DZ-289"},
+        {"id": "kn_a10_form", "name": "形式与内容", "ability_dim": "dialectics", "exam_weight": 0.80,
+         "definition": "变化发展的全部过程是内容，内容本身的结构状态是形式；内容处于优越地位、起决定作用，形式对内容有促进或阻碍的反作用。",
+         "source_chunk_id": "CH-DZ-306"},
+        {"id": "kn_a10_necessity", "name": "必然与偶然", "ability_dim": "dialectics", "exam_weight": 0.85,
+         "definition": "事物按规律变化有一种一定不移的性质，这就是必然性；不是一定非出现不可的事件是偶然性，必然性要通过无数偶然性贯彻自己。",
+         "source_chunk_id": "CH-DZ-344"},
+        {"id": "kn_a10_possibility", "name": "可能性与现实性", "ability_dim": "dialectics", "exam_weight": 0.80,
+         "definition": "事物的出现只在一定情形下会成为事实，这就是可能性；实在的可能性在一定条件下转为现实性，人的主观努力是重要条件。",
+         "source_chunk_id": "CH-DZ-372"},
     ],
 }
 

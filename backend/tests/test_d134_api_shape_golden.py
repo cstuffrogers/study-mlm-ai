@@ -72,8 +72,15 @@ POST_BODIES = {
 }
 
 
+def _is_data_keyed(scope: str, data_keyed: set[str]) -> bool:
+    """该层级是不是「数据键」——键本身就是内容/作答数据，不算接口形状。"""
+    leaf = scope.rsplit(".", 1)[-1].removesuffix("[]")
+    return leaf in data_keyed
+
+
 def test_backend_shape_matches_golden() -> None:
     golden = _golden()
+    data_keyed = set(golden.get("data_keyed") or {})
     _seed()
     problems: list[str] = []
     for key, want in golden["paths"].items():
@@ -88,6 +95,10 @@ def test_backend_shape_matches_golden() -> None:
             mine = got.get(scope)
             if mine is None:
                 problems.append(f"{key} :: 联网后端没有层级 {scope} 了（样本有 {keys}）")
+                continue
+            if _is_data_keyed(scope, data_keyed):
+                # 错因类别 / 知识点 id / 标签名这类数据键：出现哪些取决于抽到哪些
+                # 题、答对几道，不是形状；只要求层级还在（上面已查）。
                 continue
             missing = [k for k in keys if k not in mine]
             added = [k for k in mine if k not in keys]

@@ -79,7 +79,7 @@ def test_source_links_never_mutate_content_tables():
 
 def test_all_sections_have_ingested_local_work():
     # 补链接的前提：32 章都有已入库的主文，且分片真实存在。
-    assert len(SECTIONS) == 32
+    assert len(SECTIONS) == 33
     for sec in SECTIONS:
         work = (sec.get("local_work") or "").strip()
         assert work, f"{sec['id']} 缺 local_work"

@@ -51,7 +51,9 @@ void main() {
     expect(profRadar.values.every((v) => v == 0.0), isTrue);
     expect(prof['assessed_nodes'], 0);
     // 未评估节点仍算薄弱点（与后端 build_profile 同口径）
-    expect((prof['weak_points'] as List).length, OfflineContent.allNodes.length);
+    // D188：同一概念只算一条（《哥达纲领批判》A/C 两章共三个知识点）
+    expect((prof['weak_points'] as List).length,
+        conceptNodes(routeId: route).length);
 
     final ov = LocalInsight.overview(route);
     expect(ov['has_data'], false);
@@ -111,7 +113,7 @@ void main() {
   });
 
   test('全部掌握用户：雷达满分、健康度满分、分布全部 mastered', () async {
-    final ids = OfflineContent.allNodes.map((n) => '${n['id']}').toList();
+    final ids = conceptNodes(routeId: route).map((n) => '${n['id']}').toList();
     for (final id in ids) {
       await seed(id);
     }

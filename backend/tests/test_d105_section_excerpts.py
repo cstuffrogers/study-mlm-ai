@@ -207,8 +207,8 @@ def test_d105_extensions_have_local_work_and_declare_scope():
 
 
 def test_d105_no_new_sections_and_merge_order():
-    """不新开章节（仍 32 章）；D105 条目合并进主表且本批连续保序。"""
-    assert len(SECTIONS) == 32
+    """不新开章节（仍 33 章）；D105 条目合并进主表且本批连续保序。"""
+    assert len(SECTIONS) == 33
     ids = {s["id"] for s in SECTIONS}
     for sid, items in D105_EXTENSIONS.items():
         assert sid in ids, f"D105 章节 id 不存在: {sid}"

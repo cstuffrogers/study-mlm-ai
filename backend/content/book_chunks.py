@@ -1586,6 +1586,7 @@ def _build_book_chunks(meta: dict, paragraphs: list[dict]) -> list[dict]:
     seq = 0
     buf: list[str] = []
     buf_chapter = ""
+    buf_section = ""
 
     def flush() -> None:
         nonlocal buf, seq
@@ -1594,13 +1595,23 @@ def _build_book_chunks(meta: dict, paragraphs: list[dict]) -> list[dict]:
         text = strip_cjk_gaps("\n".join(buf))
         buf = []
         seq += 1
-        loc = (buf_chapter + " " if buf_chapter else "") + f"第{seq}段"
+        # 出处：章 + 节 + 段。节名只进出处，不进正文（正文一字不改），
+        # 也不参与切分——切分一变，全库分片 id 就整体位移，所有书本锚点失效。
+        # 出处里只写节的主标题（「十八 再谈一次卖樱桃的事」），副题（——…）留在
+        # `section` 字段里供阅读页显示，否则出处串太长（一节就有 20 多字）。
+        # 超过 48 字只留章 + 段，避免出处串行（test_d140：> 50 字视为正文串行）。
+        short_section = re.split(r"—{1,}", buf_section)[0].strip()
+        parts = [p for p in (buf_chapter, short_section) if p]
+        loc = (" ".join(parts) + " " if parts else "") + f"第{seq}段"
+        if len(loc) > 48:
+            loc = (buf_chapter + " " if buf_chapter else "") + f"第{seq}段"
         chunks.append(
             dict(
                 id=f"{meta['id_prefix']}{seq:03d}",
                 layer=1,
                 source=meta["work"],
                 source_location=loc,
+                section=buf_section,
                 paragraph_id=f"{meta['slug']}-p{seq}",
                 text=text,
                 orthodoxy_tag=meta["orthodoxy_tag"],
@@ -1620,6 +1631,9 @@ def _build_book_chunks(meta: dict, paragraphs: list[dict]) -> list[dict]:
         if buf and chapter != buf_chapter:  # 不跨章合并，否则出处定位会串
             flush()
         buf_chapter = chapter
+        # 节名跟着「这一分片的第一段」走：跨节合并时不重写，免得出处指向后一节。
+        if not buf:
+            buf_section = (p.get("section_hint") or "").strip()
         buf.append(text)
         if sum(len(t) for t in buf) >= MIN_CHUNK_CHARS:
             flush()

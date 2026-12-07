@@ -55,6 +55,46 @@ PREREQUISITES: list[tuple[str, str]] = [
 ]
 
 
+_CONCEPT_INDEX: dict[str, int] | None = None
+
+
+def concept_nodes(route_id: str = "") -> list[dict]:
+    """去重后的知识点清单：一个概念只算一条。
+
+    《哥达纲领批判》的三个知识点在 A、C 两条路线各建了一个节点 id（D188 的
+    `SHARED_NODE_GROUPS`），掌握度写库时已归一到 canonical 一条、读取时补发给
+    每个别名。计数类场景（共多少知识点、掌握几个、薄弱清单）如果遍历
+    `KNOWLEDGE_NODES` 就会把同一个概念数两遍，所以这里按 canonical id 去重。
+
+    传了 `route_id` 时，共享概念优先取**本路线那一章**的节点（`kn_c01_*` 而不是
+    `kn_a05_*`），否则 C 线用户点「薄弱点」会跳到 A 线的章节页。
+    """
+    global _CONCEPT_INDEX
+    if _CONCEPT_INDEX is None:
+        from content.chapter_content import canonical_node_id, node_route
+        idx: dict[str, int] = {}
+        order: list[str] = []
+        for i, n in enumerate(KNOWLEDGE_NODES):
+            canon = canonical_node_id(n["id"])
+            if canon not in idx:
+                idx[canon] = i
+                order.append(canon)
+            elif route_id and node_route(n["id"]) == route_id:
+                idx[canon] = i
+        _CONCEPT_INDEX = idx
+        return [KNOWLEDGE_NODES[idx[c]] for c in order]
+    from content.chapter_content import canonical_node_id, node_route
+    order = list(_CONCEPT_INDEX)
+    if not route_id:
+        return [KNOWLEDGE_NODES[_CONCEPT_INDEX[c]] for c in order]
+    picked = {c: KNOWLEDGE_NODES[_CONCEPT_INDEX[c]] for c in order}
+    for n in KNOWLEDGE_NODES:
+        canon = canonical_node_id(n["id"])
+        if canon in picked and node_route(n["id"]) == route_id:
+            picked[canon] = n
+    return [picked[c] for c in order]
+
+
 def nodes_by_section(section_id: str) -> list[dict]:
     return [n for n in KNOWLEDGE_NODES if n["section_id"] == section_id]
 

@@ -81,8 +81,9 @@ async def test_gating_above_unlocks_next():
     await quiz_service.submit_test(t["test_id"], u, _all_correct(t["items"]))
     r = await rec.next_step(u, "route_A", "sec_A_02")
     assert r["rec_type"] == "next_section"
-    # D87 新书单：A_02（提纲）之后的下一章是 A_06（共产党宣言）
-    assert r["target_section_id"] == "sec_A_06"
+    # D87 新书单：A_02（提纲）之后的下一章是 A_10（D266 新增的《大众哲学》第五章范畴论），
+    # 再往后才是 A_06（共产党宣言）
+    assert r["target_section_id"] == "sec_A_10"
     assert r["reason"]
 
 

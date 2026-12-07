@@ -251,7 +251,7 @@ def test_d121_mounted_in_expected_sections():
 # 6) 规模与概念词典
 # ----------------------------------------------------------------------------
 def test_d121_chapters_still_32():
-    assert len(SECTIONS) == 32, "不得新开章节"
+    assert len(SECTIONS) == 33, "不得新开章节"
 
 
 def test_d121_concept_terms_match_chunk_mentions():

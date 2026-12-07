@@ -17,8 +17,14 @@ def uid():
 
 
 async def _seed(user, age_days=0):
+    # 按**真答案**作答：以前一律填 "A"，靠的是题库正确答案扎堆在 A（60%）。
+    # D267 把答案位置打散成四等分后，全选 A 只会做对零星几道，掌握度压在 0.06~0.13，
+    # 一个字点都到不了「已掌握」→ due 队列只剩 1 条，交错断言跟着假红。
+    # 这里改成查题库作答，测的是「交错复习」本身，不再依赖选项排列。
+    bank = {it.id: it.answer for it in await quiz_service._items_for_section("sec_A_02")}
     t = await quiz_service.start_section_test(user, "sec_A_02", "route_A")
-    answers = [{"item_id": it["id"], "answer": "A", "confidence": "high"} for it in t["items"]]
+    answers = [{"item_id": it["id"], "answer": bank.get(it["id"], "A"), "confidence": "high"}
+               for it in t["items"]]
     await quiz_service.submit_test(t["test_id"], user, answers)
     if age_days:
         async with session_scope() as s:
@@ -88,8 +94,9 @@ async def test_analytics_overview_structure_and_health():
     u = uid()
     await _seed(u, age_days=20)
     ov = await analytics_service.overview(u, "route_A")
-    from content.knowledge_graph import KNOWLEDGE_NODES
-    assert ov["total_nodes"] == len(KNOWLEDGE_NODES)
+    from content.knowledge_graph import KNOWLEDGE_NODES, concept_nodes
+    # D188：共享知识点（《哥达纲领批判》A/C 两章）按概念只算一条
+    assert ov["total_nodes"] == len(concept_nodes())
     assert ov["assessed_nodes"] > 0
     assert set(ov["mastery_distribution"].keys()) == {"unseen", "beginner", "familiar", "proficient", "mastered"}
     assert ov["due_count"] >= 0

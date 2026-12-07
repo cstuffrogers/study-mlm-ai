@@ -264,7 +264,7 @@ def test_d126_extensions_wired():
 
 def test_d126_sections_still_32():
     from content.routes import SECTIONS
-    assert len(SECTIONS) == 32
+    assert len(SECTIONS) == 33
     ids = {s["id"] for s in SECTIONS}
     assert set(EXPECTED) <= ids, f"挂接到了不存在的章节：{sorted(set(EXPECTED) - ids)}"
 

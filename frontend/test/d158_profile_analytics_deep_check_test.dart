@@ -105,14 +105,14 @@ void main() {
     expect(pRadar0.length, 5);
     expect(pRadar0.values.every((v) => v == 0.0), isTrue);
     expect(profile['assessed_nodes'], 0);
-    expect(profile['weak_points'].length, OfflineContent.allNodes.length,
-        reason: '未评估节点也算薄弱点（后端同口径）');
+    expect(profile['weak_points'].length, conceptNodes(routeId: routeA).length,
+        reason: '未评估节点也算薄弱点（后端同口径），同一概念只算一条');
 
     final ov = LocalInsight.overview(routeA);
     expect(ov['has_data'], isFalse);
     expect(ov['health_score'], 0);
     expect(ov['mastery_distribution']['unseen'],
-        OfflineContent.allNodes.length);
+        conceptNodes(routeId: routeA).length);
     expect(ov['total_attempts'], 0);
     expect(ov['avg_score'], isNull);
     expect(ov['error_breakdown'], isEmpty);
@@ -158,10 +158,10 @@ void main() {
     expect(oRadar.values.whereType<double>().where((v) => v != 0.0).length, 1);
     expect(ov['mastery_distribution']['mastered'], 1);
     expect(ov['assessed_nodes'], 1);
-    expect(ov['total_nodes'], OfflineContent.allNodes.length);
+    expect(ov['total_nodes'], conceptNodes(routeId: routeA).length);
     // 掌握面 masteryRatio = 1/N；已评估节点的保持率锚定评估时间（updated_at）→
     // 未复习即满值 1.0，保留维度在权重内。权重 40+25 归一。
-    final r1 = 1.0 / OfflineContent.allNodes.length;
+    final r1 = 1.0 / conceptNodes(routeId: routeA).length;
     expect(ov['health_score'],
         (100 * (0.40 * r1 + 0.25 * 1.0) / 0.65).round());
     expect(ov['has_data'], isTrue);
@@ -190,8 +190,8 @@ void main() {
     expect(ov['avg_score'], 0.0);
     expect(ov['error_breakdown'], {'logic_error': 2});
     expect(ov['mastery_distribution']['unseen'],
-        OfflineContent.allNodes.length,
-        reason: '105 个未评估 + 1 个已评估但 score 0 均为 unseen');
+        conceptNodes(routeId: routeA).length,
+        reason: '全部概念都未评估（已评估的那个得分 0 也记 unseen）');
     expect(ov['total_attempts'], 2);
     expect(ov['has_data'], isTrue, reason: '有作答记录即有数据');
     // 掌握面 0、平均分 0；作答无把握度 → 校准缺数据剔除。保持率锚定评估时间
@@ -287,8 +287,9 @@ void main() {
     // 保持率 0.0625 → retentionPart 0；保留掌握面维度（masteryRatio = 1/N），
     // 权重 40+25 归一。
     expect(ov['health_score'],
-        (100 * (0.40 * (1.0 / OfflineContent.allNodes.length) + 0.25 * 0.0)
-            / 0.65)
+        (100 *
+                (0.40 * (1.0 / conceptNodes(routeId: routeA).length) + 0.25 * 0.0) /
+                0.65)
             .round());
 
     // 时间为负（数据异常/时钟回拨）保持率钳为 1，不出现 >1 的假值。
@@ -306,7 +307,7 @@ void main() {
     final pBRadar = (pB['ability_radar'] as Map).cast<String, double>();
     expect(pBRadar.length, 5);
     expect(pBRadar.values.every((v) => v == 0.0), isTrue);
-    expect(pB['weak_points'].length, OfflineContent.allNodes.length,
+    expect(pB['weak_points'].length, conceptNodes(routeId: routeB).length,
         reason: 'B 路线零数据时薄弱点仍是全量（未评估节点算薄弱点）');
 
     final oA = LocalInsight.overview(routeA);
@@ -317,7 +318,7 @@ void main() {
     expect(oB['avg_score'], isNull);
     expect(oB['error_breakdown'], isEmpty);
     expect(oB['mastery_distribution']['unseen'],
-        OfflineContent.allNodes.length);
+        conceptNodes(routeId: routeB).length);
     expect(oB['ability_radar'].values.every((v) => v == 0.0), isTrue);
 
     expect(LocalInsight.summary(routeB)['mastered'], isEmpty);
@@ -498,17 +499,17 @@ void main() {
     for (final v in dist.values) {
       sum += v as int;
     }
-    expect(sum, OfflineContent.allNodes.length);
+    expect(sum, conceptNodes(routeId: routeA).length);
     expect(dist['mastered'], 1);
     expect(dist['proficient'], 2);
     expect(dist['familiar'], 0);
     expect(dist['beginner'], 0);
-    expect(dist['unseen'], OfflineContent.allNodes.length - 3);
+    expect(dist['unseen'], conceptNodes(routeId: routeA).length - 3);
 
     // 与掌握记录逐节点核对。
     final mastery = LocalMastery.masteryMap(routeA);
     var expectUnseen = 0;
-    for (final n in OfflineContent.allNodes) {
+    for (final n in conceptNodes(routeId: routeA)) {
       final rec = mastery['${n['id']}'];
       if (rec == null) expectUnseen++;
     }
@@ -516,7 +517,7 @@ void main() {
   });
 
   test('健康度：四子项 40/25/15/20，缺数据维度剔除后按剩余权重归一', () async {
-    final totalNodes = OfflineContent.allNodes.length;
+    final totalNodes = conceptNodes(routeId: routeA).length;
 
     // 只有掌握面：1 个 mastered、1 个 beginner（score 0.2）→ masteryRatio = 1/N。
     await seed(routeA, nodeA1, accuracy: 1.0, stability: 1.0, feynman: 0.9);

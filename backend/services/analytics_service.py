@@ -20,7 +20,7 @@ from services.learning_db import session_scope
 from services import mastery_service as ms
 from services import review_service
 from services.calibration_service import calibration_report
-from content.knowledge_graph import KNOWLEDGE_NODES
+from content.knowledge_graph import KNOWLEDGE_NODES, concept_nodes
 from model.models_learning import QuizAttempt
 
 _LEVELS = ("unseen", "beginner", "familiar", "proficient", "mastered")
@@ -43,14 +43,16 @@ async def _exec(s, stmt):
 
 async def overview(user_id: str, route_id: str, streak_days: int = 14) -> dict:
     m_map = await ms.get_mastery_map(user_id, route_id)
+    # D188：共享知识点（《哥达纲领批判》A/C 两章）按概念只算一条，否则计数翻倍
+    concepts = concept_nodes(route_id)
 
     # 1) 掌握度分布
     dist = {lv: 0 for lv in _LEVELS}
-    for n in KNOWLEDGE_NODES:
+    for n in concepts:
         lv = m_map.get(n["id"], {}).get("level", "unseen")
         dist[lv] = dist.get(lv, 0) + 1
-    total_nodes = len(KNOWLEDGE_NODES)
-    assessed = sum(1 for n in KNOWLEDGE_NODES if n["id"] in m_map)
+    total_nodes = len(concepts)
+    assessed = sum(1 for n in concepts if n["id"] in m_map)
     mastered = dist.get("mastered", 0)
 
     # 2) 记忆保持 / 复习积压
@@ -79,7 +81,7 @@ async def overview(user_id: str, route_id: str, streak_days: int = 14) -> dict:
 
     # 5) 能力雷达短板
     radar = {d: [] for d in _DIMS}
-    for n in KNOWLEDGE_NODES:
+    for n in concepts:
         dim = n["ability_dim"]
         if dim in radar:
             radar[dim].append(m_map.get(n["id"], {}).get("score", 0.0))

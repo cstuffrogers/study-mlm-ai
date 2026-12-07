@@ -171,8 +171,8 @@ void main() {
             theme: AppTheme.build(),
             home: const ChapterGuideScreen(
               routeId: 'route_A',
-              sectionId: 'sec_A_01',
-              sectionTitle: '体系化：唯物论·辩证法·认识论',
+              sectionId: 'sec_A_00',
+              sectionTitle: '建坐标系：什么是哲学',
             ),
           ),
         ),
@@ -189,11 +189,19 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 300));
 
-      final btn = find.byTooltip('在概念图谱里定位（图谱里有 2 个相关概念，可自选）');
-      expect(btn, findsWidgets, reason: '「物质与意识」两个概念都是图谱节点');
-      await tester.ensureVisible(btn.first);
+      // sec_A_00 里能对上多个概念的知识点不止一个（「唯物论与唯心论两大阵营」也是
+      // 两个概念），所以按行定位：只取「物质与意识」这一行尾的图谱按钮。
+      final row = find
+          .ancestor(of: find.text('物质与意识'), matching: find.byType(Row))
+          .first;
+      final btn = find.descendant(
+        of: row,
+        matching: find.byTooltip('在概念图谱里定位（图谱里有 2 个相关概念，可自选）'),
+      );
+      expect(btn, findsOneWidget, reason: '「物质与意识」两个概念都是图谱节点');
+      await tester.ensureVisible(btn);
       await tester.pump(const Duration(milliseconds: 200));
-      await tester.tap(btn.first);
+      await tester.tap(btn);
       // 弹层入场动画要两帧才走起来（第一帧只是插入路由）。
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));

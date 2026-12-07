@@ -313,6 +313,9 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
   bool _loading = true;
   String? _error;
   List<String> _paragraphs = const [];
+  /// 段落下标 → 节标题（只对登记了节标题的著作有值，如《大众哲学》）。
+  /// 分页与渲染都用这一份：分页据此留出标题行高度，渲染据此真的把标题画出来。
+  Map<int, String> _headings = const {};
   /// 待定位的段落下标（一次性，定位后清空，避免影响后续翻页/字号重排）
   int? _focusPara;
 
@@ -451,6 +454,11 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
 
   TextStyle _textStyle() => TextStyle(fontSize: _fontSize, height: _lineHeight, color: _night ? _nightInk : _dayInk, fontFamily: 'Deng', fontFamilyFallback: const ['Deng', 'Roboto', 'WarnSym']);
 
+  /// 节标题样式：比正文大一号、加重。分页测量与渲染必须用**同一个**样式，
+  /// 否则量出来的高度与画出来的不一样，最后一页就会溢出（阅读器红线）。
+  TextStyle _headingStyle() =>
+      _textStyle().copyWith(fontSize: _fontSize + 2, fontWeight: FontWeight.w700);
+
   /// 分页测量用的样式 = **Text 真正渲染时用的样式**。
   ///
   /// `Text(block, style: _textStyle())` 并不是只用这一个样式渲染：它会和最近的
@@ -460,6 +468,22 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
   /// 才能看全最后几行」（实报）。所以测量也必须走同一次 merge。
   TextStyle _measureStyle(BuildContext context) =>
       DefaultTextStyle.of(context).style.merge(_textStyle());
+
+  /// 节标题的**测量**样式：与 [_headingStyle] 同样的 merge 路径。
+  TextStyle _measureHeadingStyle(BuildContext context) =>
+      DefaultTextStyle.of(context).style.merge(_headingStyle());
+
+  /// 分片正文里常把节标题当第一行（「一 哲学并不神秘——哲学与日常生活的关系」），
+  /// 这种情况下再在段落上方画一遍标题就是重复，所以要认出来。
+  static bool _bodyHasHeading(String body, String head) {
+    String norm(String s) => s.replaceAll(RegExp(r'\s+'), '');
+    final b = norm(body);
+    final h = norm(head);
+    if (b.isEmpty || h.isEmpty) return false;
+    if (b.startsWith(h)) return true;
+    final main = h.split(RegExp(r'—+')).first;
+    return main.length >= 4 && b.startsWith(main);
+  }
 
   Future<void> _load() async {
     setState(() {
@@ -473,9 +497,16 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
           firstId: widget.scopeFirstId, lastId: widget.scopeLastId);
       final list = <String>[];
       final ids = <String>[];
+      final heads = <int, String>{};
+      var lastSection = '';
       for (final c in picked) {
         final t = (c['text'] ?? '').toString().replaceAll('\r', '').trim();
         if (t.isEmpty) continue;
+        final sec = (c['section'] ?? '').toString().trim();
+        if (sec.isNotEmpty && sec != lastSection && !_bodyHasHeading(t, sec)) {
+          heads[list.length] = sec;
+        }
+        if (sec.isNotEmpty) lastSection = sec;
         list.add(t);
         ids.add('${c['id'] ?? ''}');
       }
@@ -494,6 +525,7 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
       setState(() {
         _paragraphs = list;
         _chunkIds = ids;
+        _headings = heads;
         _focusPara = focusPara;
         _loading = false;
         _doc = null;
@@ -668,6 +700,7 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
     final doc = cached ?? ReaderPaginator.paginate(
       paragraphs: _paragraphs, width: width, height: height,
       style: style, textScaler: scaler,
+      headings: _headings, headingStyle: _measureHeadingStyle(context),
     );
     if (cached == null) _pageCache[cacheKey] = doc;
     final sp = await SharedPreferences.getInstance();
@@ -1815,6 +1848,8 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
         page: i,
         item: doc.pages[i],
         style: _textStyle(),
+        headings: _headings,
+        headingStyle: _headingStyle(),
         padding: _padding,
         // 按**解析后的页**过滤：只比存下的页码的话，改字号/转屏重新分页后
         // 划线会整批从视图里消失（存在，但看不见）。
@@ -2288,6 +2323,9 @@ class _AnnotatedPage extends StatelessWidget {
   final ReaderPage item;
   final TextStyle style;
   final EdgeInsets padding;
+  /// 段落下标 → 节标题（只在本页需要画标题的段上取用）。
+  final Map<int, String> headings;
+  final TextStyle? headingStyle;
   final List<_Highlight> highlights;
   /// 需要标出来的段落下标（笔记 / 检索跳转定位用；null = 不标）。
   final int? focusPara;
@@ -2298,7 +2336,7 @@ class _AnnotatedPage extends StatelessWidget {
   final void Function(_Highlight h) onEditHighlight;
   final void Function(_Highlight h) onDeleteHighlight;
 
-  const _AnnotatedPage({required this.page, required this.item, required this.style, required this.padding, required this.highlights, this.focusPara, required this.onCopy, required this.onAsk, required this.onAnnotate, required this.onSelectionChanged, required this.onEditHighlight, required this.onDeleteHighlight});
+  const _AnnotatedPage({required this.page, required this.item, required this.style, required this.padding, this.headings = const {}, this.headingStyle, required this.highlights, this.focusPara, required this.onCopy, required this.onAsk, required this.onAnnotate, required this.onSelectionChanged, required this.onEditHighlight, required this.onDeleteHighlight});
 
   int _paraForBlock(String block, List<int> paraIndexes, int order) {
     // 每页的 block 顺序大致对应 paraIndexes 顺序；用长度匹配更稳
@@ -2325,6 +2363,21 @@ class _AnnotatedPage extends StatelessWidget {
       // 定位高亮只用底色（不加 padding / border）：分页是按纯文本测量的，
       // 任何会改变段落内框尺寸的装饰都会让最后一页多出几行被裁掉。
       final isFocus = focusPara != null && paraIdx == focusPara;
+      // 节标题：只在「本页确实是这一节的第一段」时画（headingParas 由分页器算）。
+      // 高度已经在分页时扣掉了（reader_paginator.headingGap），所以这里只能有
+      // 一个 Text + 一个 SizedBox，不能加边框、内边距之类的装饰。
+      final head = item.headingParas.contains(paraIdx) ? headings[paraIdx] : null;
+      final Widget block0 = body;
+      final Widget rendered = (head == null || head.trim().isEmpty)
+          ? block0
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(head, style: headingStyle ?? style),
+                const SizedBox(height: ReaderPaginator.headingGap),
+                block0,
+              ],
+            );
       children.add(
         GestureDetector(
           onLongPress: () => _showParaActions(context, block, paraIdx),
@@ -2336,7 +2389,7 @@ class _AnnotatedPage extends StatelessWidget {
                     borderRadius: BorderRadius.circular(6),
                   )
                 : null,
-            padding: const EdgeInsets.symmetric(horizontal: ReaderPaginator.blockPaddingH, vertical: ReaderPaginator.blockPaddingV), child: body),
+            padding: const EdgeInsets.symmetric(horizontal: ReaderPaginator.blockPaddingH, vertical: ReaderPaginator.blockPaddingV), child: rendered),
         ),
       );
       if (k != blocks.length - 1) {

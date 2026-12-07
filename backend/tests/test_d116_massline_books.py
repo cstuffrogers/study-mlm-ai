@@ -184,8 +184,8 @@ def test_d116_no_blacklisted_material():
 
 def test_d116_chapters_still_32():
     """不新开章节：章节数仍为 32，且 D116 未新增 section id。"""
-    assert len(SECTIONS) == 32
-    assert len({s["id"] for s in SECTIONS}) == 32
+    assert len(SECTIONS) == 33
+    assert len({s["id"] for s in SECTIONS}) == 33
     assert set(D116_EXTENSIONS) <= {s["id"] for s in SECTIONS}
 
 # 依赖 sources/texts/ 原著正文；无正文时由 conftest.py 自动跳过。
