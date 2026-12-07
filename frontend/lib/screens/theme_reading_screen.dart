@@ -156,7 +156,7 @@ class _ThemeReadingScreenState extends State<ThemeReadingScreen> {
             textInputAction: TextInputAction.search,
             onSubmitted: (_) => _search(),
             decoration: InputDecoration(
-              hintText: '输入概念或人名，比如：实践、矛盾、群众路线',
+              hintText: '输入概念或人名，比如：实践、矛盾、现象与本质',
               isDense: true,
               filled: true,
               fillColor: Colors.white,

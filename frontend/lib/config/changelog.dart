@@ -50,6 +50,16 @@ class ChangelogEntry {
 /// 更新说明正文。**最新版本在最前面。**
 const List<ChangelogEntry> kChangelog = [
   ChangelogEntry(
+    version: '1.7.8',
+    date: '2026-12-08',
+    groups: [
+      ChangelogGroup('修复', [
+        '刚装好就进「同主题并读」搜「必然与偶然」时搜不到段落：别名要等别处先把概念表读进来才生效。现在不管从哪条入口进来，按原文的说法都搜得到。',
+        '搜索框的示例换成了「现象与本质」——原著写的是「本质和现象」，两种说法都能搜。',
+      ]),
+    ],
+  ),
+  ChangelogEntry(
     version: '1.7.7',
     date: '2026-12-07',
     groups: [

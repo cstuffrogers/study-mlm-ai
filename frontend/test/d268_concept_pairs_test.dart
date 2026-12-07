@@ -7,7 +7,9 @@
 //  3. 第五章的知识点名能字面对上概念 —— 导读页的「图谱」按钮就靠这一条；
 //  4. 详情页首条出处就是概念自己的分片，引得出真话（不改写、不编造）；
 //  5. 别名要覆盖原著用词（原著写「本质和现象」「形式和内容」，顺序跟我们反过来），
-//     并且**搜索范围按别名命得中** —— 词典/图谱内检索、同主题并读都算。
+//     并且**搜索范围按别名命得中** —— 词典/图谱内检索、同主题并读都算；
+//  6. 冷启动也算数：「工具 → 同主题并读」是最短进入路径，此时概念图谱还没加载，
+//     别名表是空的 —— 并读必须自己去 ensure，否则「必然与偶然」一条都搜不到。
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:marxism_reader/offline/local_concepts.dart';
@@ -98,5 +100,22 @@ void main() {
       expect((d['works'] as List? ?? const []).length, greaterThanOrEqualTo(2),
           reason: '「$name」并读只命中 ${(d['works'] as List? ?? const []).length} 部著作');
     }
+  });
+
+  test('冷启动（图谱未加载）直接进并读，别名照样有效', () async {
+    // 模拟「工具 → 同主题并读」：先把懒加载的概念图谱/别名清空。
+    OfflineContent.resetGrowthCacheForTests();
+    expect(OfflineContent.conceptGraphAvailable, isFalse,
+        reason: '前置条件：图谱应为未加载状态');
+    expect(LocalConcepts.aliasesOf('必然与偶然'), isEmpty,
+        reason: '前置条件：未加载时别名本来就该是空的');
+
+    final d = await LocalTheme.paragraphs('必然与偶然');
+    expect(d['found'], isTrue,
+        reason: '冷启动直接进并读，「必然与偶然」搜不到（别名表没加载）');
+    expect((d['aliases'] as List? ?? const []).length, greaterThanOrEqualTo(3),
+        reason: '并读自己没 ensure 图谱，别名仍是 ${d['aliases']}');
+    expect((d['works'] as List? ?? const []).length, greaterThanOrEqualTo(2),
+        reason: '冷启动下只命中 ${(d['works'] as List? ?? const []).length} 部著作');
   });
 }

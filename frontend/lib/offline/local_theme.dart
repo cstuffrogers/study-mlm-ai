@@ -74,6 +74,10 @@ class LocalTheme {
         'total': 0,
       };
     }
+    // 别名表住在概念图谱里（concepts.json），是懒加载的。这里必须自己 ensure：
+    // 「工具 → 同主题并读」是最短的一条进入路径，冷启动直接进来时图谱还没加载，
+    // 别名会是空的 —— 结果「必然与偶然」一条都搜不到、另外三对也只剩 1 部著作。
+    await LocalConcepts.ensure();
     final aliases = LocalConcepts.aliasesOf(term0);
     final terms = [term0, ...aliases];
     await OfflineContent.ensureChunks();
