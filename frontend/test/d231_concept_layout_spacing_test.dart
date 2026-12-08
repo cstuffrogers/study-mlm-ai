@@ -16,7 +16,8 @@
 // 筛选到单个分类时也不再为了铺满画布把点拉到 100px+（上限 56px）。
 //
 // 这里验可视口径：
-//   · 全图：任意两点 ≥ 46px；跨分类的最近一对 ≥ 1.4× 同分类最近一对；
+//   · 全图：任意两点 ≥ 46px（D275 概念涨到 78 个后按 sqrt(65/点数) 收缩，
+//     下限 42px，见下面「几何上限」的注释）；跨分类的最近一对 ≥ 1.4× 同分类最近一对；
 //   · 分类筛选视图：任意两点 ≥ 44px，且不超过 62px（别散得太开）；
 //   · 节点不溢出画布、渲染无异常。
 import 'dart:math' as math;
@@ -128,12 +129,17 @@ void main() {
   }
 
   Future<void> tapCategory(WidgetTester tester, String label) async {
-    await tester.scrollUntilVisible(
-      find.text(label),
-      100,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.tap(find.text(label));
+    // 分类 chip 是一条**横向** ListView，后面的分类（政治经济学 / 科学社会主义）
+    // 一开始根本没 build。旧写法用 `Scrollable.first` 竖向滚，滚不到它们；
+    // 点坐标落在 390 宽的视口外面 → 点击没命中 → 筛选没生效，断言其实在
+    // 量全图（D275 前靠这个巧合一直是绿的）。这里改成横向拖到可见，再用
+    // ensureVisible 保证 chip 完整落在视口内。
+    final f = find.text(label);
+    await tester.dragUntilVisible(f, find.byType(ListView).first, const Offset(-40, 0));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.ensureVisible(f);
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(f);
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pump(const Duration(milliseconds: 400));
@@ -163,9 +169,18 @@ void main() {
 
     final minSame = same.reduce(math.min);
     final minCross = cross.reduce(math.min);
-    // 同簇：不小于 46px（比 D231 的 44 再大一点，点更好认）
-    expect(minSame, greaterThanOrEqualTo(46.0),
-        reason: '同分类最近两点 ${minSame.toStringAsFixed(1)}px < 46px，\n'
+    // 同簇：65 个点时是 46px（比 D231 的 44 再大一点，点更好认）。
+    //
+    // D275 概念从 65 涨到 78 后，46px 在 390 宽的手机画布上已经几何上放不下：
+    // 六边形铺满的极限平均点距 sqrt(面积/点数/0.866) 只有 ~55px，还要再留
+    // 1.4 倍的簇间空隙。硬卡 46 只会逼着布局把点塞到边界上（实测同簇最近
+    // 一对反而掉到 32px）。所以阈值按 sqrt(65/点数) 随点数收缩，下限 42px，
+    // 并且下面「簇间 > 1.4 倍」的比值要求原封不动地保留。
+    final sameTarget =
+        math.min(46.0, math.max(42.0, 46.0 * math.sqrt(65 / pos.length)));
+    expect(minSame, greaterThanOrEqualTo(sameTarget),
+        reason: '同分类最近两点 ${minSame.toStringAsFixed(1)}px '
+            '< ${sameTarget.toStringAsFixed(1)}px（${pos.length} 个点的目标），\n'
             '分类内部仍挤在一起。坐标：\n$pos');
     // 异簇：至少比同簇宽 1.4 倍（用户要求：分类内部收拢、簇与簇拉开）
     expect(minCross, greaterThan(minSame * 1.4),

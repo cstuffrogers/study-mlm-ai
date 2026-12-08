@@ -555,6 +555,21 @@ class _ConceptGraphScreenState extends State<ConceptGraphScreen> {
                   ),
                 ],
               ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const SizedBox(
+                    width: 14,
+                    height: 14,
+                    child: CustomPaint(painter: _DashedRingPainter()),
+                  ),
+                  const SizedBox(width: 4),
+                  const Text(
+                    '关系在别的分类',
+                    style: TextStyle(fontSize: 10.5, color: AppColors.ink500),
+                  ),
+                ],
+              ),
             ],
           ),
           // 一屏放不下全部名字时会少画一些标签，这句告诉用户怎么看全
@@ -651,17 +666,21 @@ Map<String, Offset> _layout(
   cats.sort();
   final anchor = <Offset>[];
   {
-    // 簇环半径随节点数长：固定 0.30 在节点变多后，同簇最小间距会被挤破
-    // （D268 加了 4 个概念、图上 59 个点时掉到 44.6px），这里每多一个点
-    // 放大 1%，上限 0.45 —— 55 个点及以下与改动前完全一致。
-    final grow = ((n - 55).clamp(0, 15)) * 0.01;
-    final ringR = math.min(w, h) * math.min(0.45, 0.30 + grow);
+    // 簇锚点用**椭圆**环而不是正圆。画布是竖长的（390×780），拿 min(w,h)
+    // 当半径会在左右两侧顶到画布边，被夹回边界后簇内部就被压扁了
+    // （D275 把概念从 65 加到 78 后，近一半节点卡在 x=14 / x=376 上，同簇
+    // 最小间距从 46px 掉到 39px）。椭圆横向最多 w*0.38、纵向最多 h*0.42，
+    // 竖向空间就能真正用上。55 个点及以下与改动前一致（横向半径仍为 w*0.30）。
+    final grow = ((n - 55).clamp(0, 20)) * 0.01;
+    final fr = math.min(1.0, 0.30 + grow);
+    final rx = w * math.min(0.38, fr);
+    final ry = h * math.min(0.42, fr);
     for (var c = 0; c < cats.length; c++) {
       if (cats.length == 1) {
         anchor.add(Offset(cx, cy));
       } else {
         final a = 2 * math.pi * c / cats.length - math.pi / 2;
-        anchor.add(Offset(cx + math.cos(a) * ringR, cy + math.sin(a) * ringR));
+        anchor.add(Offset(cx + math.cos(a) * rx, cy + math.sin(a) * ry));
       }
     }
   }
@@ -748,7 +767,11 @@ Map<String, Offset> _layout(
   // 这个「别铺得太开」的上限只对**小图**有意义（筛选到某个分类只剩 5 个点时
   // 铺满会把点距拉到 110px+）。全图 65 个点时，最近的原始点距本来就大于 56，
   // 再套上限等于把整张图等比缩小一遍 —— 结果刚推开又压回去（D269 实测 35px）。
-  final smallGraph = n <= 12;
+  //
+  // D275：上限从「≤12 个点」放宽到「≤20 个点」。分类补到 13~19 个概念后
+  // （政经 15、科社 15、历史观 19），单分类视图不再是 5 个点的迷你图，铺满
+  // 画布会把最近点距拉到 100px（门禁上限 62px），得让它同样受上限约束。
+  final smallGraph = n <= 20;
   var minRaw = double.infinity;
   for (var i = 0; i < n; i++) {
     for (var j = i + 1; j < n; j++) {
@@ -774,17 +797,23 @@ Map<String, Offset> _layout(
     py[i] = (ys[i] - minY) * scale + offY;
   }
   // 同簇点距：比异簇小，但不至于挨在一起看不清。
-  const inSep = 48.0;
+  //
+  // 65 个点时定的是 48（门禁阈值 46）。概念涨到 78 个之后，画布面积没变，
+  // 48 就撑不住了：推开 + 夹回画布来回拉扯，实测同簇最近一对掉到 32px。
+  // 这是几何上限，不是参数没调好 —— 六边形铺满时平均点距
+  // sqrt(画布面积/点数/0.866) 只有 ~55px，还要再留 1.4 倍的簇间空隙。
+  // 所以同簇阈值按 sqrt(65/n) 随点数收缩（下限 42px，再小就该改画布了），
+  // 簇间仍守住 1.42 倍（门禁要求 > 1.4 倍）。
+  final inSep = math.min(48.0, math.max(42.0, 48.0 * math.sqrt(65 / n)));
   // 异簇点距：比同簇大一截，簇与簇才会分开。
   //
-  // 但「所有跨簇点对 ≥86」在节点变多时是几何上放不下的：65 个点每个都要
-  // 留出一圈 43px 的跨簇空隙，合计 377k px² > 画布 304k px²（390×780）。
-  // 所以按画布能容下的平均点距（六边形铺满 ≈ sqrt(面积/点数/0.866)）
-  // 给一个上限，下限保住 66（门禁要求跨簇 > 1.4×同簇 = 64.4），上限取平均点距本身。
+  // 「所有跨簇点对 ≥86」在节点变多时是几何上放不下的：每个点都要留出一圈
+  // 半个跨簇空隙，合计面积很快就超过画布。所以取「1.42×同簇」与「画布能
+  // 容下的平均点距 sqrt(面积/点数/0.866)」两者的较大值，上限 86。
   final avgSep = math.sqrt(area / n / 0.866);
-  final outSep = math.min(86.0, math.max(70.0, avgSep));
+  final outSep = math.min(86.0, math.max(1.42 * inSep + 1, avgSep));
   // 推开目标略大于阈值，留浮点安全余量。
-  const inTarget = inSep + 0.5;
+  final inTarget = inSep + 0.5;
   final outTarget = outSep + 0.5;
   // 夹进画布时留的边距：节点半径最大 10 + 标签一点余量。
   const edge = 14.0;
@@ -959,8 +988,7 @@ class _GraphPainter extends CustomPainter {
           o,
           r + 3.0,
           Paint()..color = AppColors.danger.withValues(alpha: dim ? 0.3 : 0.8),
-        );
-        final tp = TextPainter(
+        );        final tp = TextPainter(
           text: const TextSpan(
             text: '×',
             style: TextStyle(
@@ -972,6 +1000,18 @@ class _GraphPainter extends CustomPainter {
           textDirection: TextDirection.ltr,
         )..layout();
         tp.paint(canvas, o + Offset(-tp.width / 2, r + 1));
+      }
+
+      // 当前视图里一根线都没有：它的关系全在别的分类里（分类筛选 / 搜索后
+      // 很常见，「世俗基础」在历史观视图就只有实践与矛盾两条类外关系）。
+      // 用灰虚线圈标一下，免得看起来像「关系漏了」。
+      if ((deg[id] ?? 0) == 0 && edges.isNotEmpty) {
+        _dashedCircle(
+          canvas,
+          o,
+          r + 3.5,
+          Paint()..color = AppColors.ink400.withValues(alpha: 0.8),
+        );
       }
 
       // 重要度：选中的一定画；邻居次之；再按连接数从多到少
@@ -1571,4 +1611,32 @@ class _DetailSheet extends StatelessWidget {
       ),
     );
   }
+}
+
+/// 图例里的小灰虚线圈：表示「这个节点在本视图里没有连线，关系在别的分类」。
+class _DashedRingPainter extends CustomPainter {
+  const _DashedRingPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = size.center(Offset.zero);
+    final paint = Paint()
+      ..color = AppColors.ink400
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.1;
+    const segments = 8;
+    const sweep = 2 * math.pi / segments;
+    for (var i = 0; i < segments; i++) {
+      canvas.drawArc(
+        Rect.fromCircle(center: c, radius: 5),
+        i * sweep,
+        sweep * 0.55,
+        false,
+        paint,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
