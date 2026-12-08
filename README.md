@@ -99,6 +99,86 @@
   - **22,202** = `retrievable_chunks()`：再剔「选集目录序言」等导览专用条目，是 AI 对话实际建的索引。
   - **22,374** = 离线导出 `content_provider.all_chunks()`：在上面基础上**加上统编教材的「正典注释」「正典解析」两层**（44 片，是我们自己写的注疏，`logical_type` 是 annotation/analysis，**不算原著**——所以原著书单 `works` 是 229，不含这两层；分片本身仍可按 id 取到，对话溯源要用）。
 
+## 电脑端（Windows / macOS / Linux）
+
+三种用法，按「要不要装东西」挑一个：
+
+| | 要装什么 | 联网 | 怎么更新 | 适合谁 |
+| --- | --- | --- | --- | --- |
+| **① 网页版**（最省事） | 只要浏览器 | 每次打开要联网 | 刷新即最新 | 想马上看看、不介意联网 |
+| **② 本机离线版** | Python 3.10+ | 装好后不用联网 | 换压缩包 | 要断网看、数据只留在自己机器 |
+| **③ 源码开发版** | Python 3.10+、Flutter SDK、Git | 不用联网 | `git pull` + 重建前端 | 要改代码、跑测试、自己打 APK |
+
+### ① 网页版：零安装
+
+打开 **<https://cstuffrogers.github.io/study-mlm-ai/>**，不用下载任何东西。
+近两年的 Chrome / Edge / Firefox / Safari 都可以（不支持 IE）。
+
+想要一个桌面图标：Edge 菜单 → 应用 → *安装此站点为应用*；Chrome 菜单 → 投放、保存和分享 → *创建快捷方式*（勾上「在窗口中打开」）。
+
+- **数据**：存在浏览器本地（IndexedDB / localStorage），不上传任何服务器；换浏览器、清站点数据、无痕窗口都会看不到原来的记录。
+- **备份**：网页版暂不支持导出备份文件（导出 / 恢复只有安卓版 APP 有）。在意学习记录就用 ② 或安卓版。
+- **离线**：首次打开要联网把程序和原文数据取下来；本项目关掉了 Service Worker 缓存，所以**刷新页面时仍需要联网**。
+- **更新**：再打开一次就是最新版。若界面没变，`Ctrl+F5`（macOS `⇧+⌘+R`）强刷。
+
+### ② 本机离线版：只要 Python，断网也能用
+
+**必要软件：Python 3.10 或更高版本** —— <https://www.python.org/downloads/>。
+Windows 安装时**务必勾选** *Add python.exe to PATH*；macOS 可 `brew install python`；Linux 用系统包管理器装 `python3`。
+
+除此之外**不需要** Docker、PostgreSQL、Redis、Node.js，也**不需要** Flutter 或任何后端服务。
+
+**安装**
+
+1. 到 [Releases](https://github.com/cstuffrogers/study-mlm-ai/releases/latest) 下载网页包 `xxmz-<版本>-web.zip`（当前是 `xxmz-1.7.10-web.zip`，约 26 MB）；
+2. 解压到任意目录（**路径别太深、别带特殊字符**，省得命令行出问题）；
+3. Windows 双击 `start-windows.bat`；macOS / Linux 在终端执行 `./start.sh`（首次可能需要 `chmod +x start.sh`）；
+4. 浏览器会自动打开 <http://localhost:8080>，没自动打开就手动输入这个地址。
+
+那个黑色命令行窗口**不能关**——关掉服务就停了。压缩包里的 `README.txt` 也写了同样几步。
+
+- **数据**：同样只在浏览器本地存储，请求不经过任何服务器（包里没有后端）。
+- **更新**：下载新版压缩包，解压覆盖原目录即可；学习记录在浏览器里，不受影响。
+- **换端口**：`python serve_frontend.py 8090 .`（Windows 改 `start-windows.bat` 里的 `8080`）。
+- **为什么没有 Windows `.exe` / macOS `.dmg` 安装包**：桌面端打包要额外的原生工具链（Windows 需 Visual Studio C++ 生成工具、macOS 需 Xcode），本项目目前只出安卓包与网页包。电脑上统一走「浏览器 + 本地静态服务」，用的是同一套 Flutter Web 界面，用法和桌面应用一样。
+
+### ③ 源码开发版：跑后端、改代码、自己打 APK
+
+**必要软件**
+
+| 软件 | 用途 | 是否必须 |
+| --- | --- | --- |
+| Python 3.10+ | 后端（FastAPI）与各类脚本 | **必须**。Windows 的 `一键安装.bat` 检测不到会自动静默装 Python 3.12 |
+| 浏览器（Chrome / Edge） | 打开界面 | **必须** |
+| Git | 拉代码、`git pull` 更新 | 可选（下 ZIP 也能跑，但没法增量更新） |
+| Flutter SDK（Dart 3.12+，用最新 stable） | 构建网页前端、打 APK | 只跑后端可以不装；但**不装就没有网页界面**（脚本会提示「仅后端 API 可用」） |
+| Docker + PostgreSQL + Redis | 模式 B 全功能（向量检索、持久库） | 可选。默认的「模式 A 轻量模式」完全不需要 |
+
+**安装 / 启动**
+
+```bash
+git clone https://github.com/cstuffrogers/study-mlm-ai.git
+cd study-mlm-ai
+```
+
+- **Windows**：双击 `一键安装.bat`（首次装依赖）→ 双击 `一键启动.bat`（启动并自动打开浏览器）→ 停止用 `停止.bat`。
+- **macOS / Linux**：`./一键安装启动.sh`（一步装好并启动）；停止 `./一键安装启动.sh stop`。
+
+装好后：界面 <http://localhost:8080>，接口文档 <http://localhost:8190/docs>。
+**没有登录页、没有账号密码**，打开即用（固定演示用户 `demo_user`）。
+
+**更新**
+
+```bash
+git pull
+# 前端有改动时要重建，否则页面还是旧的（后端改动只需重跑 一键启动.bat）
+cd frontend && flutter build web --pwa-strategy=none --no-web-resources-cdn --no-tree-shake-icons
+```
+
+后端依赖有变化时重跑一次 `一键安装.bat` / `./一键安装启动.sh install`。
+
+> 更细的依赖安装、模式 B（Docker + 向量库）、在线大模型 Key 配置、测试命令，见下面《快速开始（联网 / 开发版）》。
+
 ## 单机安卓版（无后端，推荐给终端用户）
 
 **装好后不联网也能用**：不需要 Docker、不需要启动后端、不需要任何 API Key。
@@ -142,6 +222,8 @@ flutter build apk --release
 ## 快速开始（联网 / 开发版）
 
 ### ⚡ 一键安装 / 一键启动（推荐）
+
+> 普通用户（只想在电脑上用起来）请先看上面的《电脑端》，不需要 Flutter、不需要 Git。下面是开发者用的源码方式。
 
 **Windows**：双击根目录的 **`一键安装.bat`**（首次安装依赖），然后双击 **`一键启动.bat`**。
 启动后自动打开浏览器；停止双击 **`停止.bat`**（或直接关窗口）。
