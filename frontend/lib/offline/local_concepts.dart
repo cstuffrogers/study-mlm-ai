@@ -444,7 +444,9 @@ class LocalConcepts {
       await OfflineContent.ensureChunkForId(cid);
       final chunk = OfflineContent.chunk(cid);
       if (chunk == null) continue;
-      final quote = _quote(chunk, '${nb['name']}', aliasesOf('${nb['name']}'));
+      // 与后端 concept_graph_service.detail() 同一口径：引文一律截**当前概念**出现的那句。
+      // 截邻居那一句（给「物质」摆一段只讲社会意识的话）会让读者以为原文在这里讲了物质。
+      final quote = _quote(chunk, name, aliasesOf(name));
       if (quote.isEmpty) continue;
       seen.add(cid);
       sources.add({

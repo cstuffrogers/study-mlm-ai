@@ -34,11 +34,22 @@ def test_path_is_deterministic() -> None:
     ]
 
 
-def test_path_does_not_bridge_disconnected_components() -> None:
-    # 「哲学基本问题」那一簇与「商品」那一簇目前没有带出处的边相连
+def test_path_bridges_camps_and_political_economy() -> None:
+    """D272 把图接成一张：从「哲学基本问题」能一路走到「商品」，每一步都有出处。
+
+    （D241 时这里断言的是「连不上」——那时唯物论 5 个概念自成一座岛。
+    D272 补了「社会存在→物质 / 社会意识→意识 / 生产方式→商品」这一串带出处的边，
+    两簇才真正接通；这条测试于是改成钉「接通之后每一步仍然有原文出处」。）
+    """
+    chunks = {c["id"] for c in all_book_chunks()}
     res = svc.path("哲学基本问题", "商品")
-    assert res["found"] is False
-    assert res["steps"] == []
+    assert res["found"] is True, "唯物论到政治经济学应当有带出处的通路"
+    assert res["hops"] == len(res["steps"])
+    assert res["hops"] <= 6
+    for step in res["steps"]:
+        assert step["source"] in chunks, f"出处分片必须真实存在: {step['source']}"
+        assert step["quote"]
+
 
 
 def test_path_same_concept_and_unknown_name() -> None:

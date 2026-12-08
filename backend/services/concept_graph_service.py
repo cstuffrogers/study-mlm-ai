@@ -97,7 +97,10 @@ def detail(name: str) -> dict | None:
                     "locator": _locator(chunk),
                 }
             )
-    # 关系的出处也一并摆出来（去重），让「这个说法依据哪一段」可点开核对
+    # 关系的出处也一并摆出来（去重），让「这个说法依据哪一段」可点开核对。
+    # 引文一律截**这个概念自己**出现的那句话：这段列表挂在概念详情页上，
+    # 若截邻接概念那一句（例如给「物质」摆一段只讲社会意识的话），
+    # 读者会以为原文在这里讲了物质 —— 宁可少列一段，也不赔这句可核对性。
     seen = {s["chunk_id"] for s in sources}
     for nb in cg.neighbors(concept["id"]):
         cid = nb.get("source") or ""
@@ -106,7 +109,7 @@ def detail(name: str) -> dict | None:
         ch = _chunk_index().get(cid)
         if not ch:
             continue
-        quote = _quote(ch, nb["name"], cg.ALIASES.get(nb["name"], ()))
+        quote = _quote(ch, concept["name"], cg.ALIASES.get(concept["name"], ()))
         if not quote:
             continue
         seen.add(cid)

@@ -55,11 +55,19 @@ void main() {
     expect(sig(a), sig(b));
   });
 
-  test('分属两条链的概念之间不编造链路', () async {
-    // 哲学基本问题那一簇与商品那一簇目前没有带出处的边相连
+  test('跨领域也走得出链路，每一步都有原文出处', () async {
+    // D272 之前这里断言的是「连不上」（唯物论那一簇自成一座岛）；
+    // 补了「社会存在→物质」「社会意识→意识」「生产方式→商品」之后两簇接通，
+    // 这条改成钉「接通之后每一步仍然有真实出处」。
     final r = await LocalConcepts.path('哲学基本问题', '商品');
-    expect(r['found'], isFalse);
-    expect(r['steps'] as List, isEmpty);
+    expect(r['found'], isTrue);
+    final steps = (r['steps'] as List).cast<Map<String, dynamic>>();
+    expect(steps, isNotEmpty);
+    expect(r['hops'], steps.length);
+    for (final s in steps) {
+      expect('${s['source']}', startsWith('CH-'));
+      expect('${s['quote']}', isNotEmpty);
+    }
   });
 
   test('同一个概念 0 步，未收录的名字不报链路', () async {
