@@ -88,6 +88,48 @@ void main() {
       expect(LocalTheme.splitPhrase('革命不是请客吃饭'), isEmpty);
     });
 
+    test('总结句切主词兜底，只报真正命中的那一个词', () async {
+      // 知识点标题常是总结句（「实践观点」），原文不会这样连写；整词与拆词都
+      // 零命中时切出主词再搜。切法只认明确切分点（是 / 的 / ： / 括号 / 名词尾巴）。
+      final a = await LocalTheme.paragraphs('实践观点');
+      expect(a['found'], true);
+      expect(a['splitKind'], 'head');
+      expect((a['split'] as List).map((e) => '$e').toList(), ['实践']);
+      expect((a['works'] as List), isNotEmpty);
+
+      // 「A是B」只留 A，不能把「对立统一是辩证法」这种半句也报给用户
+      final b = await LocalTheme.paragraphs('对立统一是辩证法的核心');
+      expect(b['found'], true);
+      expect((b['split'] as List).map((e) => '$e').toList(), ['对立统一']);
+
+      // 括号里的补充说明、名词尾巴都削掉
+      final c = await LocalTheme.paragraphs('调查研究（领导方法）');
+      expect(c['found'], true);
+      expect((c['split'] as List).map((e) => '$e').toList(), ['调查研究']);
+      final d = await LocalTheme.paragraphs('巴黎公社经验');
+      expect(d['found'], true);
+      expect((d['split'] as List).map((e) => '$e').toList(), ['巴黎公社']);
+    });
+
+    test('切主词不误切：单一名词与真零命中都不动', () async {
+      final a = await LocalTheme.paragraphs('实践');
+      expect(a['splitKind'], '');
+      expect((a['split'] as List?) ?? const [], isEmpty);
+      // 原文确实没这个说法（「农民同盟军」是后人概括）→ 如实报没有，不硬凑
+      final b = await LocalTheme.paragraphs('农民同盟军');
+      expect(b['found'], false);
+      expect((b['split'] as List?) ?? const [], isEmpty);
+    });
+
+    test('headPhrases 只给主词候选，不产生碎词', () {
+      expect(LocalTheme.headPhrases('调查研究（领导方法）'), ['调查研究']);
+      expect(LocalTheme.headPhrases('阶级斗争是历史动力'), ['阶级斗争']);
+      expect(LocalTheme.headPhrases('帝国主义五大基本特征'), ['帝国主义']);
+      expect(LocalTheme.headPhrases('异化劳动四重规定'), ['异化劳动']);
+      expect(LocalTheme.headPhrases('农民同盟军'), isEmpty);
+      expect(LocalTheme.headPhrases('实践'), isEmpty);
+    });
+
     test('空名字直接返回空结构', () async {
       final r = await LocalTheme.paragraphs('   ');
       expect(r['found'], false);
@@ -129,6 +171,30 @@ void main() {
       expect(find.textContaining('对照译本'), findsNothing);
       expect(find.textContaining('对照原文'), findsNothing);
       expect(find.text('看原文'), findsWidgets);
+    });
+
+    testWidgets('切主词找到的段落，页面写明是按哪个词找的', (tester) async {
+      tester.view.physicalSize = const Size(390, 1800) * 3;
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      await tester.runAsync(() async {
+        await LocalTheme.paragraphs('实践观点');
+      });
+      await tester.pumpWidget(MaterialApp(
+        theme: AppTheme.build(),
+        home: const ThemeReadingScreen(initialName: '实践观点'),
+      ));
+      await tester.runAsync(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+      });
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump(const Duration(milliseconds: 400));
+
+      expect(tester.takeException(), isNull);
+      expect(find.textContaining('这样连写'), findsOneWidget);
+      expect(find.textContaining('按「实践」找的段落'), findsOneWidget);
+      // 这一层不是「两半各找各的」，不能套用拆词那句
+      expect(find.textContaining('两半不是同一句里并提'), findsNothing);
     });
   });
 }
