@@ -218,6 +218,10 @@ class _ThemeReadingScreenState extends State<ThemeReadingScreen> {
         .map((e) => '$e')
         .where((e) => e.isNotEmpty)
         .toList();
+    final split = ((_data['split'] as List?) ?? const [])
+        .map((e) => '$e')
+        .where((e) => e.isNotEmpty)
+        .toList();
     return _card(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text('「${_data['name'] ?? ''}」',
@@ -235,6 +239,15 @@ class _ThemeReadingScreenState extends State<ThemeReadingScreen> {
           const SizedBox(height: 6),
           Text('原文里的其他说法：${aliases.join('、')}',
               style: const TextStyle(fontSize: 11.5, color: AppColors.brand)),
+        ],
+        if (split.isNotEmpty) ...[
+          const SizedBox(height: 6),
+          Text(
+            '原文没有把「${_data['name'] ?? ''}」整个写出来，'
+            '下面是按「${split.join('」「')}」分别找的段落，两半不是同一句里并提。',
+            style: const TextStyle(
+                fontSize: 11.5, height: 1.6, color: AppColors.ink500),
+          ),
         ],
       ]),
     );

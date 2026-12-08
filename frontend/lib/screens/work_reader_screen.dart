@@ -2495,11 +2495,17 @@ class _AnnotatedPage extends StatelessWidget {
               )
             else
               Flexible(
-                child: ListView.builder(
-                  shrinkWrap: true,
-                  padding: const EdgeInsets.only(top: 8),
-                  itemCount: hits.length,
-                  itemBuilder: (_, i) {
+                // ListTile 的水波纹必须落在 Material 上：这个面板外面套的是
+                // 带白底的 DecoratedBox，直接放 ListTile 会触发
+                // 「ListTile background color or ink splashes may be invisible」
+                // 断言（D269 之前这一段常对不上概念、列表是空的，所以没暴露）。
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: ListView.builder(
+                    shrinkWrap: true,
+                    padding: const EdgeInsets.only(top: 8),
+                    itemCount: hits.length,
+                    itemBuilder: (_, i) {
                     final c = hits[i];
                     return ListTile(
                       dense: true,
@@ -2520,7 +2526,8 @@ class _AnnotatedPage extends StatelessWidget {
                         );
                       },
                     );
-                  },
+                    },
+                  ),
                 ),
               ),
           ],

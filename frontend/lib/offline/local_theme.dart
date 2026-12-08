@@ -79,36 +79,38 @@ class LocalTheme {
     // 别名会是空的 —— 结果「必然与偶然」一条都搜不到、另外三对也只剩 1 部著作。
     await LocalConcepts.ensure();
     final aliases = LocalConcepts.aliasesOf(term0);
-    final terms = [term0, ...aliases];
     await OfflineContent.ensureChunks();
 
-    final byWork = <String, List<Map<String, dynamic>>>{};
-    var scanned = 0;
-    for (final c in OfflineContent.allChunksView) {
-      scanned++;
-      final text = _flat('${c['text'] ?? ''}');
-      if (text.isEmpty) continue;
-      final term = terms.firstWhere(
-        (t) => t.isNotEmpty && text.contains(t),
-        orElse: () => '',
-      );
-      if (term.isEmpty) continue;
-      final work = '${c['source'] ?? ''}'.trim();
-      if (work.isEmpty) continue;
-      final bucket = byWork[work] ??= <Map<String, dynamic>>[];
-      if (bucket.length >= maxPer) continue; // 这部书已经够了
-      final quote = sentenceWith(text, term);
-      if (quote.isEmpty) continue;
-      bucket.add({
-        'chunk_id': c['id'] ?? '',
-        'quote': quote,
-        'term': term,
-        'locator': {
-          'work': work,
-          'section': c['source_location'] ?? '',
-          'para': c['paragraph_id'] ?? '',
-        },
-      });
+    var terms = [term0, ...aliases];
+    final first = _collect(terms, maxPer: maxPer);
+    var byWork = first.$1;
+    final scanned = first.$2;
+    var split = const <String>[];
+    if (byWork.isEmpty) {
+      // 知识点的标题常是「A与B」这种组合写法，而原文从来不这样连写 ——
+      // 整词零命中时拆开各搜一遍，把两路结果并起来；界面会如实说明用了哪几个词。
+      final pieces = splitPhrase(term0);
+      if (pieces.isNotEmpty) {
+        final merged = <String, List<Map<String, dynamic>>>{};
+        for (final p in pieces) {
+          final one = _collect([p, ...LocalConcepts.aliasesOf(p)], maxPer: maxPer);
+          for (final e in one.$1.entries) {
+            final bucket = merged.putIfAbsent(e.key, () => []);
+            for (final chunk in e.value) {
+              if (bucket.length >= maxPer) break;
+              if (bucket.any((x) => x['chunk_id'] == chunk['chunk_id'])) {
+                continue;
+              }
+              bucket.add(chunk);
+            }
+          }
+        }
+        if (merged.isNotEmpty) {
+          byWork = merged;
+          split = pieces;
+          terms = pieces;
+        }
+      }
     }
 
     final works = byWork.entries.toList()
@@ -142,9 +144,63 @@ class LocalTheme {
       'aliases': aliases,
       'found': picked.isNotEmpty,
       'scanned': scanned,
+      // 只有整词零命中、靠拆词才找到时才有这几项 —— 界面据此如实说明
+      // 「原文没有把整句写出来，下面是按这几个词分别找的」。
+      'terms': terms,
+      'split': split,
       'works': picked,
       'total': total,
     };
+  }
+
+  /// 把「A与B」「A·B」「A、B」「A＝B」这类组合式词条拆成片段（去重、去掉太短的和原词本身）。
+  ///
+  /// 分隔符里**故意不含「及」**：「普及」的第二个字就是「及」，拿它当分隔符会把
+  /// 「普及与提高」拆成「普」「提高」，反而丢掉一半。
+  static List<String> splitPhrase(String s) {
+    final out = <String>[];
+    for (final raw in s.split(RegExp(r'[与·、，,／/＝=]'))) {
+      final p = raw.trim();
+      if (p.length < 2 || p == s || out.contains(p)) continue;
+      out.add(p);
+    }
+    return out;
+  }
+
+  /// 按给定的词表扫一遍全库，返回（按著作分桶的命中，扫过的分片数）。
+  static (Map<String, List<Map<String, dynamic>>>, int) _collect(
+    List<String> terms, {
+    required int maxPer,
+  }) {
+    final byWork = <String, List<Map<String, dynamic>>>{};
+    var scanned = 0;
+    for (final c in OfflineContent.allChunksView) {
+      scanned++;
+      final text = _flat('${c['text'] ?? ''}');
+      if (text.isEmpty) continue;
+      final term = terms.firstWhere(
+        (t) => t.isNotEmpty && text.contains(t),
+        orElse: () => '',
+      );
+      if (term.isEmpty) continue;
+      final work = '${c['source'] ?? ''}'.trim();
+      if (work.isEmpty) continue;
+      final bucket = byWork[work] ??= <Map<String, dynamic>>[];
+      if (bucket.length >= maxPer) continue; // 这部书已经够了
+      final quote = sentenceWith(text, term);
+      if (quote.isEmpty) continue;
+      bucket.add({
+        'chunk_id': c['id'] ?? '',
+        'quote': quote,
+        'term': term,
+        'locator': {
+          'work': work,
+          'section': c['source_location'] ?? '',
+          'para': c['paragraph_id'] ?? '',
+        },
+      });
+    }
+    return (byWork, scanned);
   }
 
   // ------------------------------------------------------------ 按年代看（A1）

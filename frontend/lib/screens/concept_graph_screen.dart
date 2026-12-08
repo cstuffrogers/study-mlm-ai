@@ -745,6 +745,10 @@ Map<String, Offset> _layout(
   // 铺满后点距能到 110px（用户实报：辩证法 / 认识论 的点散得太开）。
   // 这里给放大设一个上限：放完还要保证最近的一对点不超过 maxSep。
   const maxSep = 56.0;
+  // 这个「别铺得太开」的上限只对**小图**有意义（筛选到某个分类只剩 5 个点时
+  // 铺满会把点距拉到 110px+）。全图 65 个点时，最近的原始点距本来就大于 56，
+  // 再套上限等于把整张图等比缩小一遍 —— 结果刚推开又压回去（D269 实测 35px）。
+  final smallGraph = n <= 12;
   var minRaw = double.infinity;
   for (var i = 0; i < n; i++) {
     for (var j = i + 1; j < n; j++) {
@@ -754,7 +758,7 @@ Map<String, Offset> _layout(
       if (d < minRaw) minRaw = d;
     }
   }
-  if (minRaw.isFinite && minRaw > 0 && minRaw * scale > maxSep) {
+  if (smallGraph && minRaw.isFinite && minRaw > 0 && minRaw * scale > maxSep) {
     scale = maxSep / minRaw;
   }
   final offX = (w - spanX * scale) / 2;
@@ -772,10 +776,16 @@ Map<String, Offset> _layout(
   // 同簇点距：比异簇小，但不至于挨在一起看不清。
   const inSep = 48.0;
   // 异簇点距：比同簇大一截，簇与簇才会分开。
-  const outSep = 86.0;
+  //
+  // 但「所有跨簇点对 ≥86」在节点变多时是几何上放不下的：65 个点每个都要
+  // 留出一圈 43px 的跨簇空隙，合计 377k px² > 画布 304k px²（390×780）。
+  // 所以按画布能容下的平均点距（六边形铺满 ≈ sqrt(面积/点数/0.866)）
+  // 给一个上限，下限保住 66（门禁要求跨簇 > 1.4×同簇 = 64.4），上限取平均点距本身。
+  final avgSep = math.sqrt(area / n / 0.866);
+  final outSep = math.min(86.0, math.max(70.0, avgSep));
   // 推开目标略大于阈值，留浮点安全余量。
   const inTarget = inSep + 0.5;
-  const outTarget = outSep + 0.5;
+  final outTarget = outSep + 0.5;
   // 夹进画布时留的边距：节点半径最大 10 + 标签一点余量。
   const edge = 14.0;
 

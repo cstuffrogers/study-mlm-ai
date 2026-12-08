@@ -65,8 +65,10 @@ void main() {
       expect(hits.map((h) => h['name']).toSet(), {'物质', '意识'});
     });
 
-    test('一条都对不上就返回空（世俗基础）', () {
-      expect(LocalConcepts.nodeConcepts('世俗基础'), isEmpty);
+    // D269 起《提纲》6 个真范畴都进了图谱，「世俗基础」能对上了；
+    // 换一条仍然对不上的命题式考点（这是设计：口号式考点不做成词条）。
+    test('一条都对不上就返回空（革命不是请客吃饭）', () {
+      expect(LocalConcepts.nodeConcepts('革命不是请客吃饭'), isEmpty);
     });
 
     test('返回的每个概念都真的在图谱里（不造概念）', () {
@@ -87,9 +89,9 @@ void main() {
         final hits = LocalConcepts.nodeConcepts('${n['name'] ?? ''}');
         if (hits.isNotEmpty) mapped++;
       }
-      // 实测 75 / 112；写死下界防回退（别名表被删/contains 逻辑被改成同现匹配
+      // 实测 87 / 112（D269 补了《提纲》6 个真范畴与 6 组别名）；写死下界防回退（别名表被删/contains 逻辑被改成同现匹配
       // 都会让这个数字掉下来）。
-      expect(mapped, greaterThanOrEqualTo(70));
+      expect(mapped, greaterThanOrEqualTo(84));
       expect(mapped, lessThanOrEqualTo(OfflineContent.allNodes.length));
     });
   });

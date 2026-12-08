@@ -61,6 +61,33 @@ void main() {
       expect(r['total'], 0);
     });
 
+    test('组合式词条整词零命中时拆词兜底（物质与意识）', () async {
+      // 知识点标题常写「A与B」，原文从来不这样连写。整词零命中时按 A、B 各搜一遍，
+      // 并把用了哪几个词如实交给界面（不能假装这些段落是同一句里并提的）。
+      final r = await LocalTheme.paragraphs('物质与意识');
+      expect(r['found'], true);
+      final split = (r['split'] as List).map((e) => '$e').toList();
+      expect(split, containsAll(<String>['物质', '意识']));
+      expect((r['works'] as List).length, greaterThanOrEqualTo(2));
+      for (final w in (r['works'] as List).cast<Map>()) {
+        expect((w['chunks'] as List).length,
+            lessThanOrEqualTo(LocalTheme.maxPerWork));
+      }
+    });
+
+    test('拆词兜底不吞掉真正的零命中', () async {
+      final r = await LocalTheme.paragraphs('量子纠缠zzz');
+      expect(r['found'], false);
+      expect((r['split'] as List?) ?? const [], isEmpty);
+    });
+
+    test('splitPhrase 只拆组合式写法，不拆单一名词', () {
+      expect(LocalTheme.splitPhrase('物质与意识'), ['物质', '意识']);
+      expect(LocalTheme.splitPhrase('普及与提高·两个标准'), ['普及', '提高', '两个标准']);
+      expect(LocalTheme.splitPhrase('实践'), isEmpty);
+      expect(LocalTheme.splitPhrase('革命不是请客吃饭'), isEmpty);
+    });
+
     test('空名字直接返回空结构', () async {
       final r = await LocalTheme.paragraphs('   ');
       expect(r['found'], false);
