@@ -191,41 +191,34 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('政治经济学分类：节点不再挤在一起', (tester) async {
-    await pumpGraph(tester);
-    await tapCategory(tester, '政治经济学');
+  // D276：分类视图从「抽查政经 / 科社」改成六个分类全量过一遍 ——
+  // 概念涨到 81 个后历史观有 21 个点（超过 smallGraph 的 20 点阈值，布局不再
+  // 收着铺），必须每个分类都验一次点距，不能让没测到的分类悄悄散开或挤住。
+  for (final label in const [
+    '唯物论',
+    '辩证法',
+    '认识论',
+    '历史观',
+    '政治经济学',
+    '科学社会主义',
+  ]) {
+    testWidgets('$label 分类：节点不挤在一起，也没散太开', (tester) async {
+      await pumpGraph(tester);
+      await tapCategory(tester, label);
 
-    final pos = _grabPos(tester);
-    expect(pos.length, greaterThanOrEqualTo(3),
-        reason: '政治经济学分类应有多个节点，实际 ${pos.length}');
+      final pos = _grabPos(tester);
+      expect(pos.length, greaterThanOrEqualTo(3),
+          reason: '$label 分类应有多个节点，实际 ${pos.length}');
 
-    final minD = _minPairDistance(pos);
-    expect(minD, greaterThanOrEqualTo(minSep),
-        reason: '政治经济学分类下最小节点间距 ${minD.toStringAsFixed(1)}px '
-            '< ${minSep}px，节点仍挤在一起。坐标：\n$pos');
-    expect(minD, lessThanOrEqualTo(maxSpread),
-        reason: '政治经济学分类下最小节点间距 ${minD.toStringAsFixed(1)}px '
-            '> ${maxSpread}px，为了铺满画布把点拉太开了。坐标：\n$pos');
-    _assertInside(pos, _grabCanvas(tester));
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('科学社会主义分类：节点不再挤在一起', (tester) async {
-    await pumpGraph(tester);
-    await tapCategory(tester, '科学社会主义');
-
-    final pos = _grabPos(tester);
-    expect(pos.length, greaterThanOrEqualTo(3),
-        reason: '科学社会主义分类应有多个节点，实际 ${pos.length}');
-
-    final minD = _minPairDistance(pos);
-    expect(minD, greaterThanOrEqualTo(minSep),
-        reason: '科学社会主义分类下最小节点间距 ${minD.toStringAsFixed(1)}px '
-            '< ${minSep}px，节点仍挤在一起。坐标：\n$pos');
-    expect(minD, lessThanOrEqualTo(maxSpread),
-        reason: '科学社会主义分类下最小节点间距 ${minD.toStringAsFixed(1)}px '
-            '> ${maxSpread}px，为了铺满画布把点拉太开了。坐标：\n$pos');
-    _assertInside(pos, _grabCanvas(tester));
-    expect(tester.takeException(), isNull);
-  });
+      final minD = _minPairDistance(pos);
+      expect(minD, greaterThanOrEqualTo(minSep),
+          reason: '$label 分类下最小节点间距 ${minD.toStringAsFixed(1)}px '
+              '< ${minSep}px，节点仍挤在一起。坐标：$pos');
+      expect(minD, lessThanOrEqualTo(maxSpread),
+          reason: '$label 分类下最小节点间距 ${minD.toStringAsFixed(1)}px '
+              '> ${maxSpread}px，为了铺满画布把点拉太开了。坐标：$pos');
+      _assertInside(pos, _grabCanvas(tester));
+      expect(tester.takeException(), isNull);
+    });
+  }
 }

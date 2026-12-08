@@ -887,6 +887,20 @@ class _GraphPainter extends CustomPainter {
   final String? focus;
   Size? canvasSize;
 
+  /// 这一帧实际画出来的标签（概念 id → 外框）。
+  ///
+  /// 放出这个字段是为了能被测试盯住：以前标签「放不下就不画」，节点上就
+  /// 只剩一个没字的圆点（用户实报：认识论视图里「思维的此岸性」看不到字，
+  /// 点一下才出来）。门禁 `d276_concept_label_visibility_test.dart` 现在
+  /// 直接断言「可见节点都有标签、长名字没被截」。
+  final Map<String, Rect> labelRects = {};
+
+  /// 折两行仍被省略号截掉的概念 id（正常应为空）。
+  final Set<String> labelClipped = {};
+
+  /// 四个方位都撞上、最终没画标签的概念 id（正常应为空或极少）。
+  final Set<String> labelHidden = {};
+
   _GraphPainter({
     required this.nodes,
     required this.edges,
@@ -939,7 +953,7 @@ class _GraphPainter extends CustomPainter {
 
     // 标签延后统一放（见下方 pending），这里只记下每个节点的落点与重要度
     final nameOf = {for (final n in nodes) '${n['id']}': '${n['name']}'};
-    final pending = <({String id, Offset at, bool dim, int rank})>[];
+    final pending = <({String id, Offset center, double r, bool dim, int rank})>[];
 
     for (final n in nodes) {
       final id = '${n['id']}';
@@ -1017,41 +1031,104 @@ class _GraphPainter extends CustomPainter {
       // 重要度：选中的一定画；邻居次之；再按连接数从多到少
       pending.add((
         id: id,
-        at: o + Offset(0, r + 4),
+        center: o,
+        r: r,
         dim: dim,
         rank: id == sel ? 1 << 20 : (near.contains(id) ? 1000 : 0) + (deg[id] ?? 0),
       ));
     }
 
     // 标签最后统一放：概念多的时候标签必然互相压住，全画出来就是一片糊。
-    // 按重要度依次放，放不下的这一档先不画（放大后自然会露出来），
-    // 节点本身一个都不少——点节点照样能看详情。
-    final occupied = <Rect>[];
+    // 但**不能**像以前那样「放不下就直接不画」—— 认识论视图里「思维的此岸性」
+    // 整条标签消失，节点上只剩一个没字的圆点，用户以为字被节点遮住了。
+    // 现在每个标签依次试四个方位（下 → 上 → 右 → 左），长名字允许折两行
+    // （「矛盾的普遍性和特殊性」一行 88px 放不下、折两行正好），四个方位都
+    // 撞上才放弃，退成「点节点看详情」。
+    final occupied = <Rect>[
+      // 先占住所有节点圆本身：标签不许压在别的点上。
+      for (final p in pending) Rect.fromCircle(center: p.center, radius: p.r),
+    ];
+    labelRects.clear();
+    labelClipped.clear();
+    labelHidden.clear();
     pending.sort((a, b) => b.rank.compareTo(a.rank));
-    for (final p in pending) {
-      final isSel = p.rank >= (1 << 20);
-      final tp = TextPainter(
+
+    TextPainter layoutLabel(String text,
+        {required bool isSel, required bool dim, required double fontSize}) {
+      return TextPainter(
         text: TextSpan(
-          text: nameOf[p.id] ?? '',
+          text: text,
           style: TextStyle(
-            fontSize: isSel ? 11.5 : 10,
+            fontSize: fontSize,
             fontWeight: isSel ? FontWeight.w800 : FontWeight.w600,
-            color: p.dim ? AppColors.ink400 : AppColors.ink900,
+            color: dim ? AppColors.ink400 : AppColors.ink900,
+            height: 1.15,
           ),
         ),
+        textAlign: TextAlign.center,
         textDirection: TextDirection.ltr,
-        maxLines: 1,
+        maxLines: 2,
         ellipsis: '…',
-      )..layout(maxWidth: 84);
-      final rect = Rect.fromLTWH(
-        p.at.dx - tp.width / 2,
-        p.at.dy,
-        tp.width,
-        tp.height,
-      );
-      if (occupied.any((r) => r.overlaps(rect.inflate(1.5)))) continue;
-      occupied.add(rect);
-      tp.paint(canvas, rect.topLeft);
+      )..layout(maxWidth: fontSize * 8.8);
+    }
+
+    // 两轮：第一轮正常字号只试上下左右，第二轮给还没放下的换小一号字体、
+    // 再补四个斜角。全图 81 个概念时第一轮会剩十几个放不下，第二轮基本能收完。
+    final placed = <String, TextPainter>{};
+    for (var pass = 0; pass < 2; pass++) {
+      for (final p in pending) {
+        if (placed.containsKey(p.id)) continue;
+        final isSel = p.rank >= (1 << 20);
+        final base = isSel ? 11.5 : 10.0;
+        final fontSize = pass == 0 ? base : base - 1.5;
+        final tp = layoutLabel(nameOf[p.id] ?? '',
+            isSel: isSel, dim: p.dim, fontSize: fontSize);
+        final w = tp.width;
+        final h = tp.height;
+        final c = p.center;
+        final r = p.r;
+        // 下 / 上 / 右 / 左 —— 节点自己那圈已经占住了，起点都从圆外算
+        final offsets = <Offset>[
+          Offset(c.dx - w / 2, c.dy + r + 4),
+          Offset(c.dx - w / 2, c.dy - r - 4 - h),
+          Offset(c.dx + r + 5, c.dy - h / 2),
+          Offset(c.dx - r - 5 - w, c.dy - h / 2),
+          // 第二轮补的斜角：四个方向都撞上时往对角线缩一点
+          if (pass > 0) ...[
+            Offset(c.dx + r * 0.7 + 2, c.dy + r * 0.7 + 2),
+            Offset(c.dx - w - r * 0.7 - 2, c.dy + r * 0.7 + 2),
+            Offset(c.dx + r * 0.7 + 2, c.dy - h - r * 0.7 - 2),
+            Offset(c.dx - w - r * 0.7 - 2, c.dy - h - r * 0.7 - 2),
+          ],
+        ];
+        Rect? chosen;
+        for (final at in offsets) {
+          final rect = Rect.fromLTWH(at.dx, at.dy, w, h);
+          // 画布外的不要（贴边的节点宁可换方位，也别把字切一半）
+          if (rect.left < 1 || rect.top < 1) continue;
+          if (rect.right > size.width - 1 || rect.bottom > size.height - 1) {
+            continue;
+          }
+          if (occupied.any((o) => o.overlaps(rect.inflate(1.5)))) continue;
+          chosen = rect;
+          break;
+        }
+        if (chosen == null) continue;
+        // 选中 / 邻居的标签优先级高，先占位（同一轮里按 rank 顺序已经在做）
+        occupied.add(chosen);
+        labelRects[p.id] = chosen;
+        if (tp.didExceedMaxLines) labelClipped.add(p.id);
+        placed[p.id] = tp;
+      }
+    }
+    for (final p in pending) {
+      final tp = placed[p.id];
+      if (tp == null) {
+        // 两轮八个方位都撞上：宁可留一个点（点开能看名字），也不画一片糊字。
+        labelHidden.add(p.id);
+        continue;
+      }
+      tp.paint(canvas, labelRects[p.id]!.topLeft);
     }
   }
 
