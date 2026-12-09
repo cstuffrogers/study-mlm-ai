@@ -29,6 +29,7 @@ class LlmConfig {
     this.interactiveTimeout = 30,
     this.maxTokens = 2048,
     this.disableThinking = true,
+    this.historyRounds = defaultHistoryRounds,
   });
 
   final String apiKey;
@@ -40,6 +41,19 @@ class LlmConfig {
   final double interactiveTimeout;
   final int maxTokens;
   final bool disableThinking;
+
+  /// 提问时随 prompt 交给在线模型的「此前对话轮数」。
+  ///
+  /// 0 = 不带历史（每条提问都当新问题）；默认 4：实测连续追问一般不超过
+  /// 三四个来回，4 轮足够消解「那它呢」「刚才那个」这类指代；再往前的旧话题
+  /// 对当前作答没有帮助，只会多花 token、变慢，还会把回答带偏。
+  final int historyRounds;
+
+  /// 默认加载轮次（与后端 `LLM_HISTORY_ROUNDS` 默认值一致）
+  static const int defaultHistoryRounds = 4;
+
+  /// 上限：再多就超出多数模型的性价比区间，也容易超出上下文长度
+  static const int maxHistoryRounds = 10;
 
   /// 三项齐全才认为可走真实模型
   bool get enabled =>
@@ -54,6 +68,7 @@ class LlmConfig {
         'LLM_TIMEOUT': _num(timeout),
         'LLM_INTERACTIVE_TIMEOUT': _num(interactiveTimeout),
         'LLM_MAX_TOKENS': '$maxTokens',
+        'LLM_HISTORY_ROUNDS': '$historyRounds',
         'LLM_DISABLE_THINKING': disableThinking ? '1' : '0',
       };
 
@@ -77,6 +92,9 @@ class LlmConfig {
       timeout: n('LLM_TIMEOUT', 60).toDouble(),
       interactiveTimeout: n('LLM_INTERACTIVE_TIMEOUT', 30).toDouble(),
       maxTokens: n('LLM_MAX_TOKENS', 2048).toInt().clamp(128, 8192),
+      historyRounds: n('LLM_HISTORY_ROUNDS', defaultHistoryRounds)
+          .toInt()
+          .clamp(0, maxHistoryRounds),
       disableThinking: const ['1', 'true', 'yes'].contains(flag),
     );
   }
@@ -335,6 +353,9 @@ class LlmConfigStore {
       'timeout': cfg.timeout,
       'interactive_timeout': cfg.interactiveTimeout,
       'max_tokens': cfg.maxTokens,
+      'history_rounds': cfg.historyRounds,
+      'history_rounds_default': LlmConfig.defaultHistoryRounds,
+      'history_rounds_max': LlmConfig.maxHistoryRounds,
       'disable_thinking': cfg.disableThinking,
       'mode': cfg.enabled ? 'cloud' : 'local',
       'mode_label': cfg.enabled ? '在线大模型' : '本机引擎',
@@ -401,6 +422,8 @@ class LlmConfigStore {
       ('timeout', 'LLM_TIMEOUT', 3.0, 180.0, false),
       ('interactive_timeout', 'LLM_INTERACTIVE_TIMEOUT', 3.0, 120.0, false),
       ('max_tokens', 'LLM_MAX_TOKENS', 128.0, 8192.0, true),
+      // 对话上下文轮数：0 合法（= 不带历史），上限 10（再多只会更慢更贵）
+      ('history_rounds', 'LLM_HISTORY_ROUNDS', 0.0, 10.0, true),
     ]) {
       if (!body.containsKey(spec.$1) || body[spec.$1] == null) continue;
       final raw = '${body[spec.$1]}'.trim();

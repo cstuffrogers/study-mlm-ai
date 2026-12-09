@@ -31,6 +31,8 @@ class _LlmConfigScreenState extends State<LlmConfigScreen> {
   Map<String, dynamic>? _status;
   Map<String, dynamic>? _test;
   bool _disableThinking = true;
+  /// 每次提问带给在线模型的「此前对话轮数」（0 = 不带历史）
+  int _historyRounds = LlmConfig.defaultHistoryRounds;
   bool _loading = true;
   bool _saving = false;
   bool _testing = false;
@@ -67,6 +69,15 @@ class _LlmConfigScreenState extends State<LlmConfigScreen> {
     return d == d.roundToDouble() ? '${d.toInt()}' : '$d';
   }
 
+  /// 历史轮数：缺字段就用默认 4，越界（旧版本写坏 / 手改存储）就夹回 0–10
+  static int _roundsOf(dynamic v) {
+    final n = v is num ? v.toInt() : int.tryParse('${v ?? ''}');
+    if (n == null) return LlmConfig.defaultHistoryRounds;
+    if (n < 0) return 0;
+    if (n > LlmConfig.maxHistoryRounds) return LlmConfig.maxHistoryRounds;
+    return n;
+  }
+
   Future<void> _load({bool fresh = true}) async {
     setState(() {
       _loading = true;
@@ -84,6 +95,7 @@ class _LlmConfigScreenState extends State<LlmConfigScreen> {
         _timeoutCtrl.text = _numText(data['timeout'], '60');
         _interactiveCtrl.text = _numText(data['interactive_timeout'], '30');
         _maxTokensCtrl.text = _numText(data['max_tokens'], '2048');
+        _historyRounds = _roundsOf(data['history_rounds']);
         _disableThinking = data['disable_thinking'] != false;
         _loading = false;
       });
@@ -120,6 +132,7 @@ class _LlmConfigScreenState extends State<LlmConfigScreen> {
         'timeout': _timeoutCtrl.text.trim(),
         'interactive_timeout': _interactiveCtrl.text.trim(),
         'max_tokens': _maxTokensCtrl.text.trim(),
+        'history_rounds': '$_historyRounds',
         'disable_thinking': _disableThinking,
       });
       if (!mounted) return;
@@ -244,6 +257,8 @@ class _LlmConfigScreenState extends State<LlmConfigScreen> {
                   const SizedBox(height: 14),
                   AnimatedEntrance(child: _presetCard(presets, labels)),
                   const SizedBox(height: 14),
+                  AnimatedEntrance(child: _contextCard()),
+                  const SizedBox(height: 14),
                   AnimatedEntrance(child: _formCard()),
                   const SizedBox(height: 14),
                   AnimatedEntrance(child: _actions()),
@@ -350,6 +365,70 @@ class _LlmConfigScreenState extends State<LlmConfigScreen> {
         ),
       ]),
     );
+  }
+
+  /// 对话上下文：每次提问带多少轮历史。
+  ///
+  /// 不塞进「高级参数」：这是唯一一条直接影响回答连贯性与花销的用户设置，
+  /// 默认 4 轮，默认值、上限、以及「多带更连贯也更贵」都得写在卡片上。
+  Widget _contextCard() {
+    const options = <int>[0, 2, 3, 4, 6, 8, 10];
+    return _card(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: const [
+          Icon(Icons.forum_outlined, size: 18, color: AppColors.gold),
+          SizedBox(width: 6),
+          Expanded(
+            child: Text('对话上下文（每次提问带几轮历史）',
+                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
+          ),
+        ]),
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final n in options)
+              ChoiceChip(
+                label: Text(n == 0 ? '不带历史' : '$n 轮'),
+                selected: _historyRounds == n,
+                onSelected: (_) => setState(() => _historyRounds = n),
+              ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Text(_historyHint(_historyRounds),
+            style: const TextStyle(
+                fontSize: 12.5, height: 1.5, fontWeight: FontWeight.w600)),
+        const SizedBox(height: 8),
+        const Text(
+          '它的作用是接住「那它呢」「刚才那个」这类不点名的追问——每次提问把这条会话里'
+          '最近几轮问答一并交给模型，模型才知道你在说哪一件事。',
+          style: TextStyle(fontSize: 12, height: 1.6, color: AppColors.ink500),
+        ),
+        const SizedBox(height: 6),
+        const Text(
+          '推荐 4 轮：连续的追问一般不会超过三四个来回，4 轮够用。调到 8 轮以上，'
+          '旧话题容易把回答带偏，每条提问的费用与耗时也跟着成倍增长；'
+          '设为 0 则每条提问都当新问题，最省 token。',
+          style: TextStyle(fontSize: 12, height: 1.6, color: AppColors.ink500),
+        ),
+        const SizedBox(height: 6),
+        const Text(
+          '两点如实说明：①本机引擎（没填密钥时）按当前问题检索原文作答，不读历史，'
+          '这个设置只对在线大模型生效；②历史里的旧回答不会被当成可引用原文，'
+          '模型仍要用本轮检索到的原文说话。',
+          style: TextStyle(fontSize: 12, height: 1.6, color: AppColors.ink400),
+        ),
+      ]),
+    );
+  }
+
+  String _historyHint(int n) {
+    if (n == 0) return '当前：不带历史——每条提问都当新问题，最省 token';
+    if (n <= 3) return '当前：$n 轮——省 token，适合单点提问';
+    if (n <= 6) return '当前：$n 轮——常规追问够用（推荐区间）';
+    return '当前：$n 轮——更连贯，但更慢、更贵，也更容易被旧话题带偏';
   }
 
   Widget _formCard() {

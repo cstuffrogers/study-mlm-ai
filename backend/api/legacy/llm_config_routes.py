@@ -27,6 +27,8 @@ class ConfigIn(BaseModel):
     timeout: int | float | None = None
     interactive_timeout: int | float | None = None
     max_tokens: int | float | None = None
+    # 每次提问随 prompt 带给模型的「此前对话轮数」（0 = 不带历史，默认 4，上限 10）
+    history_rounds: int | float | None = None
     # 推理型模型关闭思维链（默认开启，避免正文为空/超时）
     disable_thinking: bool | None = None
 

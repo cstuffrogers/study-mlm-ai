@@ -1871,12 +1871,24 @@ class LocalDialogue {
     List<Map<String, dynamic>> chunks,
     List<Map<String, dynamic>> concepts,
     String mode,
-    bool criticalReading,
-  ) {
+    bool criticalReading, {
+    List<Map<String, String>> history = const [],
+  }) {
     final b = StringBuffer()
       ..writeln('【模式】${_modeLabel[mode] ?? '对话'}${criticalReading ? ' + 批判性阅读' : ''}');
     if (content.trim().isNotEmpty) {
       b.writeln('【学习者的问题】${content.trim()}');
+    }
+    // 历史紧跟在问题后面：模型要先接住「那它呢」「刚才那个」这类指代，
+    // 再去看原文。声明它不是可引用原文——旧回答里的引文本轮必须重核，
+    // 不能因为上一轮引过就直接复用（引文红线）。
+    if (history.isNotEmpty) {
+      b.writeln('【此前的对话】（只用来理解指代、接上话题；其中的引文不是本轮可引用原文，'
+          '要用就必须从下面【可引用原文】里重新核对）');
+      for (final t in history) {
+        b.writeln('学习者：${t['user'] ?? ''}');
+        b.writeln('你（上一轮回答，已截断）：${t['assistant'] ?? ''}');
+      }
     }
     if (paragraphId.isNotEmpty) {
       b.writeln('【当前所在段落】${paragraphId.isEmpty ? '' : '（编号仅用于定位，不要在回答里写出来）'}');
@@ -1902,6 +1914,57 @@ class LocalDialogue {
     }
     return b.toString();
   }
+
+  /// 上一轮回答进 prompt 前截断：保留结论与第一个依据，够模型接住话题即可。
+  /// 不截的话 600 字长答乘 4 轮就把 token 吃掉大半，模型还容易整段复述旧话。
+  static const int _historyAnswerChars = 160;
+
+  /// 问题本身也设个上限：原文页全选后用「对话」提问时，一句提问能带上万字。
+  static const int _historyQuestionChars = 200;
+
+  /// 最近 [rounds] 轮问答（问题原文 + 上一轮回答摘要）。
+  ///
+  /// 取本机会话记录，而不是界面上的消息列表：界面「清空」只是清屏，
+  /// 会话本身还在，用户要的「上下文」是这条会话真实说过的话。
+  /// 只配对「用户提问 → AI 回答」，被拦截的一轮（role=blocked）不算回答，
+  /// 不拿系统回落文案当历史——那会把固定话术喂给模型。
+  static List<Map<String, String>> _historyTurns(
+      String dialogueId, int rounds) {
+    if (rounds <= 0) return const [];
+    // 只读尾部：rounds 轮最多 2*rounds 条，多取几条补被拦截打断的配对
+    final raw = messages(dialogueId, limit: rounds * 2 + 4);
+    final pairs = <Map<String, String>>[];
+    String? pending;
+    for (final m in raw) {
+      final role = '${m['role'] ?? ''}';
+      final text = '${m['content'] ?? ''}'.trim();
+      if (text.isEmpty) continue;
+      if (role == 'user') {
+        pending = _clipHistory(text, _historyQuestionChars);
+      } else if (role == 'ai' && pending != null) {
+        pairs.add({
+          'user': pending,
+          'assistant': _clipHistory(text, _historyAnswerChars),
+        });
+        pending = null;
+      }
+    }
+    if (pairs.length <= rounds) return pairs;
+    return pairs.sublist(pairs.length - rounds);
+  }
+
+  /// 历史压成一行并截断：多行正文会把 prompt 的段落结构搅乱。
+  static String _clipHistory(String text, int max) {
+    final one = text.replaceAll(_wsRe, ' ').trim();
+    if (one.length <= max) return one;
+    return '${one.substring(0, max)}……';
+  }
+
+  /// 只供门禁测试：本会话「最近 [rounds] 轮」进 prompt 后的实际文本。
+  @visibleForTesting
+  static String promptWithHistoryForTest(String dialogueId, int rounds) =>
+      _userPrompt('追问', '追问', '', const [], const [], 'chat', false,
+          history: _historyTurns(dialogueId, rounds));
 
   /// 模型偶尔仍会照抄内部编码，统一清掉，绝不进正文
   static String _stripCodes(String text) => text
@@ -2001,8 +2064,12 @@ class LocalDialogue {
     String? engineNote = cfg.enabled ? null : 'not-configured';
     if (cfg.enabled) {
       final system = systemPromptFor(mode, criticalReading);
+      // 历史只进在线模型的 prompt：本机引擎按当前问题检索原文作答，不读历史
+      // （配置页的说明就是这么写的，不能骗用户）。
+      final history = _historyTurns(dialogueId, cfg.historyRounds);
       final userPrompt = _userPrompt(
-          content, question, paragraphId, chunks, concepts, mode, criticalReading);
+          content, question, paragraphId, chunks, concepts, mode, criticalReading,
+          history: history);
       var llm = await LlmClient.chat(
         cfg,
         system: system,

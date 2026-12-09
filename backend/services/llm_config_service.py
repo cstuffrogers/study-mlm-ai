@@ -26,11 +26,13 @@ logger = logging.getLogger(__name__)
 _CONFIG_PATH = Path(__file__).resolve().parents[1] / ".llm_config.json"
 _KEYS = ("LLM_API_KEY", "LLM_BASE_URL", "LLM_MODEL", "LLM_MAX_CONCURRENT",
          "LLM_MAX_RETRIES", "LLM_TIMEOUT", "LLM_INTERACTIVE_TIMEOUT",
-         "LLM_MAX_TOKENS", "LLM_DISABLE_THINKING",
+         "LLM_MAX_TOKENS", "LLM_HISTORY_ROUNDS", "LLM_DISABLE_THINKING",
          "LLM_GRADE_MODEL", "LLM_GRADE_MAX_TOKENS")
 _DEFAULTS = {
     "LLM_BASE_URL": "https://dashscope.aliyuncs.com/compatible-mode/v1",
     "LLM_MODEL": "qwen-plus",
+    # 提问时带多少轮历史：默认 4（超过三四个来回对当前作答没帮助，只是多花 token）
+    "LLM_HISTORY_ROUNDS": "4",
     # 评分专用：结构化短输出，默认更小 max_tokens 省 token
     "LLM_GRADE_MAX_TOKENS": "1000",
 }
@@ -105,6 +107,8 @@ def current_status() -> dict:
         "timeout": _safe_float(eff.get("LLM_TIMEOUT"), 60.0),
         "interactive_timeout": _safe_float(eff.get("LLM_INTERACTIVE_TIMEOUT"), 30.0),
         "max_tokens": _safe_int(eff.get("LLM_MAX_TOKENS"), 2048),
+        # 对话上下文：每次提问随 prompt 带给模型的「此前对话轮数」（0 = 不带历史）
+        "history_rounds": _clamp(_safe_int(eff.get("LLM_HISTORY_ROUNDS"), 4), 0, 10),
         "disable_thinking": str(eff.get("LLM_DISABLE_THINKING", "1")).lower()
                             in ("1", "true", "yes"),
         # 评分专用配置（task="grade"）：评分用更轻量参数，未配置则回落主模型
@@ -124,6 +128,10 @@ def _safe_int(v: str | None, d: int) -> int:
         return int(float(v or d))
     except (TypeError, ValueError):
         return d
+
+
+def _clamp(v: int, lo: int, hi: int) -> int:
+    return max(lo, min(hi, v))
 
 
 def _safe_float(v: str | None, d: float) -> float:
@@ -172,6 +180,7 @@ def save(payload: dict) -> dict:
         ("timeout", "LLM_TIMEOUT", 3.0, 180.0),
         ("interactive_timeout", "LLM_INTERACTIVE_TIMEOUT", 3.0, 120.0),
         ("max_tokens", "LLM_MAX_TOKENS", 128, 8192),
+        ("history_rounds", "LLM_HISTORY_ROUNDS", 0, 10),
         ("grade_max_tokens", "LLM_GRADE_MAX_TOKENS", 128, 8192),
     ):
         if field in payload and payload[field] is not None:

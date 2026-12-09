@@ -25,6 +25,24 @@ logger = logging.getLogger(__name__)
 _PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
 _DEFAULT_YAML = os.path.join(_PROJECT_ROOT, "prompt_engineering.yaml")
 
+# 提问时带多少轮历史（与前端「对话上下文」设置同口径，默认 4，上限 10）。
+# 0 = 不带历史：deque(maxlen=0) 追加就丢弃，会话历史天然为空。
+DEFAULT_HISTORY_ROUNDS = 4
+MAX_HISTORY_ROUNDS = 10
+
+
+def _history_rounds() -> int:
+    """从运行时配置读 LLM_HISTORY_ROUNDS（越界夹回 0—10，读不出来用默认）。
+
+    每次构造 PromptRenderer 才读一次：会话历史是**每连接**的会话态，
+    所以「新建对话」时改成新值就生效，不需要重启后端。
+    """
+    try:
+        n = int(float(os.getenv("LLM_HISTORY_ROUNDS", "") or DEFAULT_HISTORY_ROUNDS))
+    except (TypeError, ValueError):
+        return DEFAULT_HISTORY_ROUNDS
+    return max(0, min(MAX_HISTORY_ROUNDS, n))
+
 
 # ============================================================
 # 数据模型（与原型一致，供 RAG 注入）
@@ -107,7 +125,7 @@ class PromptRenderer:
             "user_context": 200, "history": 1000, "response": 800, "buffer": 200,
         }
         self.max_total_tokens = 8000
-        self.session_history: deque = deque(maxlen=10)
+        self.session_history: deque = deque(maxlen=_history_rounds())
 
     def _render_template(self, template: str, variables: Dict[str, Any]) -> str:
         result = template
