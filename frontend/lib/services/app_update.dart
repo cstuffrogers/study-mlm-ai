@@ -29,6 +29,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../config/app_meta.dart';
+import 'lanzou_update.dart';
 
 /// 最新 Release 的摘要信息。
 class ReleaseInfo {
@@ -38,6 +39,8 @@ class ReleaseInfo {
     required this.apkUrl,
     required this.apkSize,
     required this.notes,
+    this.downloadPageUrl,
+    this.sourceLabel = 'GitHub',
   });
 
   /// 去掉前缀 v 的版本号，如 `1.3.7`。
@@ -51,8 +54,21 @@ class ReleaseInfo {
   /// Release 说明（正文），用于提示框里显示「更新了什么」。
   final String notes;
 
+  /// 需要浏览器去下的文件页（当前＝蓝奏云分享里的单个文件页）。
+  ///
+  /// 非空就表示**不走应用内下载**：蓝奏云最后一跳挂着阿里云 ESA 的 JS 反爬，
+  /// App 里硬算随时会被站点改版打断，交给浏览器过验证更稳（见 lanzou_update.dart）。
+  final String? downloadPageUrl;
+
+  /// 版本来源（给用户看的，别写内部代号）：“GitHub” / “蓝奏云”。
+  final String sourceLabel;
+
   /// 是否有可用的 APK 附件（没有就只提示、引导去网页）。
   bool get hasApk => apkUrl != null && apkUrl!.isNotEmpty;
+
+  /// 是否只能由浏览器下载（没有直链，但有下载页）。
+  bool get viaBrowser =>
+      !hasApk && downloadPageUrl != null && downloadPageUrl!.isNotEmpty;
 }
 
 /// 把 `1.3.7` / `1.3.7+18` / `v1.3.7` 归一成可比较的整数列表。
@@ -260,11 +276,35 @@ Future<bool> openDownloadPage() async {
   }
 }
 
+/// 打开「这个版本」的下载页：优先用 [ReleaseInfo.downloadPageUrl]（蓝奏云文件页），
+/// 没有才回退到 GitHub Releases。
+Future<bool> openReleasePage(ReleaseInfo info) async {
+  final page = info.downloadPageUrl;
+  if (page == null || page.isEmpty) return openDownloadPage();
+  try {
+    return await launchUrl(
+      Uri.parse(page),
+      mode: LaunchMode.externalApplication,
+    );
+  } catch (e) {
+    debugPrint('打开下载页失败：$e');
+    return false;
+  }
+}
+
 /// 是否值得显示「有新版本」：只有安卓、且能取到当前版本、且远端更新时才返回 true。
+///
+/// 查的顺序：**蓝奏云 → GitHub**。
+///  · 蓝奏云是国内直连，只要它给出了文件列表就以它为准（不再等 GitHub 十几秒超时）；
+///  · 蓝奏查不到（分享页改版 / 网络不通）时，才去查 GitHub Releases 的直链。
 Future<ReleaseInfo?> checkUpdate({http.Client? client}) async {
   if (kIsWeb || !Platform.isAndroid) return null;
   final local = await currentVersionName();
   if (local == null) return null;
+  final lanzou = await fetchLanzouRelease(client: client);
+  if (lanzou != null) {
+    return isNewerVersion(lanzou.version, local) ? lanzou : null;
+  }
   final latest = await fetchLatestRelease(client: client);
   if (latest == null) return null;
   if (!isNewerVersion(latest.version, local)) return null;

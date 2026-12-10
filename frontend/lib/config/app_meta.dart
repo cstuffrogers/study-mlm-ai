@@ -11,7 +11,7 @@ class AppMeta {
   static const appName = '唯物 · 马哲精读';
   static const productName = '正统马哲深度学习系统';
   static const tagline = '三路线 · 逐章精读 · AI 测试';
-  static const clientVersion = '1.7.15+103';
+  static const clientVersion = '1.7.16+104';
   static const serverVersion = '0.1.0-mvp';
   static const packageName = 'marxism_reader';
 
@@ -27,6 +27,14 @@ class AppMeta {
   /// 最新版本下载页（GitHub Releases）。关于页「下载最新安卓版」按钮指向这里。
   static const releasesUrl =
       'https://github.com/cstuffrogers/study-mlm-ai/releases/latest';
+
+  /// 国内下载通道：蓝奏云分享（文件夹「唯物马哲精读App」）+ 提取码。
+  ///
+  /// 为什么要有它：GitHub 在国内经常连不上，蓝奏云是国内直连。应用内「检查更新」
+  /// 先读这个文件夹的文件列表判断有没有新版（纯 JSON，不碰蓝奏最后的阿里云反爬），
+  /// 查到就用浏览器打开对应 APK 的下载页，由浏览器过验证、系统接管安装。
+  static const lanzouShareUrl = 'https://wwawm.lanzouv.com/b01jtlqgti';
+  static const lanzouSharePwd = 'i418';
 
   /// 作者 / 版权署名（与 LICENSE 的 `Copyright (c) 2026 xxmz contributors` 一致）。
   static const author = 'xxmz contributors';

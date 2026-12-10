@@ -48,7 +48,7 @@ class _UpdateDialogState extends State<_UpdateDialog> {
   /// 打开下载页并关掉本框。
   Future<void> _openPageAndClose() async {
     final nav = Navigator.of(context);
-    await openDownloadPage();
+    await openReleasePage(widget.info);
     if (!mounted) return;
     nav.pop();
   }
@@ -57,6 +57,17 @@ class _UpdateDialogState extends State<_UpdateDialog> {
     final b = widget.info.apkSize;
     if (b <= 0) return '';
     return ' · ${(b / 1024 / 1024).toStringAsFixed(1)} MB';
+  }
+
+  /// 正文：直链下载与「交给浏览器」两条路要说不同的话，不能一句糊过去。
+  String get _bodyText {
+    if (widget.info.viaBrowser) {
+      final src = widget.info.sourceLabel;
+      return '从$src下载最新安装包$_sizeText。点「去$src下载」会用浏览器打开该安装包的下载页，'
+          '下完安卓会问你要不要安装。覆盖升级，学习记录不受影响。';
+    }
+    return '从 ${widget.info.sourceLabel} 下载最新安装包$_sizeText。点「下载更新」会在**后台下载**，'
+        '期间可以继续用；下完再问你装不装。覆盖升级，学习记录不受影响。';
   }
 
   @override
@@ -72,9 +83,7 @@ class _UpdateDialogState extends State<_UpdateDialog> {
             mainAxisSize: MainAxisSize.min,
             children: [
               RichBold(
-                // 说清「装的是什么」：用户有权知道这是从 GitHub 直接下的包
-                '从 GitHub 下载最新安装包$_sizeText。点「下载更新」会在**后台下载**，'
-                '期间可以继续用；下完再问你装不装。覆盖升级，学习记录不受影响。',
+                _bodyText,
                 style: const TextStyle(fontSize: 13, height: 1.55),
               ),
               if (notes.isNotEmpty) ...[
@@ -99,15 +108,21 @@ class _UpdateDialogState extends State<_UpdateDialog> {
       ),
       actionsOverflowButtonSpacing: 6,
       actions: [
-        TextButton(
-          onPressed: _openPageAndClose,
-          child: const Text('去网页下载'),
-        ),
+        if (!widget.info.viaBrowser)
+          TextButton(
+            onPressed: _openPageAndClose,
+            child: const Text('去网页下载'),
+          ),
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
           child: const Text('稍后'),
         ),
-        if (widget.info.hasApk)
+        if (widget.info.viaBrowser)
+          FilledButton(
+            onPressed: _openPageAndClose,
+            child: Text('去${widget.info.sourceLabel}下载'),
+          )
+        else if (widget.info.hasApk)
           FilledButton(
             onPressed: _startBackgroundDownload,
             child: const Text('下载更新'),

@@ -59,7 +59,7 @@ class _AboutScreenState extends State<AboutScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(canSelfUpdate()
-            ? '已是最新版本（$local），或暂时连不上 GitHub'
+            ? '已是最新版本（$local），或暂时连不上下载站'
             : '当前版本 $local。自动更新只在安卓版提供，'
                 '其他平台请到下载页取最新安装包'),
         duration: const Duration(seconds: 4),
