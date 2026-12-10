@@ -1,6 +1,7 @@
 // 本机原著「分页阅读器」——把已入库的原著正文按行精确分页（不是无限长的一页），
 // 提供市面阅读器常见功能：翻页 / 目录跳转 / 页码跳转 / 字号缩放 / 复制 / 划线标色
-// / 标签 / 笔记 / 书签 / 进度记忆（下次自动跳到上次页面）/ 会话（选区五模式 AI 精读，含「对话」）。
+// / 标签 / 笔记 / 书签 / 进度记忆（下次自动跳到上次页面）/ 会话（选区五模式 AI 精读，含「对话」）
+// / 页内查找（D278，Word 式「搜索定位」：输入关键词 → 命中处染底 → 上一处/下一处跳着看）。
 //
 // 数据：GET /api/chunks/by_work/{work}（content_provider → book_chunks，内存）。
 // 分页：用 TextPainter 逐行测量，精确切到「填满可视区」的行，杜绝滚动与内容丢失。
@@ -122,6 +123,43 @@ class _Highlight {
 
   /// 悬停提示用的备注文本（笔记 / 标签二者之一）。
   String get memo => note.trim().isNotEmpty ? note.trim() : label.trim();
+}
+
+/// 一次「在本书中查找」命中：段落 + 段内字符区间（含头不含尾）。
+///
+/// D256 下线的是**全书 22,374 段**的离线检索资产（16.9 MB 拼正文 + 1.1 MB 定位表），
+/// 那是「跨著作猜关键词、再扫命中列表」。这里要的是 Word 那种「在**当前这本书**里
+/// 查找并跳过去」：语料就是已经加载进本页内存的 `_paragraphs`，不新增任何离线资产、
+/// 不走接口，也不动分页（命中只用 `TextStyle.backgroundColor` 染底，不占行高）。
+class ReaderFindHit {
+  final int para;
+  final int start;
+  final int end;
+  const ReaderFindHit(this.para, this.start, this.end);
+}
+
+/// 在已经加载到内存的段落里找关键词（D278）。
+///
+/// 返回按「段落升序 + 段内偏移升序」排好的命中，[max] 处封顶 —— 一本 16.6 万字的书
+/// 命中可能上千处，「下一处」永远按不完，并且每次换命中都要重建可见页，得不偿失。
+/// 拉丁文不区分大小写（中文本来没有大小写），与用户对「查找」的预期一致。
+@visibleForTesting
+List<ReaderFindHit> readerFindHits(List<String> paragraphs, String query,
+    {int max = 500}) {
+  final q = query.trim();
+  if (q.isEmpty || max <= 0) return const <ReaderFindHit>[];
+  final needle = q.toLowerCase();
+  final hits = <ReaderFindHit>[];
+  for (var p = 0; p < paragraphs.length; p++) {
+    final lower = paragraphs[p].toLowerCase();
+    var at = lower.indexOf(needle);
+    while (at >= 0) {
+      hits.add(ReaderFindHit(p, at, at + needle.length));
+      if (hits.length >= max) return hits;
+      at = lower.indexOf(needle, at + needle.length);
+    }
+  }
+  return hits;
 }
 
 const _kColors = <int>[
@@ -399,6 +437,26 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
   /// 这本书在学习路线里出现在哪几章（离线索引 work_sections.json）。
   List<Map<String, dynamic>> _routeRows = const [];
 
+  // ── 页内查找（D278，Word 式「搜索定位」）──
+  /// 查找条是否展开。展开时 AppBar 的**标题位**让给输入框。
+  ///
+  /// 为什么不用 `AppBar.bottom` 另起一行：AppBar 一变高，body 可视高度就变小，
+  /// `_buildDoc` 会按新尺寸重新分页 → 每页行数变少、页码全变（本页头部那条
+  /// 「底栏高度不许变」的坑）。查找条只挤进标题行，排版完全不动。
+  bool _findOpen = false;
+  final TextEditingController _findCtrl = TextEditingController();
+  final FocusNode _findFocus = FocusNode();
+  /// 参与比对的关键词（原文、已去首尾空白；空串 = 没在找）。
+  String _findQuery = '';
+  /// 全部命中，按「段落升序 + 段内偏移升序」。
+  List<ReaderFindHit> _findHits = const [];
+  /// 当前第几处命中（0 起；-1 = 关键词为空或无命中）。
+  int _findIndex = -1;
+  /// 输入防抖：每敲一个字都重建可见页的高亮会明显发涩，等一下再收集。
+  Timer? _findDebounce;
+  /// 单次查找的命中上限，见 [readerFindHits]。
+  static const int _findMaxHits = 500;
+
   // 键名取自登记处（local_store_keys.dart）：升级版本时键必须一字不变，
   // 否则老用户的书签/笔记/划线/阅读进度会「凭空消失」。
   String _k(String suffix) => widget.scopeKey.isEmpty
@@ -447,6 +505,10 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
       ttsStop();
     }
     _chatEntry?.remove();
+    _findDebounce?.cancel();
+    _findDebounce = null;
+    _findCtrl.dispose();
+    _findFocus.dispose();
     _pc?.dispose();
     _pageN.dispose();
     super.dispose();
@@ -531,6 +593,9 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
         _doc = null;
         _docSize = null;
         // 一次性：带上来的问题只发一次，之后翻页/重排都不再重复发
+        _findHits = const [];
+        _findIndex = -1;
+        _findQuery = '';
         _pendingAsk = widget.askText;
         _pendingAskMode = widget.askMode;
         _building = false;
@@ -1414,6 +1479,79 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
     }
   }
 
+  // ─────────────────── 查找（D278：搜索定位） ───────────────────
+
+  void _openFind() {
+    setState(() => _findOpen = true);
+    // 上次的关键词留着（再查一次不用重打），但整段选中，敲新词直接覆盖。
+    _findCtrl.selection = TextSelection(
+        baseOffset: 0, extentOffset: _findCtrl.text.length);
+    // 打开即可打字：别让用户打开再点一下输入框。
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _findFocus.requestFocus();
+    });
+  }
+
+  void _closeFind() {
+    _findDebounce?.cancel();
+    _findDebounce = null;
+    setState(() {
+      _findOpen = false;
+      _findQuery = '';
+      _findHits = const [];
+      _findIndex = -1;
+    });
+    _findFocus.unfocus();
+  }
+
+  void _onFindChanged(String raw) {
+    _findDebounce?.cancel();
+    _findDebounce = Timer(const Duration(milliseconds: 180), () {
+      if (mounted) _collectFind(raw);
+    });
+  }
+
+  /// 重新收集命中：有关键词就直接跳到第一处（Word 也是边打边跳）。
+  void _collectFind(String raw) {
+    final q = raw.trim();
+    if (q == _findQuery) return;
+    if (q.isEmpty) {
+      setState(() {
+        _findQuery = '';
+        _findHits = const [];
+        _findIndex = -1;
+      });
+      return;
+    }
+    final hits = readerFindHits(_paragraphs, q, max: _findMaxHits);
+    setState(() {
+      _findQuery = q;
+      _findHits = hits;
+      _findIndex = hits.isEmpty ? -1 : 0;
+    });
+    if (hits.length >= _findMaxHits) {
+      _snack('命中太多，只列到第 $_findMaxHits 处');
+    }
+    if (hits.isNotEmpty) _jumpFind(0, silent: true);
+  }
+
+  /// 跳到第 [i] 处命中（首尾循环）；[silent] 时不弹「已回到第一处」。
+  Future<void> _jumpFind(int i, {bool silent = false}) async {
+    if (_findHits.isEmpty) return;
+    final n = _findHits.length;
+    final idx = ((i % n) + n) % n;
+    final hit = _findHits[idx];
+    if (idx != _findIndex) setState(() => _findIndex = idx);
+    final page = _pageOfParaIn(_doc, hit.para);
+    if (page != null && page != _page) {
+      // 不借 `_focusPara`：那是「笔记定位」的锚点，查找只染色命中字，
+      // 不要顺手把整段涂成金色，否则两套定位语义混在一起。
+      await _goto(page);
+    }
+    if (!mounted) return;
+    if (!silent && idx == 0 && n > 1) _snack('已回到第一处（共 $n 处）');
+  }
+
   void _onSelectionChanged(SelectedContent? sel) {
     final t = (sel?.plainText ?? '').trim();
     if (t.isNotEmpty && t.length < 500) {
@@ -1445,14 +1583,20 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
       // 抬升，不依赖 Scaffold resize。
       resizeToAvoidBottomInset: false,
       appBar: AppBar(
-        title: InkWell(
+        title: _findOpen ? _findTitle() : InkWell(
           onTap: _openAboutSheet,
           borderRadius: BorderRadius.circular(8),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Flexible(
-                child: widget.scopeTitle.isEmpty
+          // 窄屏上 actions 会把标题这行挤到十几像素宽：LayoutBuilder 兜住
+          // （先丢掉提示图标，再让标题自己省略号），不许出现 Row 溢出。
+          child: LayoutBuilder(builder: (ctx, box) {
+            // 只剩十几像素时，连「15px 图标 + 4px 间隙」都塞不下，这时先藏图标；
+            // 正常宽度（哪怕窄到 70）都照旧显示。
+            final showHint = box.maxWidth >= 24;
+            return Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(
+                  child: widget.scopeTitle.isEmpty
                     ? Text(widget.title, maxLines: 1, overflow: TextOverflow.ellipsis)
                     : Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1472,12 +1616,24 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
               ),
               // 小提示图标：告诉用户标题可以点（不占 actions 的宽度，
               // AppBar 那一行已经有 6 个动作）。
-              const SizedBox(width: 4),
-              const Icon(Icons.info_outline, size: 15, color: AppColors.ink400),
-            ],
-          ),
+                if (showHint) ...[
+                  const SizedBox(width: 4),
+                  const Icon(Icons.info_outline, size: 15, color: AppColors.ink400),
+                ],
+              ],
+            );
+          }),
         ),
         actions: [
+          if (_findOpen) ..._findActions() else ...<Widget>[
+          // 查找：Word 式「在本书中查找并跳过去」（D278）。
+          if (_paragraphs.isNotEmpty)
+            IconButton(
+              tooltip: '在本书中查找',
+              visualDensity: VisualDensity.compact,
+              icon: const Icon(Icons.search_rounded),
+              onPressed: _openFind,
+            ),
           IconButton(
             tooltip: _night ? '白天模式' : '夜间阅读',
             icon: Icon(_night ? Icons.light_mode_outlined : Icons.dark_mode_outlined),
@@ -1521,6 +1677,7 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
             onPressed: _openChatOnly,
           ),
           const SizedBox(width: 4),
+          ],
         ],
       ),
       body: Stack(
@@ -1659,6 +1816,78 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
       ],
     );
   }
+
+  /// 查找态下的标题位：输入框 + 命中计数。
+  ///
+  /// 计数放在输入框右边而不是 actions 里：窄屏（320dp）动作位只剩三个图标位，
+  /// 再多一个「3/17」就会把标题位挤成零宽。
+  Widget _findTitle() {
+    final total = _findHits.length;
+    final label = _findQuery.isEmpty
+        ? ''
+        : total == 0
+            ? '无匹配'
+            : '${_findIndex >= 0 ? _findIndex + 1 : 1}/$total';
+    return Row(
+      children: [
+        Expanded(
+          child: MediaQuery.withClampedTextScaling(
+            maxScaleFactor: 1.2,
+            child: TextField(
+              controller: _findCtrl,
+              focusNode: _findFocus,
+              autofocus: true,
+              textInputAction: TextInputAction.search,
+              style: const TextStyle(fontSize: 15, color: AppColors.ink900),
+              cursorColor: AppColors.gold,
+              decoration: const InputDecoration(
+                isDense: true,
+                border: InputBorder.none,
+                isCollapsed: true,
+                hintText: '在本书中查找',
+                hintStyle: TextStyle(fontSize: 14, color: AppColors.ink400),
+              ),
+              onChanged: _onFindChanged,
+              onSubmitted: (v) {
+                _findDebounce?.cancel();
+                _findDebounce = null;
+                if (v.trim() != _findQuery) _collectFind(v);
+                _jumpFind(_findIndex + 1);
+              },
+            ),
+          ),
+        ),
+        if (label.isNotEmpty) ...[
+          const SizedBox(width: 6),
+          Text(label,
+              maxLines: 1,
+              style: const TextStyle(fontSize: 11.5, color: AppColors.ink500)),
+        ],
+      ],
+    );
+  }
+
+  /// 查找态下的动作位：上一处 / 下一处 / 关闭（窄屏也只占 3 个图标位）。
+  List<Widget> _findActions() => [
+        IconButton(
+          tooltip: '上一处（Shift+回车）',
+          visualDensity: VisualDensity.compact,
+          icon: const Icon(Icons.keyboard_arrow_up_rounded),
+          onPressed: _findHits.isEmpty ? null : () => _jumpFind(_findIndex - 1),
+        ),
+        IconButton(
+          tooltip: '下一处（回车）',
+          visualDensity: VisualDensity.compact,
+          icon: const Icon(Icons.keyboard_arrow_down_rounded),
+          onPressed: _findHits.isEmpty ? null : () => _jumpFind(_findIndex + 1),
+        ),
+        IconButton(
+          tooltip: '关闭查找',
+          visualDensity: VisualDensity.compact,
+          icon: const Icon(Icons.close_rounded),
+          onPressed: _closeFind,
+        ),
+      ];
 
   Widget _errorView() => Center(
     child: Column(
@@ -1857,6 +2086,15 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
         // 从笔记页点进来时定位到的那一段：加一层底色，否则用户已经翻到对的位置
         // 也不知道该看哪句。
         focusPara: _focusPara,
+        // 只把本页段落上的命中传下去：高亮要跟着页走，别的页不用管。
+        findHits: _findHits.isEmpty
+            ? const <ReaderFindHit>[]
+            : _findHits
+                .where((h) => doc.pages[i].paraIndexes.contains(h.para))
+                .toList(),
+        activeFind: (_findIndex >= 0 && _findIndex < _findHits.length)
+            ? _findHits[_findIndex]
+            : null,
         onCopy: _copyText,
         onAsk: _ask,
         onAnnotate: (para, s, e) => _editAnnotations(i, para, selStart: s, selEnd: e),
@@ -2319,6 +2557,11 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
 // ─────────────────────────── 单页渲染 ───────────────────────────
 
 class _AnnotatedPage extends StatelessWidget {
+  /// 查找命中底色：非当前处（淡）/ 当前处（重）。只用底色不占行高。
+  static const Color _findHitBg = Color(0x3DFFC940);
+  static const Color _findActiveBg = Color(0xA6FFB300);
+  static const Color _findActiveInk = Color(0xFF8A5B00);
+
   final int page;
   final ReaderPage item;
   final TextStyle style;
@@ -2327,8 +2570,12 @@ class _AnnotatedPage extends StatelessWidget {
   final Map<int, String> headings;
   final TextStyle? headingStyle;
   final List<_Highlight> highlights;
-  /// 需要标出来的段落下标（笔记 / 检索跳转定位用；null = 不标）。
+  /// 需要标出来的段落下标（笔记定位用；null = 不标）。
   final int? focusPara;
+  /// 本页段落上的查找命中（D278）；空 = 没在查找。
+  final List<ReaderFindHit> findHits;
+  /// 当前那一处命中（染重一点 + 下划线）；不属于本页时为 null。
+  final ReaderFindHit? activeFind;
   final Future<void> Function(String) onCopy;
   final void Function(String text, String mode) onAsk;
   final void Function(int para, int start, int end) onAnnotate;
@@ -2336,7 +2583,7 @@ class _AnnotatedPage extends StatelessWidget {
   final void Function(_Highlight h) onEditHighlight;
   final void Function(_Highlight h) onDeleteHighlight;
 
-  const _AnnotatedPage({required this.page, required this.item, required this.style, required this.padding, this.headings = const {}, this.headingStyle, required this.highlights, this.focusPara, required this.onCopy, required this.onAsk, required this.onAnnotate, required this.onSelectionChanged, required this.onEditHighlight, required this.onDeleteHighlight});
+  const _AnnotatedPage({required this.page, required this.item, required this.style, required this.padding, this.headings = const {}, this.headingStyle, required this.highlights, this.focusPara, this.findHits = const <ReaderFindHit>[], this.activeFind, required this.onCopy, required this.onAsk, required this.onAnnotate, required this.onSelectionChanged, required this.onEditHighlight, required this.onDeleteHighlight});
 
   int _paraForBlock(String block, List<int> paraIndexes, int order) {
     // 每页的 block 顺序大致对应 paraIndexes 顺序；用长度匹配更稳
@@ -2353,13 +2600,21 @@ class _AnnotatedPage extends StatelessWidget {
       if (p == null) continue;
       hlByPara.putIfAbsent(p, () => []).add(h);
     }
+    final findByPara = <int, List<ReaderFindHit>>{};
+    for (final f in findHits) {
+      findByPara.putIfAbsent(f.para, () => []).add(f);
+    }
     final children = <Widget>[];
     for (var k = 0; k < blocks.length; k++) {
       final block = blocks[k];
       final paraIdx = _paraForBlock(block, item.paraIndexes, k);
       final hls = hlByPara[paraIdx] ?? const <_Highlight>[];
-      // 段落内含标注时，用可直接选中文字的 Text.rich 逐段渲染（黄底 + 下划线 + 悬停备注）
-      final Widget body = hls.isEmpty ? Text(block, style: style) : _richPara(block, paraIdx, hls);
+      final finds = findByPara[paraIdx] ?? const <ReaderFindHit>[];
+      // 段落内含标注 / 查找命中时，用可直接选中文字的 Text.rich 逐段渲染
+      // （标注：黄底 + 下划线 + 悬停备注；命中：只染底，不占行高）
+      final Widget body = (hls.isEmpty && finds.isEmpty)
+          ? Text(block, style: style)
+          : _markedPara(block, hls, finds, activeFind);
       // 定位高亮只用底色（不加 padding / border）：分页是按纯文本测量的，
       // 任何会改变段落内框尺寸的装饰都会让最后一页多出几行被裁掉。
       final isFocus = focusPara != null && paraIdx == focusPara;
@@ -2417,8 +2672,15 @@ class _AnnotatedPage extends StatelessWidget {
     );
   }
 
-  /// 把段落按高亮区间切片，被标注的片段：淡黄底色 + 下划线，悬停浮出备注并可直接修改/删除。
-  Widget _richPara(String block, int paraIdx, List<_Highlight> hls) {
+  /// 把段落按「标注区间 + 查找命中区间」切片渲染。
+  ///
+  /// 标注片段：淡色底 + 下划线 + 悬停浮出备注，可直接修改/删除（原有交互）。
+  /// 查找命中：只用 `TextStyle.backgroundColor` 染底，当前那处再加一道下划线。
+  /// 这里**绝不能**加内边距 / 边框 / 改字重字号 —— 分页是按纯文本量的，
+  /// 任何改变内框尺寸的装饰都会让页面多出或少掉一行（阅读器红线）。
+  /// 两套区间重叠时标注优先：用户自己划的那条是意图，查找只是指路。
+  Widget _markedPara(String block, List<_Highlight> hls, List<ReaderFindHit> finds,
+      ReaderFindHit? active) {
     // 构造互不重叠的可渲染区间（后建覆盖前者）
     final hs = [...hls]..sort((a, b) => a.start.compareTo(b.start));
     final spans = <InlineSpan>[];
@@ -2429,7 +2691,7 @@ class _AnnotatedPage extends StatelessWidget {
       if (e <= cursor) continue;
       final start = s < cursor ? cursor : s;
       if (start > cursor) {
-        spans.add(TextSpan(text: block.substring(cursor, start)));
+        spans.addAll(_findSpans(block, cursor, start, finds, active));
       }
       final seg = block.substring(start, e);
       final bg = Color(h.color == 0 ? 0xFFFFF3B0 : h.color).withValues(alpha: 0.42);
@@ -2454,9 +2716,44 @@ class _AnnotatedPage extends StatelessWidget {
       cursor = e;
     }
     if (cursor < block.length) {
-      spans.add(TextSpan(text: block.substring(cursor)));
+      spans.addAll(_findSpans(block, cursor, block.length, finds, active));
     }
     return Text.rich(TextSpan(style: style, children: spans));
+  }
+
+  /// 把 [from]–[to] 这一段里被查找命中的片段切成「染底片段 + 普通片段」。
+  /// 只加 `backgroundColor` / 下划线，两者都不参与排版测量。
+  List<InlineSpan> _findSpans(String block, int from, int to,
+      List<ReaderFindHit> finds, ReaderFindHit? active) {
+    final out = <InlineSpan>[];
+    var cursor = from;
+    for (final f in finds) {
+      final s = f.start.clamp(from, to);
+      final e = f.end.clamp(s, to);
+      if (e <= cursor) continue;
+      final start = s < cursor ? cursor : s;
+      if (start > cursor) {
+        out.add(TextSpan(text: block.substring(cursor, start)));
+      }
+      final isActive = active != null &&
+          active.para == f.para &&
+          active.start == f.start &&
+          active.end == f.end;
+      out.add(TextSpan(
+        text: block.substring(start, e),
+        style: TextStyle(
+          backgroundColor: isActive ? _findActiveBg : _findHitBg,
+          decoration: isActive ? TextDecoration.underline : null,
+          decorationColor: _findActiveInk,
+          decorationThickness: 2,
+        ),
+      ));
+      cursor = e;
+    }
+    if (cursor < to) {
+      out.add(TextSpan(text: block.substring(cursor, to)));
+    }
+    return out;
   }
 
   /// 「这一段在讲哪个概念」：按概念名 + 原文别名在正文里真出现来匹配，
