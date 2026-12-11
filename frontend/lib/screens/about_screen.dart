@@ -37,7 +37,11 @@ class _AboutScreenState extends State<AboutScreen> {
   /// 「已是最新版本」，不能点了没动静（那和死按钮没区别）。
   bool _checking = false;
 
-  static const String _quarkUrl = 'https://pan.quark.cn/s/59a64caedef1?pwd=1Gyh';
+  /// 网盘下载地址（D280）：GitHub 在国内常连不上，这里给蓝奏云分享页。
+  /// 地址与提取码都从 [AppMeta] 取，与应用内「检查更新」用的是同一份，
+  /// 换分享时只改一处，不会出现「关于页写的旧链接、更新却查新链接」。
+  static const String _panUrl = AppMeta.lanzouShareUrl;
+  static const String _panPwd = AppMeta.lanzouSharePwd;
 
   Future<void> _checkUpdateManual() async {
     if (_checking) return;
@@ -88,12 +92,16 @@ class _AboutScreenState extends State<AboutScreen> {
     );
   }
 
-  void _openQuark() => openExternal(_quarkUrl);
+  void _openPan() {
+    if (!AppMeta.isValidUrl(_panUrl)) return;
+    openExternal(_panUrl);
+  }
 
-  void _copyQuark(BuildContext context) {
-    Clipboard.setData(ClipboardData(text: _quarkUrl));
+  /// 复制「链接 + 提取码」两行：只复制链接的话，用户到浏览器里还得回头找密码。
+  void _copyPan(BuildContext context) {
+    Clipboard.setData(ClipboardData(text: '$_panUrl\n提取码：$_panPwd'));
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('已复制网盘链接'), duration: Duration(seconds: 1)),
+      const SnackBar(content: Text('已复制网盘链接与提取码'), duration: Duration(seconds: 1)),
     );
   }
 
@@ -349,11 +357,12 @@ class _AboutScreenState extends State<AboutScreen> {
                     constraints: const BoxConstraints(),
                     padding: EdgeInsets.zero,
                   )),
-              _row('网盘下载', _quarkUrl.replaceFirst('https://', ''),
+              _row('网盘下载（蓝奏云）',
+                  '${_panUrl.replaceFirst('https://', '')}\n（提取码 $_panPwd）',
                   trailing: IconButton(
-                    tooltip: '复制网盘链接',
+                    tooltip: '复制网盘链接与提取码',
                     icon: const Icon(Icons.copy_all_outlined, size: 18, color: AppColors.brand),
-                    onPressed: () => _copyQuark(context),
+                    onPressed: () => _copyPan(context),
                     constraints: const BoxConstraints(),
                     padding: EdgeInsets.zero,
                   )),
@@ -386,9 +395,9 @@ class _AboutScreenState extends State<AboutScreen> {
                   label: const Text('去下载页'),
                 ),
                 OutlinedButton.icon(
-                  onPressed: _openQuark,
+                  onPressed: _openPan,
                   icon: const Icon(Icons.cloud_download_outlined, size: 18),
-                  label: const Text('打开网盘'),
+                  label: const Text('打开网盘（蓝奏云）'),
                 ),
                 OutlinedButton.icon(
                   onPressed: hasGithub ? () => _openGithub(context) : null,

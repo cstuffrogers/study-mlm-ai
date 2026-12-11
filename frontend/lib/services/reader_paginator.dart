@@ -33,6 +33,15 @@ class _Line {
 }
 
 class ReaderPaginator {
+  /// 段落文本的「页面上真正渲染的那串字」：去换行、去首尾空白。
+  ///
+  /// 分页、查找、标注三处必须用同一个口径。分页是去掉 `\n` 再测量的，页面上
+  /// 渲染的也是去掉换行后的文字；查找若按原始段落（段落里可能带 `\n`）算下标，
+  /// 每遇到一个换行就比页面上的真实位置多一位 —— 染底落到别的字上，跨页之后
+  /// 直接落空（用户实报「显示命中 22 处，跳到那页却没有这个词」）。
+  static String displayText(String paragraph) =>
+      paragraph.replaceAll('\r', '').replaceAll('\n', '').trim();
+
   static const double paraGap = 12; // 段间距（分页与渲染必须一致）
   static const double cushion = 16; // 底部安全余量
   // 渲染时每个段落块外层 Container 的左右/上下内边距；分页测量必须扣除，
@@ -93,7 +102,7 @@ class ReaderPaginator {
     }
 
     for (var i = 0; i < paragraphs.length; i++) {
-      final text = paragraphs[i].replaceAll('\r', '').replaceAll('\n', '').trim();
+      final text = displayText(paragraphs[i]);
       if (text.isEmpty) continue;
       final headText = (headings[i] ?? '').trim();
       // 标题高度只在本段的**第一块**上算一次：段落跨页时后半段不再留标题位。
@@ -159,6 +168,41 @@ class ReaderPaginator {
       }
     }
     return ReaderDoc(pages, toc);
+  }
+
+  /// 每页里各段在「整段渲染文字」中的起点：`pages[i] -> {段落下标: 起点}`。
+  ///
+  /// 一段太长会跨页，页面上那一截是整段的**后半部分**；而查找命中的下标是
+  /// 整段坐标。没有这张表，命中只能被当成页内坐标：染色整体前移，落在页尾的
+  /// 那些直接超出本截长度、整段落空（用户实报的「命中数对不上」）。
+  static List<Map<int, int>> pieceStarts(ReaderDoc doc) {
+    final out = <Map<int, int>>[];
+    final consumed = <int, int>{}; // 段落下标 -> 前面各页已经渲染掉的字数
+    for (final page in doc.pages) {
+      final blocks = page.text.split('\n\n');
+      final m = <int, int>{};
+      final n = blocks.length < page.paraIndexes.length
+          ? blocks.length
+          : page.paraIndexes.length;
+      for (var k = 0; k < n; k++) {
+        final p = page.paraIndexes[k];
+        final start = consumed[p] ?? 0;
+        m[p] = start;
+        consumed[p] = start + blocks[k].length;
+      }
+      out.add(m);
+    }
+    return out;
+  }
+
+  /// 第 [page] 页里第 [para] 段那一截的字数（用于判断命中落在哪一页）。
+  static int pieceLength(ReaderDoc doc, int page, int para) {
+    if (page < 0 || page >= doc.pages.length) return 0;
+    final pg = doc.pages[page];
+    final k = pg.paraIndexes.indexOf(para);
+    if (k < 0) return 0;
+    final blocks = pg.text.split('\n\n');
+    return k < blocks.length ? blocks[k].length : 0;
   }
 
   /// 把一段无换行文本按给定宽度切成若干「行」，并给出每行真实高度。

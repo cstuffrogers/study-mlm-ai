@@ -22,6 +22,11 @@ void main() {
     expect(AppMeta.releasesUrl, startsWith(AppMeta.githubUrl));
     expect(AppMeta.releasesUrl, contains('/releases'));
     expect(AppMeta.isValidUrl(AppMeta.releasesUrl), isTrue);
+    // D280：网盘通道换成蓝奏云分享页。地址必须能直接打开、提取码不能空，
+    // 否则「打开网盘」是死按钮、用户到浏览器还得回头找密码。
+    expect(AppMeta.isValidUrl(AppMeta.lanzouShareUrl), isTrue);
+    expect(AppMeta.lanzouShareUrl, contains('lanzou'));
+    expect(AppMeta.lanzouSharePwd.trim(), isNotEmpty);
     // 署名与 LICENSE 一致
     expect(AppMeta.author, 'xxmz contributors');
     expect(AppMeta.licenseName, 'CC BY-NC 4.0');
@@ -71,6 +76,17 @@ void main() {
     final dlBtn = find.widgetWithText(OutlinedButton, '去下载页');
     expect(dlBtn, findsOneWidget);
     expect(tester.widget<OutlinedButton>(dlBtn).onPressed, isNotNull);
+    // D280：网盘入口换成蓝奏云分享页（GitHub 国内常连不上），地址与提取码
+    // 必须与 AppMeta 里「检查更新」用的是同一份，换分享时不会只改一边。
+    expect(find.text('网盘下载（蓝奏云）'), findsOneWidget);
+    expect(find.textContaining(AppMeta.lanzouShareUrl.replaceFirst('https://', '')),
+        findsWidgets);
+    expect(find.textContaining('提取码 ${AppMeta.lanzouSharePwd}'), findsWidgets);
+    final panBtn = find.widgetWithText(OutlinedButton, '打开网盘（蓝奏云）');
+    expect(panBtn, findsOneWidget);
+    expect(tester.widget<OutlinedButton>(panBtn).onPressed, isNotNull);
+    // 夸克网盘那条通道已下线：界面上不许再出现它的链接
+    expect(find.textContaining('quark.cn'), findsNothing);
     // 地址不可在客户端改（不接受「自定义地址」入口），但使用说明必须有
     expect(find.text('自定义地址'), findsNothing);
     expect(find.text('查看软件使用说明'), findsOneWidget);

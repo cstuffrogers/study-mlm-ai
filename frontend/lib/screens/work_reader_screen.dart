@@ -162,6 +162,50 @@ List<ReaderFindHit> readerFindHits(List<String> paragraphs, String query,
   return hits;
 }
 
+/// 段落文字按「页面口径」归一（去换行 / 首尾空白）后再查。
+///
+/// 查找的字符下标要落进**渲染出来的那段字**里，否则每遇到一个换行就错一位。
+/// 见 [ReaderPaginator.displayText]。
+@visibleForTesting
+List<String> readerFindTexts(List<String> paragraphs) =>
+    paragraphs.map(ReaderPaginator.displayText).toList(growable: false);
+
+/// 命中所在的页（D280 修正）。
+///
+/// 不能用 `_pageOfParaIn`：那是「这一段**开头**在哪一页」。一段跨好几百字是常事，
+/// 命中在第 3 页、段首却在第 1 页，于是「跳到命中」跳到第 1 页，那页压根没有词 ——
+/// 用户看到的就是「说有 22 处，跳过去只有 10 几处」。这里按整段坐标找到这一截
+/// 真正所在的页，[starts] 见 [ReaderPaginator.pieceStarts]。
+@visibleForTesting
+int? readerFindHitPage(ReaderDoc doc, List<Map<int, int>> starts, int para, int offset) {
+  if (doc.pages.isEmpty || para < 0) return null;
+  int? last;
+  for (var i = 0; i < doc.pages.length; i++) {
+    final base = i < starts.length ? starts[i][para] : null;
+    if (base == null) continue;
+    last = i;
+    if (offset < base + ReaderPaginator.pieceLength(doc, i, para)) return i;
+  }
+  return last;
+}
+
+/// 把「整段坐标」的命中换算成「本页那一截」的坐标（含头不含尾）。
+///
+/// 整段跨页时页面上渲染的只是后半截：下标要减掉本截起点才是页内位置。
+/// 不在本页这一截里的命中直接丢掉（它属于别的页，交给那页去染）。
+@visibleForTesting
+List<(int, int)> readerFindRangesInBlock(
+    String block, List<ReaderFindHit> finds, int base) {
+  final out = <(int, int)>[];
+  for (final f in finds) {
+    final s = (f.start - base).clamp(0, block.length);
+    final e = (f.end - base).clamp(0, block.length);
+    if (e <= s) continue;
+    out.add((s, e));
+  }
+  return out;
+}
+
 const _kColors = <int>[
   0xFFFFE08A, // 黄
   0xFFB9E6A8, // 绿
@@ -456,6 +500,12 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
   Timer? _findDebounce;
   /// 单次查找的命中上限，见 [readerFindHits]。
   static const int _findMaxHits = 500;
+  /// 「页面口径」的段落文字（去换行，见 [readerFindTexts]）。查找必须在它上面算下标，
+  /// 否则高位里的 `\n` 会让下标整体偏后。
+  List<String> _findTexts = const [];
+  /// 每页里各段在整段文字中的起点（见 [ReaderPaginator.pieceStarts]）：
+  /// 跳转要用它找到命中真正在哪一页，渲染要用它把整段坐标换算成页内坐标。
+  List<Map<int, int>> _pieceStarts = const [];
 
   // 键名取自登记处（local_store_keys.dart）：升级版本时键必须一字不变，
   // 否则老用户的书签/笔记/划线/阅读进度会「凭空消失」。
@@ -558,6 +608,7 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
           readerChunksFrom(chunks), widget.scopeChapters,
           firstId: widget.scopeFirstId, lastId: widget.scopeLastId);
       final list = <String>[];
+      final texts = <String>[];
       final ids = <String>[];
       final heads = <int, String>{};
       var lastSection = '';
@@ -570,6 +621,7 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
         }
         if (sec.isNotEmpty) lastSection = sec;
         list.add(t);
+        texts.add(ReaderPaginator.displayText(t));
         ids.add('${c['id'] ?? ''}');
       }
       await _loadPrefs();
@@ -586,6 +638,8 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
       if (!mounted) return;
       setState(() {
         _paragraphs = list;
+        _findTexts = texts;
+        _pieceStarts = const [];
         _chunkIds = ids;
         _headings = heads;
         _focusPara = focusPara;
@@ -791,6 +845,7 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
     if (!mounted) return;
     setState(() {
       _doc = doc;
+      _pieceStarts = ReaderPaginator.pieceStarts(doc);
       _docSize = size;
       _docScaler = scaler;
       _docStyle = style;
@@ -868,6 +923,7 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
     setState(() {
       _fontSize = next;
       _doc = null;
+      _pieceStarts = const [];
       _docSize = null;
       _lastValidSize = null;
       _building = false;
@@ -1523,7 +1579,7 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
       });
       return;
     }
-    final hits = readerFindHits(_paragraphs, q, max: _findMaxHits);
+    final hits = readerFindHits(_findTexts, q, max: _findMaxHits);
     setState(() {
       _findQuery = q;
       _findHits = hits;
@@ -1542,7 +1598,11 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
     final idx = ((i % n) + n) % n;
     final hit = _findHits[idx];
     if (idx != _findIndex) setState(() => _findIndex = idx);
-    final page = _pageOfParaIn(_doc, hit.para);
+    final doc = _doc;
+    final page = doc == null
+        ? null
+        : (readerFindHitPage(doc, _pieceStarts, hit.para, hit.start) ??
+            _pageOfParaIn(doc, hit.para));
     if (page != null && page != _page) {
       // 不借 `_focusPara`：那是「笔记定位」的锚点，查找只染色命中字，
       // 不要顺手把整段涂成金色，否则两套定位语义混在一起。
@@ -2095,6 +2155,8 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
         activeFind: (_findIndex >= 0 && _findIndex < _findHits.length)
             ? _findHits[_findIndex]
             : null,
+        // 本页里各段在整段文字中的起点：查找命中要减掉它才是页内位置。
+        pieceStarts: i < _pieceStarts.length ? _pieceStarts[i] : const {},
         onCopy: _copyText,
         onAsk: _ask,
         onAnnotate: (para, s, e) => _editAnnotations(i, para, selStart: s, selEnd: e),
@@ -2576,6 +2638,8 @@ class _AnnotatedPage extends StatelessWidget {
   final List<ReaderFindHit> findHits;
   /// 当前那一处命中（染重一点 + 下划线）；不属于本页时为 null。
   final ReaderFindHit? activeFind;
+  /// 本页各段在整段文字中的起点（见 [ReaderPaginator.pieceStarts]）。
+  final Map<int, int> pieceStarts;
   final Future<void> Function(String) onCopy;
   final void Function(String text, String mode) onAsk;
   final void Function(int para, int start, int end) onAnnotate;
@@ -2583,7 +2647,7 @@ class _AnnotatedPage extends StatelessWidget {
   final void Function(_Highlight h) onEditHighlight;
   final void Function(_Highlight h) onDeleteHighlight;
 
-  const _AnnotatedPage({required this.page, required this.item, required this.style, required this.padding, this.headings = const {}, this.headingStyle, required this.highlights, this.focusPara, this.findHits = const <ReaderFindHit>[], this.activeFind, required this.onCopy, required this.onAsk, required this.onAnnotate, required this.onSelectionChanged, required this.onEditHighlight, required this.onDeleteHighlight});
+  const _AnnotatedPage({required this.page, required this.item, required this.style, required this.padding, this.headings = const {}, this.headingStyle, required this.highlights, this.focusPara, this.findHits = const <ReaderFindHit>[], this.activeFind, this.pieceStarts = const <int, int>{}, required this.onCopy, required this.onAsk, required this.onAnnotate, required this.onSelectionChanged, required this.onEditHighlight, required this.onDeleteHighlight});
 
   int _paraForBlock(String block, List<int> paraIndexes, int order) {
     // 每页的 block 顺序大致对应 paraIndexes 顺序；用长度匹配更稳
@@ -2592,7 +2656,9 @@ class _AnnotatedPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final blocks = item.text.split('\n\n').where((b) => b.trim().isNotEmpty).toList();
+    // 不先过滤空块：过滤会让 `k` 与 `paraIndexes` 错位，整页标注/命中都挂到
+    // 别的段落上。空块在下面循环里跳过（下标照旧前进）。
+    final blocks = item.text.split('\n\n');
     final hlByPara = <int, List<_Highlight>>{};
     for (final h in highlights) {
       // 没有段落锚点的旧数据不画：宁可少一条底色，也不能画到别的段落上误导人。
@@ -2604,17 +2670,26 @@ class _AnnotatedPage extends StatelessWidget {
     for (final f in findHits) {
       findByPara.putIfAbsent(f.para, () => []).add(f);
     }
-    final children = <Widget>[];
+    // 先挑出真正要渲染的块（空块跳过但保留下标），段间距只加在块之间，
+    // 末尾多出来的 12px 会让「精确装下」的页面溢出。
+    final visible = <(int, String)>[];
     for (var k = 0; k < blocks.length; k++) {
       final block = blocks[k];
-      final paraIdx = _paraForBlock(block, item.paraIndexes, k);
+      if (block.trim().isEmpty) continue;
+      visible.add((_paraForBlock(block, item.paraIndexes, k), block));
+    }
+    final children = <Widget>[];
+    for (var k = 0; k < visible.length; k++) {
+      final paraIdx = visible[k].$1;
+      final block = visible[k].$2;
+      final base = pieceStarts[paraIdx] ?? 0;
       final hls = hlByPara[paraIdx] ?? const <_Highlight>[];
       final finds = findByPara[paraIdx] ?? const <ReaderFindHit>[];
       // 段落内含标注 / 查找命中时，用可直接选中文字的 Text.rich 逐段渲染
       // （标注：黄底 + 下划线 + 悬停备注；命中：只染底，不占行高）
       final Widget body = (hls.isEmpty && finds.isEmpty)
           ? Text(block, style: style)
-          : _markedPara(block, hls, finds, activeFind);
+          : _markedPara(block, hls, finds, activeFind, base);
       // 定位高亮只用底色（不加 padding / border）：分页是按纯文本测量的，
       // 任何会改变段落内框尺寸的装饰都会让最后一页多出几行被裁掉。
       final isFocus = focusPara != null && paraIdx == focusPara;
@@ -2647,7 +2722,7 @@ class _AnnotatedPage extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: ReaderPaginator.blockPaddingH, vertical: ReaderPaginator.blockPaddingV), child: rendered),
         ),
       );
-      if (k != blocks.length - 1) {
+      if (k != visible.length - 1) {
         children.add(const SizedBox(height: ReaderPaginator.paraGap));
       }
     }
@@ -2680,7 +2755,7 @@ class _AnnotatedPage extends StatelessWidget {
   /// 任何改变内框尺寸的装饰都会让页面多出或少掉一行（阅读器红线）。
   /// 两套区间重叠时标注优先：用户自己划的那条是意图，查找只是指路。
   Widget _markedPara(String block, List<_Highlight> hls, List<ReaderFindHit> finds,
-      ReaderFindHit? active) {
+      ReaderFindHit? active, int base) {
     // 构造互不重叠的可渲染区间（后建覆盖前者）
     final hs = [...hls]..sort((a, b) => a.start.compareTo(b.start));
     final spans = <InlineSpan>[];
@@ -2691,7 +2766,7 @@ class _AnnotatedPage extends StatelessWidget {
       if (e <= cursor) continue;
       final start = s < cursor ? cursor : s;
       if (start > cursor) {
-        spans.addAll(_findSpans(block, cursor, start, finds, active));
+        spans.addAll(_findSpans(block, cursor, start, finds, active, base));
       }
       final seg = block.substring(start, e);
       final bg = Color(h.color == 0 ? 0xFFFFF3B0 : h.color).withValues(alpha: 0.42);
@@ -2716,7 +2791,7 @@ class _AnnotatedPage extends StatelessWidget {
       cursor = e;
     }
     if (cursor < block.length) {
-      spans.addAll(_findSpans(block, cursor, block.length, finds, active));
+      spans.addAll(_findSpans(block, cursor, block.length, finds, active, base));
     }
     return Text.rich(TextSpan(style: style, children: spans));
   }
@@ -2724,21 +2799,20 @@ class _AnnotatedPage extends StatelessWidget {
   /// 把 [from]–[to] 这一段里被查找命中的片段切成「染底片段 + 普通片段」。
   /// 只加 `backgroundColor` / 下划线，两者都不参与排版测量。
   List<InlineSpan> _findSpans(String block, int from, int to,
-      List<ReaderFindHit> finds, ReaderFindHit? active) {
+      List<ReaderFindHit> finds, ReaderFindHit? active, int base) {
     final out = <InlineSpan>[];
     var cursor = from;
-    for (final f in finds) {
-      final s = f.start.clamp(from, to);
-      final e = f.end.clamp(s, to);
+    // 命中是「整段坐标」，页面上渲染的是本页那一截 → 先减掉本截起点。
+    final act = active == null ? null : (active.start - base, active.end - base);
+    for (final r in readerFindRangesInBlock(block, finds, base)) {
+      final s = r.$1.clamp(from, to);
+      final e = r.$2.clamp(from, to);
       if (e <= cursor) continue;
       final start = s < cursor ? cursor : s;
       if (start > cursor) {
         out.add(TextSpan(text: block.substring(cursor, start)));
       }
-      final isActive = active != null &&
-          active.para == f.para &&
-          active.start == f.start &&
-          active.end == f.end;
+      final isActive = act != null && act.$1 == r.$1 && act.$2 == r.$2;
       out.add(TextSpan(
         text: block.substring(start, e),
         style: TextStyle(
