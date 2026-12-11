@@ -9,11 +9,13 @@
 // UI 侧（widgets/speak_button.dart）不需要区分平台。
 //
 // 性能红线：无常驻 Timer / 动画，只通过 ttsCurrent 局部刷新单个按钮。
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import 'sherpa/sherpa_voice.dart';
 import 'tts_settings.dart';
 import 'tts_voice_slots.dart';
 
@@ -52,12 +54,25 @@ bool ttsHasChineseVoice() => _hasChinese;
 bool ttsVoicesLoaded() => _ready;
 bool ttsNeuralReady() => false;
 
+/// 本机是否已装好本地语音包（装了就不再依赖系统引擎，见 services/sherpa/）。
+bool ttsOfflineReady() => SherpaVoice.instance.canSpeakOffline;
+
+/// 「点了喇叭也不会出声」：安卓上系统引擎没就绪/没中文语音，且没有本地语音包。
+///
+/// 用途：喇叭按钮被点时据此顶一个「要不要下个语音包」的提示，
+/// 而不是让用户对着一个不响的按钮反复点（这正是用户报的原问题）。
+bool ttsNeedsPackHint() =>
+    ttsAvailable() &&
+    !SherpaVoice.instance.canSpeakOffline &&
+    (!_ready || !_hasChinese);
+
 /// 启动时调一次：初始化系统 TTS 引擎并探测中文支持。
 Future<void> ttsInit() async {
   if (!TtsSettings.instance.loaded) await TtsSettings.instance.load();
+  // 本地语音包：读设置 + 扫盘（毫秒级，不扫大文件）。不 await，别拖冷启动。
+  unawaited(SherpaVoice.instance.init());
   if (!ttsAvailable()) return;
   if (_inited) return;
-  _inited = true;
   try {
     final map = await _ch.invokeMapMethod<String, dynamic>('init');
     _ready = map?['ready'] == true;
@@ -72,7 +87,7 @@ Future<void> ttsInit() async {
     // 把当前预设的语音包提前切好：用户一开始朗读，音色就已经是目标状态，
     // speak 时的 _applySlotVoice 直接是空操作（手选过语音包时上面已生效）。
     await _applySlotVoice();
-        _ch.setMethodCallHandler((call) async {
+    _ch.setMethodCallHandler((call) async {
       if (call.method == 'done') {
         final id = call.arguments as String?;
         void Function()? cb;
@@ -87,6 +102,9 @@ Future<void> ttsInit() async {
       }
       return null;
     });
+    // 初始化成功才记 _inited：失败（引擎没装/驱动异常）时下次点喇叭会重试，
+    // 否则整个进程生命周期只试一次，用户重启 App 之前一直「点了没反应」。
+    _inited = true;
   } catch (e) {
     _ready = false;
     debugPrint('TTS 初始化失败：$e');
@@ -99,6 +117,12 @@ Future<List<TtsVoiceOption>> ttsListVoices() async {
   if (!ttsAvailable()) return const <TtsVoiceOption>[];
   try {
     final map = await _ch.invokeMapMethod<String, dynamic>('voices');
+    // voices 现在会先 ensureTts：引擎刚初始化完成时，这里能一并拿到 ready/chinese，
+    // 顺手同步本地状态——否则会出现「设置页读到了语音包，朗读却以为引擎没就绪」。
+    if (map != null) {
+      if (map['ready'] != null) _ready = map['ready'] == true;
+      if (map['chinese'] != null) _hasChinese = map['chinese'] == true;
+    }
     final raw = (map?['voices'] as List?) ?? const [];
     return raw.map((e) {
       final m = (e as Map).cast<String, dynamic>();
@@ -125,6 +149,9 @@ Future<bool> ttsSetVoice(String name) async {
       // 手选语音包会改变「谁优先」：清掉预设的已切标记，
       // 回到「自动优选」时下一次朗读才会重新匹配预设音色。
       _appliedSlot = null;
+      // 手选系统语音包 = 想用系统引擎：把「本地语音包」的选用撤掉，
+      // 否则本地包一直优先，用户会以为「切了语音包没反应」。
+      await SherpaVoice.instance.clearActive();
       await TtsSettings.instance.setVoiceName(name);
     }
     return ok;
@@ -169,6 +196,31 @@ void ttsSpeak(
 }) {
   final body = text.trim();
   if (body.isEmpty) return;
+  // ---- 本地语音包优先 ----
+  // 用户选了本地包（或手机根本没有系统引擎）时，合成与播报全走 sherpa，
+  // 不再碰系统 TTS：这条路能出声的概率 100%（模型是自己下载的）。
+  final sherpa = SherpaVoice.instance;
+  if (sherpa.canSpeakOffline) {
+    _doneById.remove(id);
+    ttsCurrent.value = id;
+    final speed = rate * TtsSettings.instance.preset.rate;
+    // 开念前清一次临时 wav：上次念完的残留不该越积越多（没人念时才清）。
+    if (!sherpa.speaking.value) unawaited(sherpa.cleanTempAudio());
+    sherpa.speak(
+      body,
+      taskId: id,
+      speed: speed,
+      onDone: () {
+        if (ttsCurrent.value == id) ttsCurrent.value = null;
+        onDone?.call();
+      },
+      onError: (String m) {
+        if (ttsCurrent.value == id) ttsCurrent.value = null;
+        debugPrint('本地语音包朗读失败：$m');
+      },
+    );
+    return;
+  }
   if (!_inited) {
     // 首次点击才初始化（正常路径在 main() 里已经 init 过）
     ttsInit().then((_) {
@@ -270,6 +322,8 @@ String? _appliedSlot;
 void ttsStop() {
   ttsCurrent.value = null;
   _doneById.clear();
+  // 本地语音包可能正在念：两条路都要停，否则停完还在响
+  SherpaVoice.instance.stop();
   if (!_inited) return;
   _ch.invokeMethod<void>('stop').catchError((Object _) {});
 }

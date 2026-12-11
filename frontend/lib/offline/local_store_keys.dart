@@ -57,6 +57,13 @@ class LocalStoreKeys {
   /// 选中的系统语音包名（'' = 自动优选）
   static const String ttsVoice = 'off_tts_voice';
 
+  /// 选中的**本地语音包** id（'' = 没选；见 services/sherpa/sherpa_voice.dart）。
+  /// 系统 TTS 不出声/不存在的手机靠它，选了它就不再走系统引擎。
+  static const String ttsSherpaPack = 'off_tts_sherpa_pack';
+
+  /// 本地语音包里的音色编号（model 里的 speaker id，见 SherpaPack.speakers）。
+  static const String ttsSherpaSpeaker = 'off_tts_sherpa_speaker';
+
   // —— 版本更新说明（SharedPreferences，早于 UI）——
   /// 已经看过更新说明的客户端版本（如 `1.4.19`）。
   /// 只用来决定「升级后第一次启动要不要弹本次更新内容」；

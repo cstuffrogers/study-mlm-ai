@@ -150,7 +150,7 @@ class ToolsScreen extends StatelessWidget {
       _ToolItem(
         '配置与说明',
         '语音包设置',
-        '中文语音包 · 音调语速风格 · 试听',
+        '系统语音包 · 音调语速 · 离线语音包下载',
         Icons.record_voice_over_outlined,
         AppColors.success,
         (_) => const TtsSettingsScreen(),

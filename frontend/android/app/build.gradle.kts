@@ -39,6 +39,26 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+
+        // ---- 本地语音包（sherpa-onnx）的原生库裁剪 ----
+        // 见文件末尾的 packaging { jniLibs { exclude(...) } }：
+        // 真机只有 arm64-v8a 与 armeabi-v7a 两种，x86_64 那套（56MB）只有模拟器用得上。
+        // 这里保留 abiFilters 只是让 IDE/其它工具也知道目标架构；真正生效的是 packaging。
+        ndk {
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+        }
+    }
+
+    // 打 APK 时**真正**把 x86_64 的 .so 剔掉。
+    // 为什么不用 defaultConfig.ndk.abiFilters：它对 sherpa_onnx 这种「插件 AAR 里预置的
+    // jniLibs」不生效——实测开了 abiFilters 后 APK 里 lib/x86_64/*.so 照样打进去（56MB）。
+    // packaging.jniLibs.exclude 是 AGP 打包阶段的过滤器，对预置 .so 一样有效。
+    // 代价：这份 APK 装不进 x86_64 模拟器（真机不受影响）。
+    packaging {
+        jniLibs {
+            exclude("lib/x86_64/**")
+            exclude("lib/x86/**")
+        }
     }
 
     signingConfigs {

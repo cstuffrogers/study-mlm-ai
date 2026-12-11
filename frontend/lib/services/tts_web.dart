@@ -156,6 +156,12 @@ bool ttsVoicesLoaded() {
 
 bool ttsAvailable() => true;
 
+/// Web 端用不到「本地语音包」（离线模型只发安卓版，见 services/sherpa/）。
+bool ttsOfflineReady() => false;
+
+/// Web 端不需要「去下载语音包」的提示：浏览器语音/后端神经语音与手机语音包无关。
+bool ttsNeedsPackHint() => false;
+
 /// 浏览器里的语音包（**只列中文，英文等非中文语音一律不出现**）。
 ///
 /// 用户要求「语音包不要英文的」：避免用户手选英文语音去读普通话，导致发音怪异。

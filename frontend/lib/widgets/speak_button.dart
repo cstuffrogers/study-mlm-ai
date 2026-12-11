@@ -9,6 +9,7 @@
 // 重试用尽就停读；本按钮负责把这件事讲明白 —— 只有「刚才是本按钮在念」时才提示，
 // 免得一个页面几个喇叭一起弹。
 import 'package:flutter/material.dart';
+import '../screens/tts_settings_screen.dart';
 import '../services/tts.dart';
 import '../theme/app_theme.dart';
 import '../utils/speech_text.dart';
@@ -75,6 +76,29 @@ class _SpeakButtonState extends State<SpeakButton> {
     );
   }
 
+  /// 这台手机根本发不出声（系统引擎缺失/没中文语音，也没装本地语音包）时的提示。
+  ///
+  /// 不给提示的后果就是用户看到的现象：点喇叭后只有图标亮了又灭，一句声都没有。
+  void _promptPack() {
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    if (messenger == null) return;
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(SnackBar(
+      content: const Text('这台手机没有可用的中文语音引擎，点喇叭不会出声。'
+          '可以下载一个装在 App 里的「本地语音包」：不依赖系统引擎，装好就能朗读。'),
+      duration: const Duration(seconds: 10),
+      action: SnackBarAction(
+        label: '去下载',
+        onPressed: () {
+          if (!mounted) return;
+          Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => const TtsSettingsScreen()),
+          );
+        },
+      ),
+    ));
+  }
+
   @override
   Widget build(BuildContext context) {
     // 引擎初始化是异步的（安卓要先探测系统语音包）：就绪后 tick 自增一次，
@@ -107,6 +131,11 @@ class _SpeakButtonState extends State<SpeakButton> {
               if (playing) {
                 ttsStop();
               } else {
+                // 出声通道压根没有时先讲清楚，别让用户对个哑巴按钮反复点
+                if (ttsNeedsPackHint()) {
+                  _promptPack();
+                  return;
+                }
                 var body = widget.text;
                 if (widget.resolveText != null) {
                   try {

@@ -1,6 +1,8 @@
 package com.weiwu.marxism_reader
 
 import android.content.Intent
+import android.media.AudioAttributes
+import android.media.MediaPlayer
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -49,6 +51,10 @@ class MainActivity : FlutterActivity() {
     private var ready = false
     private var chinese = false
     private var channel: MethodChannel? = null
+
+    /** 本地语音包（sherpa-onnx wav）的播放通道与播放器。 */
+    private var sherpaAudio: MethodChannel? = null
+    private var sherpaPlayer: MediaPlayer? = null
 
     /**
      * 本次朗读的**最后一段** utteranceId（形如 `reader-auto-work-3#7`）。
@@ -156,12 +162,23 @@ class MainActivity : FlutterActivity() {
                         result.success(speakNow(text, id, currentRate))
                     }
                 }
-                "voices" -> result.success(
-                    mapOf(
-                        "voices" to voiceList(),
-                        "current" to voiceName,
-                    )
-                )
+                "voices" -> {
+                    // 必须先 ensureTts：用户从别处进「语音包设置」时引擎可能还没初始化，
+                    // 此时 engine.voices 还是 null，界面就会显示「一个语音包都没有」
+                    // （用户实报的现象）。初始化后立刻回同一份结果，不用再点「重新读取」。
+                    ensureTts {
+                        result.success(
+                            mapOf(
+                                "voices" to voiceList(),
+                                "current" to voiceName,
+                                "ready" to ready,
+                                "chinese" to chinese,
+                                "all" to (tts?.voices?.size ?: 0),
+                                "engine" to tts?.engines?.firstOrNull()?.name,
+                            )
+                        )
+                    }
+                }
                 "setVoice" -> {
                     val name = call.argument<String>("name") ?: ""
                     val ok = applyVoice(name)
@@ -181,6 +198,80 @@ class MainActivity : FlutterActivity() {
                 }
                 else -> result.notImplemented()
             }
+        }
+
+        // ---- 本地语音包（sherpa-onnx）的播放通道 ----
+        // 合成在 Dart 侧的独立 isolate 里做（FFI 同步阻塞，不能占主线程），
+        // 生成的 wav 交给这里的 MediaPlayer 播；播完回 `done`，Dart 侧才接下一句。
+        // 为什么不用系统 TTS 播：很多手机**根本没有** TTS 引擎，这正是本功能的出发点。
+        val audioCh = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "xxmz/audio")
+        sherpaAudio = audioCh
+        audioCh.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "play" -> {
+                    val path = call.argument<String>("path") ?: ""
+                    val id = call.argument<String>("id") ?: ""
+                    result.success(playSherpaAudio(path, id))
+                }
+                "stop" -> {
+                    stopSherpaAudio()
+                    result.success(null)
+                }
+                else -> result.notImplemented()
+            }
+        }
+    }
+
+    /**
+     * 播放一段本地合成的 wav。
+     *
+     * 三个易错点：
+     *  · MediaPlayer 必须显式 setAudioAttributes(SPEECH)，否则部分机型走通话音量、声音极小；
+     *  · 播完 / 出错都要回 `done`：Dart 侧的流水线靠它推进，漏一次就永久卡住；
+     *  · 上一段未播完时先 stop+release，否则同时开两个播放器会叠音。
+     */
+    private fun playSherpaAudio(path: String, id: String): Boolean {
+        stopSherpaAudio()
+        if (path.isBlank()) return false
+        return try {
+            val file = File(path)
+            // 44 字节是 WAV 头的最小长度；比它还小说明文件没写完
+            if (!file.exists() || file.length() <= 44L) return false
+            val player = MediaPlayer()
+            player.setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                    .build()
+            )
+            player.setDataSource(path)
+            player.setOnCompletionListener {
+                runOnUiThread { sherpaAudio?.invokeMethod("done", id) }
+            }
+            player.setOnErrorListener { _, _, _ ->
+                // 解不开的 wav 不能静默：回 done 让上层跳过这句继续念
+                runOnUiThread { sherpaAudio?.invokeMethod("done", id) }
+                true
+            }
+            player.prepare()
+            player.start()
+            sherpaPlayer = player
+            true
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    private fun stopSherpaAudio() {
+        val p = sherpaPlayer ?: return
+        sherpaPlayer = null
+        try {
+            p.stop()
+        } catch (_: Exception) {
+        }
+        try {
+            p.release()
+        } catch (_: Exception) {
         }
     }
 
@@ -220,6 +311,10 @@ class MainActivity : FlutterActivity() {
         "chinese" to chinese,
         "engine" to tts?.engines?.firstOrNull()?.name,
         "voice" to voiceName,
+        // 诊断用：引擎一共报了几个语音、其中几个被当成中文列出来。
+        // 「语音包为 0」到底是引擎没装、还是装了但没认出来，靠这两个数分开。
+        "total" to (tts?.voices?.size ?: 0),
+        "listed" to voiceList().size,
     )
 
     /** 本机已装的中文语音包（引擎未就绪时返回空表，UI 自行提示）。 */
@@ -532,6 +627,9 @@ class MainActivity : FlutterActivity() {
         } catch (_: Exception) {
         }
         tts = null
+        // 本地语音包播放器：不 release 会泄漏一个 MediaPlayer（App 退出后仍占音频焦点）
+        stopSherpaAudio()
+        sherpaAudio = null
         super.onDestroy()
     }
 }

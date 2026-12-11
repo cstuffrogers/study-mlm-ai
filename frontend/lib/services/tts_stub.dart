@@ -17,6 +17,8 @@ bool ttsAvailable() => false;
 bool ttsHasChineseVoice() => false;
 bool ttsVoicesLoaded() => false;
 bool ttsNeuralReady() => false;
+bool ttsOfflineReady() => false;
+bool ttsNeedsPackHint() => false;
 Future<List<TtsVoiceOption>> ttsListVoices() async =>
     const <TtsVoiceOption>[];
 Future<bool> ttsSetVoice(String name) async => false;

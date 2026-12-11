@@ -9,6 +9,9 @@
 import 'package:flutter/material.dart';
 
 import '../services/cache_sweep.dart';
+import '../services/sherpa/sherpa_packs.dart';
+import '../services/sherpa/sherpa_progress.dart';
+import '../services/sherpa/sherpa_voice.dart';
 import '../services/tts.dart';
 import '../services/tts_settings.dart';
 import '../services/tts_voice_slots.dart';
@@ -30,22 +33,48 @@ class _TtsSettingsScreenState extends State<TtsSettingsScreen> {
   final TtsSettings _s = TtsSettings.instance;
 
   bool _loading = true;
+  bool _inLoad = false;
+  int _attempts = 0;
   List<TtsVoiceOption> _voices = const <TtsVoiceOption>[];
+
+  /// 「本地语音包」一栏的定位锚点：系统引擎不可用时的提示要能滚到这里。
+  final GlobalKey _offlineKey = GlobalKey();
+
+  /// 音色滑杆拖动中的临时值（松手才写盘，免得一次拖动写几十次 SharedPreferences）。
+  int? _sidDrag;
 
   @override
   void initState() {
     super.initState();
+    // 引擎初始化是异步的：不等探测完就读，会把「引擎还没起来」显示成「本机一个语音包都没有」
+    // （用户看到的就是这一句）。就绪后 ttsReadyTick 自增一次，这里重新读。
+    ttsReadyTick.addListener(_onEngineReady);
+    _load();
+  }
+
+  /// 引擎就绪（或探测失败重试）后自增一次；最多重试 3 次，避免失败时无限循环。
+  void _onEngineReady() {
+    if (!mounted || !_loading || _inLoad || _attempts >= 3) return;
     _load();
   }
 
   Future<void> _load() async {
-    if (!_s.loaded) await _s.load();
-    final list = await ttsListVoices();
-    if (!mounted) return;
-    setState(() {
-      _voices = list;
-      _loading = false;
-    });
+    if (_inLoad || _attempts >= 3) return;
+    _inLoad = true;
+    _attempts++;
+    try {
+      if (!_s.loaded) await _s.load();
+      await ttsInit();
+      await SherpaVoice.instance.init();
+      final list = await ttsListVoices();
+      if (!mounted) return;
+      setState(() {
+        _voices = list;
+        _loading = false;
+      });
+    } finally {
+      _inLoad = false;
+    }
   }
 
   Future<void> _pickPreset(TtsPreset p) async {
@@ -74,8 +103,52 @@ class _TtsSettingsScreenState extends State<TtsSettingsScreen> {
       ));
       return;
     }
+    // 手机的「文字转语音」是空的时，试听也出不了声：别让它静默失败，直接给两条出路。
+    if (ttsNeedsPackHint()) {
+      _promptPack();
+      return;
+    }
     ttsStop();
     ttsSpeak(_sample, id: 'tts_preview');
+  }
+
+  void _toast(String msg, {int seconds = 4}) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(msg), duration: Duration(seconds: seconds)),
+    );
+  }
+
+  /// 系统引擎缺失/没中文语音时的提示：给两条出路，并直接滚到「本地语音包」。
+  Future<void> _promptPack() async {
+    final go = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('这台手机没有可用的中文语音'),
+        content: const Text(
+          '朗读靠手机系统里的「文字转语音」引擎。本机没读到中文引擎（或引擎没起来），'
+          '所以点喇叭不会出声。\n\n'
+          '两个办法：\n'
+          '· 在「设置 → 系统 → 语言和输入 → 文字转语音」里装一个中文引擎（如 Google 语音服务），'
+          '回到本页点「重新读取语音包」；\n'
+          '· 或者往下滚到「本地语音包」，下载一个装在 App 里的模型：不依赖系统引擎，'
+          '装好后一定能念（需联网下载 60~125 MB）。',
+          style: TextStyle(fontSize: 13, height: 1.6),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('知道了')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('去下载语音包')),
+        ],
+      ),
+    );
+    if (go != true || !context.mounted) return;
+    final target = _offlineKey.currentContext;
+    if (target == null) return;
+    await Scrollable.ensureVisible(
+      target,
+      duration: const Duration(milliseconds: 260),
+      alignment: 0.05,
+    );
   }
 
   @override
@@ -97,7 +170,17 @@ class _TtsSettingsScreenState extends State<TtsSettingsScreen> {
             const SizedBox(height: 14),
             AnimatedEntrance(child: _presetCard()),
             const SizedBox(height: 12),
-            AnimatedEntrance(child: _voiceCard()),
+            AnimatedEntrance(
+              child: ValueListenableBuilder<int>(
+                valueListenable: SherpaVoice.instance.revision,
+                builder: (context, _, _) => _voiceCard(),
+              ),
+            ),
+            const SizedBox(height: 12),
+            // 手机上「一个中文语音都没有」时的解法：装一个跟着 App 走的离线包。
+            AnimatedEntrance(
+              child: Container(key: _offlineKey, child: _offlineCard()),
+            ),
             const SizedBox(height: 12),
             AnimatedEntrance(child: _noteCard()),
             const SizedBox(height: 12),
@@ -120,7 +203,7 @@ class _TtsSettingsScreenState extends State<TtsSettingsScreen> {
               Text('语音包与朗读风格',
                   style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)),
               SizedBox(height: 3),
-              Text('系统中文语音包 · 音调语速预设 · 即时试听',
+              Text('系统语音包 · 音调语速 · 离线语音包下载',
                   style: TextStyle(color: Colors.white70, fontSize: 12)),
             ]),
           ),
@@ -215,6 +298,21 @@ class _TtsSettingsScreenState extends State<TtsSettingsScreen> {
     // 讲清楚，否则用户手滑点一下，后面每一篇朗读都成了机器腔还不知道为什么。
     return _card('语音包', '下面这些来自本机语音引擎；选中任一项就改用本机引擎'
         '（音色与神经语音差别明显，且不会再自动换回神经语音）', [
+      if (SherpaVoice.instance.canSpeakOffline)
+        Container(
+          width: double.infinity,
+          margin: const EdgeInsets.only(bottom: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            color: AppColors.goldSoft,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Text(
+            '现在朗读用的是本地语音包「${SherpaVoice.instance.activePack?.name ?? ''}」'
+            '（不依赖系统引擎）。选中下面任一项会切回系统引擎。',
+            style: const TextStyle(fontSize: 11.5, color: AppColors.ink700, height: 1.45),
+          ),
+        ),
       _row(
         selected: current.isEmpty,
         title: '自动优选（推荐）',
@@ -234,11 +332,15 @@ class _TtsSettingsScreenState extends State<TtsSettingsScreen> {
           ),
         )
       else if (_voices.isEmpty)
-        const Padding(
-          padding: EdgeInsets.symmetric(vertical: 10),
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 10),
           child: Text(
-            '没读到中文语音包。安卓可在「设置 → 系统 → 语言和输入 → 文字转语音」里安装'
-            '「Google 语音服务」等引擎的中文语音，回到本页下拉重试。',
+            '没读到中文语音包。两种可能：这台手机的「文字转语音」没装中文引擎，'
+            '或者引擎还没初始化完成（稍等再点下面「重新读取」）。\n'
+            '· 想要系统语音：在「设置 → 系统 → 语言和输入 → 文字转语音」里安装'
+            '「Google 语音服务」等引擎的中文语音包，回到本页重新读取。\n'
+            '· 不想折腾系统设置：直接用下面的「本地语音包」——模型装在 App 里，'
+            '不依赖手机装没装语音引擎。',
             style: TextStyle(fontSize: 12, color: AppColors.ink400, height: 1.5),
           ),
         )
@@ -252,7 +354,7 @@ class _TtsSettingsScreenState extends State<TtsSettingsScreen> {
             subtitle: '${v.locale}${v.network ? ' · 需联网合成' : ' · 本机离线'} · ${v.name}',
             onTap: () => _pickVoice(v.name),
           ),
-      if (!_loading && _voices.isNotEmpty)
+      if (!_loading)
         Padding(
           padding: const EdgeInsets.only(top: 6),
           child: TextButton.icon(
@@ -331,6 +433,308 @@ class _TtsSettingsScreenState extends State<TtsSettingsScreen> {
           );
         },
       );
+
+  // ------------------------------------------------------------ 本地语音包
+
+  Widget _offlineCard() {
+    final v = SherpaVoice.instance;
+    if (!v.supported) {
+      return _card('本地语音包（离线合成）', '把语音模型装进 App，不依赖手机系统的文字转语音引擎', const [
+        Padding(
+          padding: EdgeInsets.only(bottom: 8),
+          child: Text(
+            '浏览器版不提供：Web 版朗读走后端神经语音 / 浏览器语音，与手机装没装语音包无关。\n'
+            '在手机 App 里，这一栏可以下载 4 个离线语音包中的任意一个；装好后即使手机的'
+            '「文字转语音」是空的也能朗读。',
+            style: TextStyle(fontSize: 12, color: AppColors.ink400, height: 1.6),
+          ),
+        ),
+      ]);
+    }
+    return ValueListenableBuilder<int>(
+      valueListenable: v.revision,
+      builder: (context, _, _) => _card(
+        '本地语音包（离线合成）',
+        '手机里没装中文语音引擎时的替代方案：模型装到本机，装好后完全离线',
+        <Widget>[
+          for (final p in SherpaPacks.all) _packTile(p),
+          _speakerBlock(),
+          if (v.lastError.value.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 2, bottom: 6),
+              child: Text('最近一次失败：${v.lastError.value}',
+                  style: const TextStyle(
+                      fontSize: 11.5, color: AppColors.danger, height: 1.5)),
+            ),
+          if (v.installedBytes > 0)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Text(
+                  '已装语音包占用 ${SherpaProgress.mb(v.installedBytes)}'
+                  '（装在本机应用目录，卸载 App 时一起删除）',
+                  style: const TextStyle(fontSize: 11, color: AppColors.ink400)),
+            ),
+          Text('· ${SherpaPacks.licenseNote}',
+              style: const TextStyle(fontSize: 11, color: AppColors.ink400, height: 1.5)),
+        ],
+      ),
+    );
+  }
+
+  Widget _chip(String text, Color color) => Container(
+        margin: const EdgeInsets.only(left: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Text(text,
+            style: TextStyle(fontSize: 10.5, color: color, fontWeight: FontWeight.w700)),
+      );
+
+  /// 一个型号：名称 + 音色数/体积/采样率 + 特点 + 代价 + 操作。
+  Widget _packTile(SherpaPack p) {
+    final v = SherpaVoice.instance;
+    final installed = v.isInstalled(p.id);
+    final using = v.activeId == p.id;
+    final prog = v.progressOf(p.id);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+        decoration: BoxDecoration(
+          color: using ? AppColors.brand.withValues(alpha: 0.06) : Colors.white,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: using ? AppColors.brand : AppColors.line,
+            width: using ? 1.4 : 1,
+          ),
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Expanded(
+              child: Text(p.name,
+                  style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w800,
+                      color: using ? AppColors.brandDeep : AppColors.ink700)),
+            ),
+            if (using) _chip('使用中', AppColors.brand),
+            if (!using && installed) _chip('已下载', AppColors.ink400),
+          ]),
+          const SizedBox(height: 3),
+          Text('${p.speakersLabel} · ${p.sizeLabel} · ${p.rateLabel}',
+              style: const TextStyle(fontSize: 11, color: AppColors.ink400)),
+          const SizedBox(height: 6),
+          Text(p.tagline,
+              style: const TextStyle(fontSize: 11.5, color: AppColors.ink700, height: 1.45)),
+          const SizedBox(height: 4),
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Icon(Icons.info_outline_rounded, size: 13, color: AppColors.gold),
+            const SizedBox(width: 5),
+            Expanded(
+              child: Text('代价：${p.cost}',
+                  style: const TextStyle(
+                      fontSize: 11.5, color: AppColors.ink500, height: 1.45)),
+            ),
+          ]),
+          const SizedBox(height: 8),
+          if (prog != null)
+            _packProgress(prog)
+          else
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                if (!installed)
+                  FilledButton.icon(
+                    onPressed: () => _downloadPack(p),
+                    icon: const Icon(Icons.download_rounded, size: 17),
+                    label: Text('下载（${p.sizeLabel}）'),
+                  ),
+                if (installed && !using)
+                  OutlinedButton.icon(
+                    onPressed: () => _selectPack(p),
+                    icon: const Icon(Icons.check_circle_outline, size: 17),
+                    label: const Text('使用'),
+                  ),
+                if (installed)
+                  TextButton.icon(
+                    onPressed: () => _removePack(p),
+                    icon: const Icon(Icons.delete_outline, size: 17),
+                    label: const Text('删除'),
+                  ),
+                if (!installed)
+                  Text(
+                    '需联网下载；也可在「本机数据」里看到占用',
+                    style: const TextStyle(fontSize: 10.5, color: AppColors.ink400),
+                  ),
+              ],
+            ),
+        ]),
+      ),
+    );
+  }
+
+  Widget _packProgress(SherpaProgress prog) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: LinearProgressIndicator(value: prog.fraction, minHeight: 6),
+          ),
+          const SizedBox(height: 6),
+          Row(children: [
+            Expanded(
+              child: Text(
+                  '正在下载 ${prog.fileName.isEmpty ? '' : prog.fileName}\n'
+                  '${prog.receivedLabel} / ${prog.totalLabel}（${(prog.fraction * 100).toStringAsFixed(1)}%）',
+                  style: const TextStyle(fontSize: 11, color: AppColors.ink400, height: 1.4)),
+            ),
+            TextButton(
+              onPressed: () => SherpaVoice.instance.cancelDownload(),
+              child: const Text('取消'),
+            ),
+          ]),
+          const Text('下载中可以锁屏，但不要退出 App；中途断了会从已下载的位置继续。',
+              style: TextStyle(fontSize: 10.5, color: AppColors.ink400)),
+        ],
+      );
+
+  /// 音色编号选择：只在「已选用某个包且它多于 1 个音色」时出现。
+  Widget _speakerBlock() {
+    final v = SherpaVoice.instance;
+    if (v.installedBytes == 0) return const SizedBox.shrink();
+    final pack = v.activePack;
+    if (pack == null) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Text('已下载的包点「使用」后，这里就能挑音色编号（同一个模型里有多个音色）。',
+            style: const TextStyle(fontSize: 11.5, color: AppColors.ink400, height: 1.45)),
+      );
+    }
+    if (pack.speakers <= 1) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Text('「${pack.name}」只有 1 个音色，没有可挑的编号。',
+            style: const TextStyle(fontSize: 11.5, color: AppColors.ink400, height: 1.45)),
+      );
+    }
+    final maxSid = pack.speakers - 1;
+    final sid = (_sidDrag ?? v.speakerId).clamp(0, maxSid);
+    return Padding(
+      padding: const EdgeInsets.only(top: 2, bottom: 10),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('音色编号：$sid（0 ~ $maxSid）',
+            style: const TextStyle(
+                fontSize: 12.5, fontWeight: FontWeight.w700, color: AppColors.ink700)),
+        const SizedBox(height: 2),
+        Text('编号来自模型的训练数据，顺耳的只占一部分：多拖几次、逐个试听再定。',
+            style: const TextStyle(fontSize: 11, color: AppColors.ink400, height: 1.4)),
+        Slider(
+          value: sid.toDouble(),
+          min: 0,
+          max: maxSid.toDouble(),
+          divisions: maxSid,
+          label: '$sid',
+          onChanged: (x) => setState(() => _sidDrag = x.round()),
+          onChangeEnd: (x) {
+            final pick = x.round();
+            setState(() => _sidDrag = null);
+            v.setSpeaker(pick);
+          },
+        ),
+        ValueListenableBuilder<bool>(
+          valueListenable: v.speaking,
+          builder: (context, speaking, _) => SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: () => _previewPack(pack, sid),
+              icon: Icon(speaking ? Icons.stop_rounded : Icons.play_arrow_rounded, size: 18),
+              label: Text(speaking ? '停止试听' : '试听这个音色（首次合成约 1~3 秒）'),
+            ),
+          ),
+        ),
+      ]),
+    );
+  }
+
+  Future<void> _selectPack(SherpaPack p) async {
+    await SherpaVoice.instance.select(p.id);
+    if (!mounted) return;
+    final v = SherpaVoice.instance;
+    _toast(v.canSpeakOffline
+        ? '已改用本地语音包「${p.name}」朗读，不再依赖手机的语音引擎'
+        : (v.lastError.value.isEmpty ? '选用失败' : v.lastError.value));
+  }
+
+  Future<void> _previewPack(SherpaPack pack, int sid) async {
+    final v = SherpaVoice.instance;
+    if (v.speaking.value) {
+      v.stop();
+      return;
+    }
+    await v.preview(pack.id, sid);
+    if (!mounted) return;
+    if (v.lastError.value.isNotEmpty) _toast(v.lastError.value, seconds: 6);
+  }
+
+  Future<void> _downloadPack(SherpaPack p) async {
+    if (SherpaVoice.instance.downloading) {
+      _toast('已有语音包在下载，等它下完再试');
+      return;
+    }
+    final ok = await _confirmDownload(p);
+    if (ok != true || !mounted) return;
+    await SherpaVoice.instance.download(p);
+    if (!mounted) return;
+    final v = SherpaVoice.instance;
+    if (v.lastError.value.isNotEmpty) {
+      _toast(v.lastError.value, seconds: 8);
+    } else if (v.isInstalled(p.id)) {
+      _toast('「${p.name}」已下载：现在朗读就会用它，可在上面拖编号试听音色', seconds: 6);
+    }
+  }
+
+  Future<bool> _confirmDownload(SherpaPack p) async {
+    final r = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('下载「${p.name}」'),
+        content: Text(
+          '${p.sizeLabel} · ${p.speakersLabel} · ${p.rateLabel}\n\n'
+          '· 需要联网下载（建议连 Wi-Fi，约 ${p.sizeMb} MB，会占用手机存储）；下完就完全离线。\n'
+          '· 代价：${p.cost}\n\n'
+          '${SherpaPacks.licenseNote}',
+          style: const TextStyle(fontSize: 13, height: 1.6),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('取消')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('开始下载')),
+        ],
+      ),
+    );
+    return r ?? false;
+  }
+
+  Future<void> _removePack(SherpaPack p) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('删除「${p.name}」'),
+        content: Text('会删掉本机上的模型文件（释放 ${p.sizeLabel}），以后要用得重新下载。'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('取消')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('删除')),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    await SherpaVoice.instance.removePack(p.id);
+    if (!mounted) return;
+    _toast('已删除「${p.name}」');
+  }
 
   Widget _row({
     required bool selected,
