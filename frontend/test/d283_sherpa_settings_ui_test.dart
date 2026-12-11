@@ -305,35 +305,59 @@ void main() {
     expect(fake.unloaded, isTrue);
   });
 
-  testWidgets('多音色包有音色滑杆：拖动松手才落盘，试听按这个编号合成', (tester) async {
+  testWidgets('多音色包给的是音色列表：点一行换音色，试听只出声不改选择', (tester) async {
     await _pumpScreen(tester);
 
-    final maxSid = SherpaPacks.theresa.speakers - 1;
-    expect(find.byType(Slider), findsOneWidget);
-    expect(find.text('音色编号：0（0 ~ $maxSid）'), findsOneWidget);
+    final pack = SherpaPacks.theresa;
+    final n = pack.speakers;
+    // 804 个音色的滑条拖不准，这一栏必须是列表（一行一个编号），而不是滑条
+    expect(find.byType(Slider), findsNothing);
+    expect(find.text('音色列表（这个包共 $n 个）'), findsOneWidget);
+    expect(find.text('#0'), findsOneWidget);
+    expect(find.text('#4'), findsOneWidget);
+    // 每行都带状态：第一行是当前在用的那个（文案避开包卡片上的「使用中」徽标）
+    expect(find.text('当前音色'), findsOneWidget);
+    expect(find.textContaining('模型没给这些音色起名字'), findsOneWidget);
 
-    final slider = find.byType(Slider);
-    await tester.ensureVisible(slider);
+    // 点 #3 这一行 → 换成 3（写盘在 SherpaVoice 里，页面只是刷新）
+    final row3 = find.byKey(const ValueKey('sherpa-voice-3'));
+    await tester.ensureVisible(row3);
     await tester.pump();
-    // 拖到最右（松手才落盘：拖动过程中不该反复写 SharedPreferences）
-    await tester.drag(slider, const Offset(400, 0));
+    await tester.tap(row3);
     await tester.pump();
-    expect(SherpaVoice.instance.speakerId, maxSid);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(SherpaVoice.instance.speakerId, 3);
 
-    // 试听：走的是拖后的编号，不是设置里存的旧值
-    await _tapText(tester, '试听这个音色（首次合成约 1~3 秒）');
+    // 点 #4 那一行的「试听」→ 按 4 合成，但**不改**当前选择（还是 3）
+    // （注意用可见行：列表是懒加载的，滚出视口的行会被回收，finder 找不到）
+    final row4 = find.byKey(const ValueKey('sherpa-voice-4'));
+    await tester.tap(find.descendant(of: row4, matching: find.text('试听')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
     expect(fake.spoken.length, 1);
-    expect(fake.spoken.first.$1, SherpaPacks.theresa.id);
-    expect(fake.spoken.first.$2, maxSid);
+    expect(fake.spoken.first.$1, pack.id);
+    expect(fake.spoken.first.$2, 4);
     expect(fake.spoken.first.$3, isNotEmpty);
+    expect(SherpaVoice.instance.speakerId, 3, reason: '试听不该改动当前音色');
+    // 试听过的行会标出来（模型没给名字，能帮上忙的就这个）
+    expect(find.text('试听过了'), findsOneWidget);
   });
 
-  testWidgets('只有一个音色的包不给滑杆，如实说明没有可挑的编号', (tester) async {
+  testWidgets('只有一个音色的包也有一行详情，不给「挑编号」的假选择', (tester) async {
     await SherpaVoice.instance.select(SherpaPacks.melo.id);
     await _pumpScreen(tester);
 
     expect(find.byType(Slider), findsNothing);
-    expect(find.textContaining('没有可挑的编号'), findsOneWidget);
+    expect(find.text('音色（这个包只有 1 个）'), findsOneWidget);
+    expect(find.text('#0'), findsOneWidget);
+    expect(find.text('当前音色'), findsOneWidget);
+    expect(find.textContaining('只有一个音色，没得挑'), findsOneWidget);
+    // 还是能试听（不能因为「没得挑」就没声音可听）
+    final row0 = find.byKey(const ValueKey('sherpa-voice-0'));
+    await tester.tap(find.descendant(of: row0, matching: find.text('试听')));
+    await tester.pump();
+    expect(fake.spoken.length, 1);
+    expect(fake.spoken.first.$2, 0);
   });
 
   testWidgets('下载中显示进度与取消；主动取消不算失败（不冒红字）', (tester) async {
@@ -401,7 +425,7 @@ void main() {
 
     expect(find.text('本地语音包（离线合成）'), findsOneWidget);
     expect(find.textContaining('浏览器版不提供'), findsOneWidget);
-    expect(find.byType(Slider), findsNothing);
+    expect(find.textContaining('音色列表'), findsNothing);
     expect(find.textContaining('下载（'), findsNothing);
     expect(SherpaVoice.instance.supported, isFalse);
   });
@@ -489,18 +513,19 @@ void main() {
     await _pumpScreen(tester, size: const Size(320, 568), scale: 1.5);
     // 溢出在测试里会以异常形式抛出（RenderFlex overflowed）→ 边滚边查
     expect(tester.takeException(), isNull);
-    final list = find.byType(ListView);
+    // 音色列表自己也是 ListView（嵌套）：取最外层那个来滚
+    final list = find.byType(ListView).first;
     var sawLicense = false;
-    var sawSlider = false;
+    var sawVoiceList = false;
     for (var i = 0; i < 30; i++) {
       await tester.drag(list, const Offset(0, -240));
       await tester.pump();
       expect(tester.takeException(), isNull, reason: '第 $i 屏滚动时溢出了');
       // 滚过去的卡片会被回收，所以要边滚边记「有没有渲染出来过」
       if (find.textContaining('个人学习试听').evaluate().isNotEmpty) sawLicense = true;
-      if (find.byType(Slider).evaluate().isNotEmpty) sawSlider = true;
+      if (find.textContaining('音色列表').evaluate().isNotEmpty) sawVoiceList = true;
     }
-    expect(sawSlider, isTrue, reason: '滚到底都没渲染出音色滑杆');
+    expect(sawVoiceList, isTrue, reason: '滚到底都没渲染出音色列表');
     expect(sawLicense, isTrue, reason: '滚到底都没渲染出授权说明');
   });
 }

@@ -40,8 +40,12 @@ class _TtsSettingsScreenState extends State<TtsSettingsScreen> {
   /// 「本地语音包」一栏的定位锚点：系统引擎不可用时的提示要能滚到这里。
   final GlobalKey _offlineKey = GlobalKey();
 
-  /// 音色滑杆拖动中的临时值（松手才写盘，免得一次拖动写几十次 SharedPreferences）。
-  int? _sidDrag;
+  /// 试听过的音色（`<packId>:<sid>`）。只在本次打开页面期间记着：
+  /// 这些模型没给音色起名字，能帮上忙的就只有「这个听过了、那个还没」。
+  final Set<String> _tried = <String>{};
+
+  /// 正在试听的音色编号（null = 没在试听）；只用来把那一行的按钮换成「停止」。
+  int? _previewSid;
 
   @override
   void initState() {
@@ -604,7 +608,13 @@ class _TtsSettingsScreenState extends State<TtsSettingsScreen> {
         ],
       );
 
-  /// 音色编号选择：只在「已选用某个包且它多于 1 个音色」时出现。
+  /// 音色选择：列表 + 详情，一行一个音色。
+  ///
+  /// 为什么不用滑条：多说话人模型的音色有 187 / 804 个，滑条上手指一动就跨过几十个编号，
+  /// 想「挨着听下一个」根本对不准，也看不出哪些听过。列表能一行一行走，每行都带状态。
+  ///
+  /// 为什么详情只有编号 / 采样率 / 试听状态：模型文件里**没有**音色名、性别、风格标签，
+  /// 这些字段全都没有，编一个「温柔女声」就是骗人（见 sherpa_packs.dart 的口径说明）。
   Widget _speakerBlock() {
     final v = SherpaVoice.instance;
     if (v.installedBytes == 0) return const SizedBox.shrink();
@@ -612,54 +622,125 @@ class _TtsSettingsScreenState extends State<TtsSettingsScreen> {
     if (pack == null) {
       return Padding(
         padding: const EdgeInsets.only(bottom: 8),
-        child: Text('已下载的包点「使用」后，这里就能挑音色编号（同一个模型里有多个音色）。',
+        child: Text('已下载的包点「使用」后，这里就会出现音色列表（同一个模型里有多个音色）。',
             style: const TextStyle(fontSize: 11.5, color: AppColors.ink400, height: 1.45)),
       );
     }
-    if (pack.speakers <= 1) {
-      return Padding(
-        padding: const EdgeInsets.only(bottom: 8),
-        child: Text('「${pack.name}」只有 1 个音色，没有可挑的编号。',
-            style: const TextStyle(fontSize: 11.5, color: AppColors.ink400, height: 1.45)),
-      );
-    }
-    final maxSid = pack.speakers - 1;
-    final sid = (_sidDrag ?? v.speakerId).clamp(0, maxSid);
+    final n = pack.speakers;
+    final current = v.speakerId.clamp(0, n - 1);
+    final shown = n < 5 ? n : 5;
+    final khz = pack.sampleRate / 1000;
+    final khzLabel = khz == khz.roundToDouble()
+        ? '${khz.round()} kHz'
+        : '${khz.toStringAsFixed(1)} kHz';
+    final triedHere = _tried.where((k) => k.startsWith('${pack.id}:')).length;
     return Padding(
-      padding: const EdgeInsets.only(top: 2, bottom: 10),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('音色编号：$sid（0 ~ $maxSid）',
-            style: const TextStyle(
-                fontSize: 12.5, fontWeight: FontWeight.w700, color: AppColors.ink700)),
-        const SizedBox(height: 2),
-        Text('编号来自模型的训练数据，顺耳的只占一部分：多拖几次、逐个试听再定。',
-            style: const TextStyle(fontSize: 11, color: AppColors.ink400, height: 1.4)),
-        Slider(
-          value: sid.toDouble(),
-          min: 0,
-          max: maxSid.toDouble(),
-          divisions: maxSid,
-          label: '$sid',
-          onChanged: (x) => setState(() => _sidDrag = x.round()),
-          onChangeEnd: (x) {
-            final pick = x.round();
-            setState(() => _sidDrag = null);
-            v.setSpeaker(pick);
-          },
+      padding: const EdgeInsets.only(top: 2, bottom: 12),
+      child: Container(
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: AppColors.line),
         ),
-        ValueListenableBuilder<bool>(
-          valueListenable: v.speaking,
-          builder: (context, speaking, _) => SizedBox(
-            width: double.infinity,
-            child: OutlinedButton.icon(
-              onPressed: () => _previewPack(pack, sid),
-              icon: Icon(speaking ? Icons.stop_rounded : Icons.play_arrow_rounded, size: 18),
-              label: Text(speaking ? '停止试听' : '试听这个音色（首次合成约 1~3 秒）'),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(n > 1 ? '音色列表（这个包共 $n 个）' : '音色（这个包只有 1 个）',
+                  style: const TextStyle(
+                      fontSize: 12.5, fontWeight: FontWeight.w800, color: AppColors.ink700)),
+              const SizedBox(height: 3),
+              Text(
+                n > 1
+                    ? '模型没给这些音色起名字、也没标性别，只能按编号认。'
+                        '点一行就换成它；右边的「试听」只出声、不改当前选择。'
+                    : '只有一个音色，没得挑，直接听就行。',
+                style: const TextStyle(fontSize: 11, color: AppColors.ink400, height: 1.45),
+              ),
+            ]),
+          ),
+          const Divider(height: 1),
+          SizedBox(
+            height: shown * 56.0,
+            child: ValueListenableBuilder<bool>(
+              valueListenable: v.speaking,
+              builder: (context, speaking, _) => ListView.builder(
+                padding: EdgeInsets.zero,
+                itemCount: n,
+                itemExtent: 56,
+                itemBuilder: (context, i) => _voiceRow(pack, i, current, speaking),
+              ),
             ),
           ),
-        ),
-      ]),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
+            child: Text(
+              '${n > shown ? '上下滑动看全部 $n 个（按编号排）· ' : ''}'
+              '$khzLabel · 单声道 · 首次试听要先合成，约 1~3 秒'
+              '${triedHere > 0 ? ' · 这次试听了 $triedHere 个' : ''}',
+              style: const TextStyle(fontSize: 10.5, color: AppColors.ink400, height: 1.4),
+            ),
+          ),
+        ]),
+      ),
     );
+  }
+
+  /// 一个音色行：编号 + 状态（使用中 / 试听过了 / 还没试听）+ 试听按钮。
+  Widget _voiceRow(SherpaPack pack, int sid, int current, bool speaking) {
+    final used = sid == current;
+    final tried = _tried.contains('${pack.id}:$sid');
+    final busy = speaking && _previewSid == sid;
+    // 别写成「使用中」：包卡片上的徽标已经是这个词，两处一样会让人分不清是哪个层级的。
+    final label = used ? '当前音色' : (tried ? '试听过了' : '还没试听');
+    return Material(
+      // 给测试一个稳定锚点：这不是 UI 文案，别在别处引用。
+      key: ValueKey('sherpa-voice-$sid'),
+      color: used ? AppColors.brandSoft : Colors.transparent,
+      child: InkWell(
+        // 已经是它了就别再写一次盘（点一下等于什么也没发生）。
+        onTap: used ? null : () => _selectVoice(sid),
+        child: Padding(
+          padding: const EdgeInsets.only(left: 12, right: 4),
+          child: Row(children: [
+            SizedBox(
+              width: 44,
+              child: Text('#$sid',
+                  style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: used ? FontWeight.w800 : FontWeight.w600,
+                      color: used ? AppColors.brandDeep : AppColors.ink700)),
+            ),
+            Expanded(
+              child: Text(label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: used ? FontWeight.w700 : FontWeight.w400,
+                      color: used ? AppColors.brandDeep : AppColors.ink400)),
+            ),
+            TextButton(
+              style: TextButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                minimumSize: const Size(0, 36),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              onPressed: () => _previewPack(pack, sid),
+              child: Text(busy ? '停止' : '试听',
+                  style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  /// 点一行 = 换成这个音色（写盘在 SherpaVoice 里做，这里只管刷新）。
+  Future<void> _selectVoice(int sid) async {
+    await SherpaVoice.instance.setSpeaker(sid);
+    if (!mounted) return;
+    setState(() {});
   }
 
   /// 「网盘下好再导入」的入口。
@@ -751,11 +832,29 @@ class _TtsSettingsScreenState extends State<TtsSettingsScreen> {
     final v = SherpaVoice.instance;
     if (v.speaking.value) {
       v.stop();
+      if (!mounted) return;
+      setState(() => _previewSid = null);
       return;
     }
+    final key = '${pack.id}:$sid';
+    setState(() {
+      _previewSid = sid;
+      _tried.add(key);
+    });
+    // 合成是后台 isolate，一段 1~3 秒；这里 await 的只是「请求已排上」，
+    // 真正播完由 onDone 把 speaking 置 false，按钮跟着变回「试听」。
     await v.preview(pack.id, sid);
     if (!mounted) return;
-    if (v.lastError.value.isNotEmpty) _toast(v.lastError.value, seconds: 6);
+    if (v.lastError.value.isNotEmpty) {
+      // 失败撤回「试听过了」：没出声就不能算听过。
+      setState(() {
+        _tried.remove(key);
+        _previewSid = null;
+      });
+      _toast(v.lastError.value, seconds: 6);
+      return;
+    }
+    if (!v.speaking.value) setState(() => _previewSid = null);
   }
 
   Future<void> _downloadPack(SherpaPack p) async {
