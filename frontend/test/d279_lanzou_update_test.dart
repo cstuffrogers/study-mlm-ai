@@ -127,6 +127,53 @@ void main() {
       expect(pickLatestApk('<html>', origin: 'https://h'), isNull);
     });
 
+    test('同版本同时有通用包与 64 位包：优先通用包（谁装都能用）', () {
+      final json = jsonEncode({
+        'zt': 1,
+        'text': [
+          {'id': 'arm', 'name_all': 'xxmz-1.7.20-android-arm64-v8a.apk', 'size': '66.9 M'},
+          {'id': 'uni', 'name_all': 'xxmz-1.7.20-android-universal.apk', 'size': '107.7 M'},
+        ],
+      });
+      expect(pickLatestApk(json, origin: 'https://h')?.downloadPageUrl,
+          'https://h/uni');
+      // 反着排也一样，顺序不影响结论
+      final reversed = jsonEncode({
+        'zt': 1,
+        'text': [
+          {'id': 'uni', 'name_all': 'xxmz-1.7.20-android-universal.apk', 'size': '107.7 M'},
+          {'id': 'arm', 'name_all': 'xxmz-1.7.20-android-arm64-v8a.apk', 'size': '66.9 M'},
+        ],
+      });
+      expect(pickLatestApk(reversed, origin: 'https://h')?.downloadPageUrl,
+          'https://h/uni');
+    });
+
+    test('32 位机：只含 64 位的包当没查到（宁可退回 GitHub 拿通用包）', () {
+      final json = jsonEncode({
+        'zt': 1,
+        'text': [
+          {'id': 'arm', 'name_all': 'xxmz-1.7.20-android-arm64-v8a.apk', 'size': '66.9 M'},
+        ],
+      });
+      expect(pickLatestApk(json, origin: 'https://h', deviceIs64Bit: false),
+          isNull);
+      expect(pickLatestApk(json, origin: 'https://h')?.version, '1.7.20');
+    });
+
+    test('32 位机 + 只有 32 位能装的旧版通用包：仍给出那个旧版', () {
+      final json = jsonEncode({
+        'zt': 1,
+        'text': [
+          {'id': 'old', 'name_all': 'xxmz-1.7.18-android-universal.apk', 'size': '60 M'},
+          {'id': 'arm', 'name_all': 'xxmz-1.7.20-android-arm64-v8a.apk', 'size': '66.9 M'},
+        ],
+      });
+      final info = pickLatestApk(json, origin: 'https://h', deviceIs64Bit: false);
+      expect(info?.version, '1.7.18');
+      expect(info?.downloadPageUrl, 'https://h/old');
+    });
+
     test('只有 web zip、没有 apk 时返回 null（更新只认安装包）', () {
       final json = jsonEncode({
         'zt': 1,

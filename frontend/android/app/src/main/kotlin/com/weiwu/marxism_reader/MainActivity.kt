@@ -205,6 +205,9 @@ class MainActivity : FlutterActivity() {
                     val path = call.argument<String>("path") ?: ""
                     result.success(installApk(path))
                 }
+                // 本机是否 64 位：蓝奏云那份只含 arm64 的包，32 位机装了会
+                // INSTALL_FAILED_NO_MATCHING_ABIS，Dart 侧据此退回 GitHub 通用包。
+                "is64Bit" -> result.success(Build.SUPPORTED_64_BIT_ABIS.isNotEmpty())
                 else -> result.notImplemented()
             }
         }

@@ -30,6 +30,12 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+// ---- 分发用的架构开关 ----
+// 通用包（arm64 + armv7）107.7 MB，超过蓝奏云免费账户 100 MB 的单文件上限，传不上去；
+// 只打 64 位（XXMZ_ABI=arm64）能小到 87 MB，放得进蓝奏云，国内用户下载不吃力。
+// 32 位老机仍用通用包（GitHub Release）。两个包同一套签名，可以互相覆盖安装。
+val xxmzAbiOnly: String = System.getenv("XXMZ_ABI") ?: ""
+
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
         applicationId = "com.weiwu.marxism_reader"
@@ -45,7 +51,11 @@ android {
         // 真机只有 arm64-v8a 与 armeabi-v7a 两种，x86_64 那套（56MB）只有模拟器用得上。
         // 这里保留 abiFilters 只是让 IDE/其它工具也知道目标架构；真正生效的是 packaging。
         ndk {
-            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+            abiFilters += if (xxmzAbiOnly == "arm64") {
+                listOf("arm64-v8a")
+            } else {
+                listOf("arm64-v8a", "armeabi-v7a")
+            }
         }
     }
 
@@ -58,6 +68,10 @@ android {
         jniLibs {
             exclude("lib/x86_64/**")
             exclude("lib/x86/**")
+            // 只打 64 位包时（XXMZ_ABI=arm64）连 32 位的 .so 一起剔掉，体积再小 ~20 MB。
+            if (xxmzAbiOnly == "arm64") {
+                exclude("lib/armeabi-v7a/**")
+            }
         }
     }
 

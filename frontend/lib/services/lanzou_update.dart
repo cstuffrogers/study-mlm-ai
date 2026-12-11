@@ -96,10 +96,23 @@ int sizeLabelToBytes(String label) {
   return (v * mul).round();
 }
 
+/// 这个文件名是不是「只含 64 位」的包（`xxmz-1.7.20-android-arm64-v8a.apk`）。
+///
+/// 为什么要有这个概念：通用包 107.7 MB，过了蓝奏云免费账户 100 MB 的上限传不上去，
+/// 所以蓝奏云那份是只打 64 位的（约 67 MB）。32 位老机装它只会得到
+/// `INSTALL_FAILED_NO_MATCHING_ABIS`，宁可当没查到、退回 GitHub 拿通用包。
+bool isArmOnlyApkName(String name) =>
+    RegExp(r'-arm64', caseSensitive: false).hasMatch(name.trim());
+
 /// 文件夹列表 JSON → 最新 APK 的 [ReleaseInfo]（没有 APK 返回 null）。
 ///
 /// [origin] 用来拼文件页地址；[jsonText] 是 `/filemoreajax.php` 的原样响应。
-ReleaseInfo? pickLatestApk(String jsonText, {required String origin}) {
+/// [deviceIs64Bit] 为 false 时跳过只含 64 位的包（见 [isArmOnlyApkName]）。
+ReleaseInfo? pickLatestApk(
+  String jsonText, {
+  required String origin,
+  bool deviceIs64Bit = true,
+}) {
   final Map<String, dynamic> map;
   try {
     map = jsonDecode(jsonText) as Map<String, dynamic>;
@@ -110,6 +123,7 @@ ReleaseInfo? pickLatestApk(String jsonText, {required String origin}) {
   if ('${map['zt']}' != '1') return null;
   final items = (map['text'] as List?) ?? const [];
   ReleaseInfo? best;
+  var bestArmOnly = false;
   for (final raw in items) {
     if (raw is! Map) continue;
     final name = '${raw['name_all'] ?? raw['name'] ?? ''}';
@@ -118,7 +132,17 @@ ReleaseInfo? pickLatestApk(String jsonText, {required String origin}) {
     if (version == null) continue;
     final id = '${raw['id'] ?? ''}';
     if (id.isEmpty) continue;
-    if (best != null && !isNewerVersion(version, best.version)) continue;
+    final armOnly = isArmOnlyApkName(name);
+    if (armOnly && !deviceIs64Bit) continue;
+    if (best != null) {
+      // 同一版本同时有通用包和 64 位包时，通用包优先：谁装都能用。
+      final same = !isNewerVersion(version, best.version) &&
+          !isNewerVersion(best.version, version);
+      final upgrade = isNewerVersion(version, best.version) ||
+          (same && bestArmOnly && !armOnly);
+      if (!upgrade) continue;
+    }
+    bestArmOnly = armOnly;
     best = ReleaseInfo(
       version: version,
       tagName: 'v$version',
@@ -133,7 +157,10 @@ ReleaseInfo? pickLatestApk(String jsonText, {required String origin}) {
 }
 
 /// 查蓝奏云分享文件夹里最新的 APK。失败（网络 / 改版 / 无文件）一律 null。
-Future<ReleaseInfo?> fetchLanzouRelease({http.Client? client}) async {
+Future<ReleaseInfo?> fetchLanzouRelease({
+  http.Client? client,
+  bool deviceIs64Bit = true,
+}) async {
   final c = client ?? http.Client();
   try {
     final shareUrl = Uri.parse(AppMeta.lanzouShareUrl);
@@ -188,7 +215,7 @@ Future<ReleaseInfo?> fetchLanzouRelease({http.Client? client}) async {
       return null;
     }
     return pickLatestApk(utf8.decode(resp.bodyBytes, allowMalformed: true),
-        origin: params.origin);
+        origin: params.origin, deviceIs64Bit: deviceIs64Bit);
   } catch (e) {
     debugPrint('查蓝奏云失败：$e');
     return null;

@@ -292,6 +292,21 @@ Future<bool> openReleasePage(ReleaseInfo info) async {
   }
 }
 
+/// 本机是否为 64 位安卓。
+///
+/// 用来避开「蓝奏云只放得下 64 位包」带来的问题：32 位机拿不到能装的包时退回 GitHub。
+/// 查不到就按 64 位算 —— 宁可多推一次（用户自己会看到装不上），也别把更新提示全关掉。
+Future<bool> deviceIs64Bit() async {
+  if (kIsWeb || !Platform.isAndroid) return true;
+  try {
+    final v = await kAppChannel.invokeMethod<bool>('is64Bit');
+    return v ?? true;
+  } catch (e) {
+    debugPrint('查本机位数失败：$e');
+    return true;
+  }
+}
+
 /// 是否值得显示「有新版本」：只有安卓、且能取到当前版本、且远端更新时才返回 true。
 ///
 /// 查的顺序：**蓝奏云 → GitHub**。
@@ -301,7 +316,10 @@ Future<ReleaseInfo?> checkUpdate({http.Client? client}) async {
   if (kIsWeb || !Platform.isAndroid) return null;
   final local = await currentVersionName();
   if (local == null) return null;
-  final lanzou = await fetchLanzouRelease(client: client);
+  // 本机是不是 64 位：蓝奏云那份只含 arm64 的包，32 位机装上会失败，
+  // 所以查不到「能用的包」时退回 GitHub 拿通用包（见 lanzou_update.dart）。
+  final is64 = await deviceIs64Bit();
+  final lanzou = await fetchLanzouRelease(client: client, deviceIs64Bit: is64);
   if (lanzou != null) {
     return isNewerVersion(lanzou.version, local) ? lanzou : null;
   }
