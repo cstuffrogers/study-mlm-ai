@@ -2,7 +2,7 @@
 //
 // 目录约定：
 //   <应用私有目录>/sherpa/<packId>/<模型文件>       —— 装好的包（可以整目录删）
-//   <应用私有目录>/sherpa/<packId>/<文件>.part       —— 下到一半的文件（续传用）
+//   <应用私有目录>/sherpa/<packId>/`<文件>.part`      —— 下到一半的文件（续传用）
 //   <应用私有目录>/sherpa/tmp/                      —— 合成出来的 wav（播完可清）
 //
 // 为什么要自己写下载器（不用 http 包）：
@@ -39,6 +39,10 @@ class SherpaStore {
 
   Directory? _root;
   String _preferredSource = kSherpaSources.first;
+
+  /// 仅供测试：把根目录指到一个临时目录（宿主机上跑不走 path_provider）。
+  @visibleForTesting
+  void debugSetRoot(Directory? dir) => _root = dir;
 
   /// 是否已有正在进行的下载（同时只允许一个：内存与带宽都吃不消）。
   bool get busy => _active != null;
@@ -82,9 +86,11 @@ class SherpaStore {
         total += await e.length();
       } else if (e is Directory) {
         final name = e.path.split(Platform.pathSeparator).last;
-        if (name == 'tmp') continue;
+        // tmp/ 是试听 wav，import/ 是解压暂存 —— 都不是「装好的包」，别算进占用
+        if (name == 'tmp' || name == 'import') continue;
         await for (final f in e.list(recursive: true)) {
-          if (f is File) total += await f.length();
+          // 半截的 .part 也不是装好的：下载中显示的体积不该虚高
+          if (f is File && !f.path.endsWith('.part')) total += await f.length();
         }
       }
     }
@@ -103,6 +109,22 @@ class SherpaStore {
     final r = await root();
     final dir = Directory('${r.path}${Platform.pathSeparator}tmp');
     if (!await dir.exists()) await dir.create(recursive: true);
+    return dir;
+  }
+
+  /// 导入 zip 的解压暂存区（每次导入前会清空重建）。
+  ///
+  /// 放在 sherpa 根目录下（不放 cache）：解压完要 rename 到 `<packId>/`，
+  /// 跟目标是同一卷，rename 是秒完成的；放 cache 里跨卷就只能退化成复制。
+  Future<Directory> importDir() async {
+    final r = await root();
+    final dir = Directory('${r.path}${Platform.pathSeparator}import');
+    if (await dir.exists()) {
+      try {
+        await dir.delete(recursive: true);
+      } catch (_) {}
+    }
+    await dir.create(recursive: true);
     return dir;
   }
 

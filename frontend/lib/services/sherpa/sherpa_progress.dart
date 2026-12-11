@@ -37,3 +37,14 @@ class SherpaDownloadException implements Exception {
   @override
   String toString() => message;
 }
+
+/// 导入失败（从网盘/浏览器下好的 zip 装进来）的对外异常，消息同样是中文人话。
+///
+/// 与下载分开一个类型，是因为页面对两者的提示不一样：下载失败要提示「可续传」、
+/// 导入失败要提示「zip 里缺什么/大小不对，重新下一次」。
+class SherpaImportException implements Exception {
+  const SherpaImportException(this.message);
+  final String message;
+  @override
+  String toString() => message;
+}

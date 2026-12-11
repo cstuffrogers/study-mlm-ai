@@ -1,7 +1,11 @@
 // 本地语音包的平台实现（dart:io）：接上 SherpaStore（下载/落盘）与 SherpaEngine（合成/播放）。
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
+
 import 'sherpa_engine.dart';
+import 'sherpa_import.dart';
+import 'sherpa_import_channel.dart';
 import 'sherpa_packs.dart';
 import 'sherpa_store.dart';
 
@@ -41,6 +45,37 @@ class SherpaBackend {
   }
 
   void cancelDownload() => SherpaStore.instance.cancel();
+
+  /// 从文件导入（网盘/浏览器下好的 zip）——成功返回装好的型号，用户取消返回 null。
+  ///
+  /// [onStatus] 是给界面看的一句话状态（选文件→核对→安装），已节流。
+  Future<SherpaPack?> importPack({
+    void Function(String status)? onStatus,
+  }) async {
+    if (!supported) {
+      throw const SherpaImportException('本机（非安卓）不支持导入本地语音包');
+    }
+    final store = SherpaStore.instance;
+    final staging = await store.importDir();
+    try {
+      onStatus?.call('请在文件管理里选中语音包 zip（会自动解压）');
+      final staged = await const VoicePackPicker().pickAndUnzip(staging);
+      if (staged == null) return null; // 用户取消：不是错误
+      onStatus?.call('正在核对文件…');
+      final pack = detectStagedPack(staged);
+      await verifyStagedPack(staged, pack);
+      onStatus?.call('正在安装「${pack.name}」…');
+      await installStagedPack(staged, pack, store: store);
+      return pack;
+    } finally {
+      // 取消/出错/装完都清掉暂存（一个包几十 MB，不能留在手机里）
+      try {
+        if (await staging.exists()) await staging.delete(recursive: true);
+      } catch (e) {
+        debugPrint('清导入暂存失败：$e');
+      }
+    }
+  }
 
   Future<void> removePack(SherpaPack pack) async {
     if (!supported) return;

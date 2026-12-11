@@ -25,6 +25,13 @@ class SherpaBackend {
 
   void cancelDownload() {}
 
+  /// 从文件导入语音包——浏览器版没有本地安装目录，只能如实拒绝。
+  Future<SherpaPack?> importPack({
+    void Function(String status)? onStatus,
+  }) async {
+    throw const SherpaImportException('浏览器版不支持导入本地语音包，请用手机端');
+  }
+
   Future<void> removePack(SherpaPack pack) async {}
 
   Future<void> speakText({

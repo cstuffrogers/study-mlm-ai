@@ -459,6 +459,7 @@ class _TtsSettingsScreenState extends State<TtsSettingsScreen> {
         <Widget>[
           for (final p in SherpaPacks.all) _packTile(p),
           _speakerBlock(),
+          _importBlock(),
           if (v.lastError.value.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 2, bottom: 6),
@@ -471,7 +472,8 @@ class _TtsSettingsScreenState extends State<TtsSettingsScreen> {
               padding: const EdgeInsets.only(bottom: 6),
               child: Text(
                   '已装语音包占用 ${SherpaProgress.mb(v.installedBytes)}'
-                  '（装在本机应用目录，卸载 App 时一起删除）',
+                  '（装在应用私有目录：覆盖安装新版本不会删，'
+                  '只有手动删除或卸载 App 才没了）',
                   style: const TextStyle(fontSize: 11, color: AppColors.ink400)),
             ),
           Text('· ${SherpaPacks.licenseNote}',
@@ -658,6 +660,82 @@ class _TtsSettingsScreenState extends State<TtsSettingsScreen> {
         ),
       ]),
     );
+  }
+
+  /// 「网盘下好再导入」的入口。
+  ///
+  /// 为什么不在这儿直接连网盘下载：蓝奏云单文件上限 100 MB（118/119 MB 的三个型号放不进去）、
+  /// 分享页是动态签名直链、还不认 Range（断点续传会失效）。让浏览器/网盘客户端去下，
+  /// 多线程 + 续传都是现成的；App 只负责解压、核对字节数、装进本机。
+  Widget _importBlock() {
+    final v = SherpaVoice.instance;
+    final status = v.importing.value;
+    final busy = status.isNotEmpty;
+    final blocked = busy || v.downloading;
+    return Padding(
+      padding: const EdgeInsets.only(top: 2, bottom: 10),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: AppColors.line),
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            const Icon(Icons.folder_open_rounded, size: 16, color: AppColors.brandDeep),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text('从文件导入（网盘里下好的 zip）',
+                  style: const TextStyle(
+                      fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.ink700)),
+            ),
+          ]),
+          const SizedBox(height: 6),
+          const Text(
+            '在手机浏览器或网盘客户端里把 xxmz-voicepack-<型号>.zip 下到本机，再点下面选中它。'
+            '导入不联网，装出来的和上面的「下载」完全一样；zip 里多一层目录也不影响识别。',
+            style: TextStyle(fontSize: 11.5, color: AppColors.ink500, height: 1.5),
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            '包从哪来：在 App 里下过的包、朋友传给你的包、或用电脑浏览器从模型站下好再传到'
+            '手机上，都能导入；文件叫什么都行，认的是压缩包里的模型文件。'
+            '\n'
+            '为什么会有这条：App 内下载受镜像速度和网络影响，导入这条不联网、不受影响，'
+            '换手机时直接把这个 zip 带过去也比重新下 100 多 MB 快。',
+            style: TextStyle(fontSize: 11, color: AppColors.ink400, height: 1.45),
+          ),
+          if (busy) ...[
+            const SizedBox(height: 8),
+            const LinearProgressIndicator(minHeight: 3),
+            const SizedBox(height: 6),
+            Text(status, style: const TextStyle(fontSize: 11.5, color: AppColors.ink500)),
+          ],
+          const SizedBox(height: 8),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: blocked ? null : _importPack,
+              icon: const Icon(Icons.upload_file_rounded, size: 18),
+              label: Text(busy ? '正在导入…' : '导入已下载的语音包'),
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
+
+  Future<void> _importPack() async {
+    final v = SherpaVoice.instance;
+    final pack = await v.importFromFile();
+    if (!mounted) return;
+    if (pack == null) {
+      // 用户取消就当没发生；真失败的原因同时写在卡片的「最近一次失败」里
+      if (v.lastError.value.isNotEmpty) _toast(v.lastError.value, seconds: 8);
+      return;
+    }
+    _toast('已导入「${pack.name}」：现在朗读就用它，可在上面拖编号试听音色', seconds: 6);
   }
 
   Future<void> _selectPack(SherpaPack p) async {

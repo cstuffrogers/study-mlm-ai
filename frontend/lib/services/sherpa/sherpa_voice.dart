@@ -34,6 +34,10 @@ class SherpaVoice {
   /// 最近一次失败的中文说明（下载/载入都往这儿写，页面直接显示）。
   final ValueNotifier<String> lastError = ValueNotifier<String>('');
 
+  /// 正在从文件导入时的状态文案（空串 = 没在导入）。
+  /// 解压 + 搬 120 MB 要十几秒，界面必须给出「在干什么」，不能让按钮看着像没反应。
+  final ValueNotifier<String> importing = ValueNotifier<String>('');
+
   final Map<String, SherpaProgress> _progress = <String, SherpaProgress>{};
   Set<String> _installed = <String>{};
   String _activeId = '';
@@ -165,6 +169,49 @@ class SherpaVoice {
     await _savePrefs();
     _backend.unload();
     revision.value++;
+  }
+
+  /// 从文件导入一个语音包（网盘/浏览器下好的 zip）。
+  ///
+  /// 返回装好的型号；用户取消选择文件返回 null（不算失败，不写 lastError）。
+  /// 装好后直接成为「当前使用」——用户是特地为它去下网盘的，不该再让他多点一次。
+  Future<SherpaPack?> importFromFile() async {
+    if (!supported) {
+      lastError.value = '当前版本（Web）不支持导入本地语音包';
+      revision.value++;
+      return null;
+    }
+    if (downloading) {
+      lastError.value = '已有语音包在下载，等它下完再试';
+      revision.value++;
+      return null;
+    }
+    if (importing.value.isNotEmpty) return null;
+    lastError.value = '';
+    importing.value = '正在打开文件…';
+    revision.value++;
+    try {
+      final pack = await _backend.importPack(
+        onStatus: (s) {
+          importing.value = s;
+          revision.value++;
+        },
+      );
+      if (pack == null) return null;
+      _installed = <String>{..._installed, pack.id};
+      _installedBytes = await _backend.installedBytes();
+      _activeId = pack.id;
+      _speakerId = 0;
+      await _savePrefs();
+      _backend.unload();
+      return pack;
+    } catch (e) {
+      lastError.value = e is SherpaImportException ? e.message : '$e';
+      return null;
+    } finally {
+      importing.value = '';
+      await refresh();
+    }
   }
 
   /// 下载一个包（同时只允许一个）。进度写入 [progressOf]。
@@ -335,6 +382,7 @@ class SherpaVoice {
     _installedBytes = 0;
     _cancelRequested = false;
     lastError.value = '';
+    importing.value = '';
     speaking.value = false;
   }
 }

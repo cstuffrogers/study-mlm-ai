@@ -55,6 +55,38 @@ class _FakeBackend implements SherpaBackend {
   Future<int> installedBytes() async =>
       installed.fold<int>(0, (n, id) => n + (SherpaPacks.byId(id)?.bytes ?? 0));
 
+  /// ---- 从文件导入（网盘 zip）----
+  /// 默认「用户取消」（返回 null）；设 [importPackTo] 模拟装好，设 [importFail] 模拟失败，
+  /// 设 [importGate] 把导入挂住（验证「导入中」的界面状态）。
+  SherpaPack? importPackTo;
+  String? importFail;
+  Completer<void>? importGate;
+  final List<String> importStatus = <String>[];
+  int importCalls = 0;
+
+  @override
+  Future<SherpaPack?> importPack({
+    void Function(String status)? onStatus,
+  }) async {
+    importCalls++;
+    void note(String s) {
+      importStatus.add(s);
+      onStatus?.call(s);
+    }
+
+    note('请在文件管理里选中语音包 zip（会自动解压）');
+    final gate = importGate;
+    if (gate != null) await gate.future;
+    final fail = importFail;
+    if (fail != null) throw SherpaImportException(fail);
+    final pack = importPackTo;
+    if (pack != null) {
+      installed = <String>{...installed, pack.id};
+      note('正在安装「${pack.name}」…');
+    }
+    return pack;
+  }
+
   @override
   Future<void> download(
     SherpaPack pack, {
@@ -372,6 +404,85 @@ void main() {
     expect(find.byType(Slider), findsNothing);
     expect(find.textContaining('下载（'), findsNothing);
     expect(SherpaVoice.instance.supported, isFalse);
+  });
+
+  testWidgets('有「从文件导入」入口，说明是网盘下好的 zip、导入不联网', (tester) async {
+    await _pumpScreen(tester);
+
+    expect(find.text('从文件导入（网盘里下好的 zip）'), findsOneWidget);
+    expect(find.text('导入已下载的语音包'), findsOneWidget);
+    expect(find.textContaining('xxmz-voicepack-'), findsOneWidget);
+    expect(find.textContaining('导入不联网'), findsOneWidget);
+    // 也照实说明为什么需要它，不然用户会问「App 里不是能下吗」
+    expect(find.textContaining('为什么会有这条'), findsOneWidget);
+  });
+
+  testWidgets('导入时用户取消：不冒红字、不提示失败', (tester) async {
+    fake.importPackTo = null; // 选择器被取消
+    await _pumpScreen(tester);
+
+    await _tapText(tester, '导入已下载的语音包');
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(fake.importCalls, 1);
+    expect(find.textContaining('最近一次失败'), findsNothing);
+    expect(SherpaVoice.instance.lastError.value, isEmpty);
+    expect(SherpaVoice.instance.importing.value, isEmpty);
+    // 没有任何包被记成已装
+    expect(SherpaVoice.instance.isInstalled(SherpaPacks.eula.id), isFalse);
+  });
+
+  testWidgets('导入成功：这个包变成「使用中」，并提示可以直接朗读', (tester) async {
+    fake.importPackTo = SherpaPacks.eula;
+    await _pumpScreen(tester);
+
+    await _tapText(tester, '导入已下载的语音包');
+    await tester.pump(const Duration(milliseconds: 300));
+
+    final v = SherpaVoice.instance;
+    expect(v.isInstalled(SherpaPacks.eula.id), isTrue);
+    expect(v.activeId, SherpaPacks.eula.id, reason: '特意去下了网盘，就别再让用户多点一次「使用」');
+    expect(find.text('使用中'), findsOneWidget);
+    expect(find.textContaining('已导入「${SherpaPacks.eula.name}」'), findsOneWidget);
+    expect(find.textContaining('最近一次失败'), findsNothing);
+    expect(fake.unloaded, isTrue, reason: '换了模型要把上一包的内存放掉');
+  });
+
+  testWidgets('导入失败的原因照实写在页面上（不静默）', (tester) async {
+    fake.importFail = '这个 zip 跟「Theresa（二次元角色声线）」对不上：大小不对：「theresa.onnx」'
+        '应为 116.3 MB，实际 40.1 MB。多半是没下完整，重新下一次再导入。';
+    await _pumpScreen(tester);
+
+    await _tapText(tester, '导入已下载的语音包');
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.textContaining('最近一次失败：这个 zip 跟'), findsOneWidget);
+    // 卡片里一行红字 + 一次性 toast，两处都有这句（都要有，用户才不容易漏掉）
+    expect(find.textContaining('多半是没下完整'), findsWidgets);
+    expect(find.text('导入已下载的语音包'), findsOneWidget, reason: '失败后要能再试一次');
+  });
+
+  testWidgets('导入中：显示在做什么，按钮不给死点', (tester) async {
+    fake.importPackTo = SherpaPacks.melo;
+    fake.importGate = Completer<void>();
+    await _pumpScreen(tester);
+
+    await _tapText(tester, '导入已下载的语音包');
+    await tester.pump();
+
+    expect(SherpaVoice.instance.importing.value, isNotEmpty);
+    expect(find.text('正在导入…'), findsOneWidget);
+    expect(find.textContaining('选中语音包 zip'), findsOneWidget);
+    final btn = tester.widget<OutlinedButton>(
+      find.widgetWithText(OutlinedButton, '正在导入…'),
+    );
+    expect(btn.onPressed, isNull, reason: '导入中不能再点第二下');
+
+    fake.importGate!.complete();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(SherpaVoice.instance.importing.value, isEmpty);
+    expect(find.text('导入已下载的语音包'), findsOneWidget);
   });
 
   testWidgets('窄屏 + 系统大字号：这一栏不溢出（320x568@1.5，逐屏滚动）', (tester) async {

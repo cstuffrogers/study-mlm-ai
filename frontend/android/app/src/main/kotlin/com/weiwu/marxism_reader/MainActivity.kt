@@ -15,8 +15,10 @@ import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import androidx.core.content.FileProvider
 import io.flutter.plugin.common.MethodChannel
+import java.io.BufferedInputStream
 import java.io.File
 import java.util.Locale
+import java.util.zip.ZipInputStream
 
 /**
  * 安卓原生 TTS（系统 TextToSpeech 引擎，离线可用）。
@@ -55,6 +57,13 @@ class MainActivity : FlutterActivity() {
     /** 本地语音包（sherpa-onnx wav）的播放通道与播放器。 */
     private var sherpaAudio: MethodChannel? = null
     private var sherpaPlayer: MediaPlayer? = null
+
+    /** 从文件导入语音包（SAF 选 zip + 流式解压）的通道与挂起的请求。 */
+    private var voicePackCh: MethodChannel? = null
+    private var pendingPackResult: MethodChannel.Result? = null
+    private var pendingPackOutDir: String? = null
+    private var pendingPackMaxBytes: Long = 320L * 1024 * 1024
+    private val pickPackRequest = 4711
 
     /**
      * 本次朗读的**最后一段** utteranceId（形如 `reader-auto-work-3#7`）。
@@ -220,7 +229,185 @@ class MainActivity : FlutterActivity() {
                 else -> result.notImplemented()
             }
         }
+
+        // ---- 从文件导入语音包（网盘/浏览器下好的 zip）----
+        // 为什么不放在 App 内直接连网盘下：蓝奏云单文件上限 100 MB（三个大包放不进去）、
+        // 分享页是动态签名直链、且不认 Range（断点续传失效）。让用户用浏览器/网盘客户端
+        // 下好 zip 再导入，速度与续传都由下载器负责，App 只负责解压 + 核对 + 装。
+        val packCh = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "xxmz/voicepack")
+        voicePackCh = packCh
+        packCh.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "pickZip" -> {
+                    val outDir = call.argument<String>("outDir") ?: ""
+                    val maxBytes = (call.argument<Number>("maxBytes")?.toLong()
+                        ?: (320L * 1024 * 1024))
+                    when {
+                        outDir.isBlank() ->
+                            result.error("bad_out", "解压目录为空", null)
+                        pendingPackResult != null ->
+                            result.error("busy", "上一次导入还没结束，稍等一下", null)
+                        else -> {
+                            pendingPackResult = result
+                            pendingPackOutDir = outDir
+                            pendingPackMaxBytes = maxBytes
+                            startPackPicker()
+                        }
+                    }
+                }
+                else -> result.notImplemented()
+            }
+        }
     }
+
+    // ---- 从文件导入语音包：系统文件选择器 + 解压 ----
+
+    private fun startPackPicker() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+            // 不同文件管理器给 zip 报的 MIME 不一样，三种都放行，否则用户选不中文件
+            putExtra(
+                Intent.EXTRA_MIME_TYPES,
+                arrayOf(
+                    "application/zip",
+                    "application/x-zip-compressed",
+                    "application/octet-stream",
+                ),
+            )
+        }
+        try {
+            @Suppress("DEPRECATION")
+            startActivityForResult(intent, pickPackRequest)
+        } catch (e: Exception) {
+            finishPackPick(null, "打不开系统的文件选择器：${e.message}")
+        }
+    }
+
+    /**
+     * 解压语音包 zip 到 [outDirPath]。
+     *
+     * 三个要点：
+     *  · 流式解压（ZipInputStream），内存只占几十 KB —— 整包读进内存的话 120 MB 的包会把低端机杀掉；
+     *  · 只落地**文件名**（丢掉 zip 里的目录层级）：网盘里下的常见 `<仓库名>/<仓库名>.onnx` 多一层目录，
+     *    而 Dart 侧就是按文件名认型号的，落地时拍平最省事；
+     *  · 总解压量超过 [maxBytes] 立刻中止（防 zip 炸弹 / 防把手机塞满），这是安全阀不是限速。
+     */
+    private fun unzipVoicePack(uri: Uri, outDirPath: String, maxBytes: Long): UnzipOutcome {
+        val out = File(outDirPath)
+        if (!out.exists() && !out.mkdirs()) {
+            return UnzipOutcome(null, "解压目录建不出来：$outDirPath", 0)
+        }
+        var total = 0L
+        var entries = 0
+        val stream = try {
+            contentResolver.openInputStream(uri)
+        } catch (e: Exception) {
+            null
+        } ?: return UnzipOutcome(null, "读不到这个文件（可能没有访问权限）", 0)
+        try {
+            stream.use { ins ->
+                ZipInputStream(BufferedInputStream(ins)).use { zip ->
+                    val buf = ByteArray(64 * 1024)
+                    while (true) {
+                        var entry: java.util.zip.ZipEntry? = null
+                        try {
+                            entry = zip.nextEntry
+                        } catch (e: Exception) {
+                            // 截断的 zip 常常在这里抛：明确告诉用户重下，而不是装个半截
+                            return UnzipOutcome(null, "这个文件不是完整的 zip（${e.message}）", entries)
+                        }
+                        if (entry == null) break
+                        if (entry.isDirectory) {
+                            zip.closeEntry()
+                            continue
+                        }
+                        // 只取最后一段文件名：路径穿越（../）与多余目录层级一起挡掉
+                        // 92.toChar() 就是反斜杠：zip 条目里两种分隔符都见过，直接在源码里写反斜杠容易被打字/转义搞错
+                        val base = entry.name.substringAfterLast('/').substringAfterLast(92.toChar())
+                        if (base.isEmpty() || base == "." || base == ".." || looksUnsafe(base)) {
+                            zip.closeEntry()
+                            continue
+                        }
+                        val target = File(out, base)
+                        target.outputStream().use { os ->
+                            while (true) {
+                                val n = zip.read(buf)
+                                if (n <= 0) break
+                                total += n
+                                if (total > maxBytes) {
+                                    return UnzipOutcome(
+                                        null,
+                                        "压缩包解压后超过 ${maxBytes / 1024 / 1024} MB，已中止导入",
+                                        entries,
+                                    )
+                                }
+                                os.write(buf, 0, n)
+                            }
+                        }
+                        zip.closeEntry()
+                        entries++
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            return UnzipOutcome(null, "解压失败：${e.message}", entries)
+        }
+        if (entries == 0) return UnzipOutcome(null, "这个 zip 里没有文件（下载可能没完成）", 0)
+        return UnzipOutcome(outDirPath, null, entries)
+    }
+
+    /** 文件名里带控制字符的一律跳过（落地前已取 basename，这里只兜底）。 */
+    private fun looksUnsafe(name: String): Boolean {
+        for (c in name) if (c.code < 0x20) return true
+        return false
+    }
+
+    private fun finishPackPick(dir: String?, error: String?, entries: Int = 0) {
+        val r = pendingPackResult ?: return
+        pendingPackResult = null
+        pendingPackOutDir = null
+        Handler(Looper.getMainLooper()).post {
+            if (error != null) {
+                r.error("io", error, null)
+            } else if (dir == null) {
+                r.success(null) // 用户取消：Dart 侧当作「没做」，不报错
+            } else {
+                r.success(mapOf("dir" to dir, "entries" to entries))
+            }
+        }
+    }
+
+    /**
+     * 系统文件选择器的回调（SAF 只能走这个旧入口，FlutterActivity 没有
+     * ActivityResultContracts 的封装）。
+     *
+     * 解压必须放后台线程：120 MB 的包在主线程解，界面会僵十几秒甚至 ANR。
+     */
+    @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (requestCode == pickPackRequest) {
+            val uri = if (resultCode == RESULT_OK) data?.data else null
+            if (uri == null) {
+                finishPackPick(null, null)
+                return
+            }
+            val outDir = pendingPackOutDir ?: ""
+            val maxBytes = pendingPackMaxBytes
+            if (outDir.isEmpty()) {
+                finishPackPick(null, "解压目录为空")
+                return
+            }
+            Thread {
+                val outcome = unzipVoicePack(uri, outDir, maxBytes)
+                finishPackPick(outcome.dir, outcome.error, outcome.entries)
+            }.start()
+            return
+        }
+        super.onActivityResult(requestCode, resultCode, data)
+    }
+
+    private data class UnzipOutcome(val dir: String?, val error: String?, val entries: Int)
 
     /**
      * 播放一段本地合成的 wav。
