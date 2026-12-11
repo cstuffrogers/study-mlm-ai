@@ -166,8 +166,10 @@ void main() {
     String? findLabel(WidgetTester tester) {
       for (final t in tester.widgetList<Text>(find.byType(Text))) {
         final d = t.data;
+        // 未定位时是「共 N 处」，定位后是「k/N」（D282）
         if (d != null &&
-            RegExp(r'^\d+/\d+$').hasMatch(d) &&
+            (RegExp(r'^\d+/\d+$').hasMatch(d) ||
+                RegExp(r'^共 \d+ 处$').hasMatch(d)) &&
             t.style?.fontSize == 11.5) {
           return d;
         }
@@ -200,14 +202,23 @@ void main() {
       expect(pageLabel(tester), before, reason: '查找条不许把 body 挤小（AppBar 高度必须不变）');
     });
 
-    testWidgets('输入关键词：显示「1/N」并染底，关掉后全部消失', (tester) async {
+    testWidgets('输入关键词：只报总数、不跳页，关掉后底色全部消失', (tester) async {
       await pumpReader(tester);
+      final before = pageLabel(tester);
       await openFind(tester);
 
       await typeFind(tester, '哲学');
       expect(tester.takeException(), isNull);
 
-      expect(findLabel(tester), startsWith('1/'), reason: '命中计数应长成 1/N');
+      // D282：搜完停在原地（不再被拽回本书第一处），只显示总数。
+      expect(findLabel(tester), matches(RegExp(r'^共 \d+ 处$')),
+          reason: '没定位时只报总数');
+      expect(pageLabel(tester), before, reason: '搜索本身不许跳页');
+
+      // 按「下一处」才走动；落到的那一页要真有底色。
+      await tester.tap(find.byTooltip('下一处（回车）'));
+      await tester.pump(const Duration(milliseconds: 320));
+      expect(findLabel(tester), matches(RegExp(r'^\d+/\d+$')));
       expect(highlightedSpans(tester), greaterThan(0), reason: '命中处要染底');
 
       await tester.tap(find.byTooltip('关闭查找'));
@@ -217,29 +228,28 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('下一处 / 上一处：计数跟着走，并且首尾循环', (tester) async {
+    testWidgets('下一处 / 上一处：相对走动，计数跟着走', (tester) async {
       await pumpReader(tester);
       await openFind(tester);
       await typeFind(tester, '哲学');
 
-      final first = findLabel(tester);
-      expect(first, isNotNull);
-      expect(first, startsWith('1/'));
-      final total = int.parse(first!.split('/').last);
-      expect(total, greaterThan(1), reason: '《大众哲学》里「哲学」不止一处');
+      // 第一次按箭头：从当前页往后找第一处（不是固定第 1 处）。
+      await tester.tap(find.byTooltip('下一处（回车）'));
+      await tester.pump(const Duration(milliseconds: 320));
+      final a = findLabel(tester);
+      expect(a, isNotNull, reason: '定位后要显示 k/N');
+      expect(a, matches(RegExp(r'^\d+/\d+$')));
+      final total = int.parse(a!.split('/').last);
+      expect(total, greaterThan(1));
 
       await tester.tap(find.byTooltip('下一处（回车）'));
       await tester.pump(const Duration(milliseconds: 320));
-      expect(find.text('2/$total'), findsOneWidget);
+      final b = findLabel(tester);
+      expect(b, isNot(a), reason: '再按下一处要前进一处');
 
       await tester.tap(find.byTooltip('上一处（Shift+回车）'));
       await tester.pump(const Duration(milliseconds: 320));
-      expect(find.text('1/$total'), findsOneWidget);
-
-      // 从第 1 处再往前 → 循环到最后一处（Word 的行为）
-      await tester.tap(find.byTooltip('上一处（Shift+回车）'));
-      await tester.pump(const Duration(milliseconds: 320));
-      expect(find.text('$total/$total'), findsOneWidget);
+      expect(findLabel(tester), a, reason: '上一处要回到刚才那一处');
       expect(tester.takeException(), isNull);
     });
 
@@ -254,14 +264,20 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('命中在书的中段：查找能跳到那一页（不是只在第 1 页打转）', (tester) async {
+    testWidgets('命中在书的中段：搜索不跳页，按箭头才把页码带过去', (tester) async {
       await pumpReader(tester);
-      expect(pageLabel(tester), startsWith('1/'));
+      final before = pageLabel(tester);
+      expect(before, startsWith('1/'));
 
       await openFind(tester);
       await typeFind(tester, midPara);
 
-      expect(findLabel(tester), startsWith('1/'));
+      expect(findLabel(tester), startsWith('共 '), reason: '只报总数');
+      expect(pageLabel(tester), before, reason: '搜索本身不许跳页');
+
+      await tester.tap(find.byTooltip('下一处（回车）'));
+      await tester.pump(const Duration(milliseconds: 320));
+      await tester.pump(const Duration(milliseconds: 320));
       expect(pageLabel(tester), isNot(startsWith('1/')),
           reason: '中段的命中必须把页码带到后面去');
       expect(highlightedSpans(tester), greaterThan(0));

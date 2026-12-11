@@ -206,6 +206,39 @@ List<(int, int)> readerFindRangesInBlock(
   return out;
 }
 
+/// 从「当前正在看的这一页」出发挑上一处 / 下一处命中。
+///
+/// 返回 `(下标, 是否绕回另一端)`；下标 -1 表示一处都没有。
+/// [hitPages] 与命中列表一一对应，元素为该命中真正落在的页（算不出给 null）。
+///
+/// 口径（D282，用户实报）：搜完不跳页；第一次按箭头是「从当前页往后（前）
+/// 找第一处」，不是从本书第一处开始 —— 否则停在第 300 页查个词，会被拽回第 1 处。
+/// 定位过之后才按相对位置走，首尾循环。
+@visibleForTesting
+(int, bool) readerFindStep(
+    List<int?> hitPages, int current, int page, int dir) {
+  final n = hitPages.length;
+  if (n == 0) return (-1, false);
+  final stepDir = dir < 0 ? -1 : 1;
+  if (current >= 0 && current < n) {
+    final raw = current + stepDir;
+    final idx = ((raw % n) + n) % n;
+    return (idx, raw < 0 || raw >= n);
+  }
+  if (stepDir > 0) {
+    for (var i = 0; i < n; i++) {
+      final p = hitPages[i];
+      if (p != null && p > page) return (i, false);
+    }
+    return (0, true);
+  }
+  for (var i = n - 1; i >= 0; i--) {
+    final p = hitPages[i];
+    if (p != null && p < page) return (i, false);
+  }
+  return (n - 1, true);
+}
+
 const _kColors = <int>[
   0xFFFFE08A, // 黄
   0xFFB9E6A8, // 绿
@@ -496,6 +529,8 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
   List<ReaderFindHit> _findHits = const [];
   /// 当前第几处命中（0 起；-1 = 关键词为空或无命中）。
   int _findIndex = -1;
+  /// 命中 → 所在页的缓存（[_hitPage] 填；分页一变就置空）。
+  List<int?>? _findPages;
   /// 输入防抖：每敲一个字都重建可见页的高亮会明显发涩，等一下再收集。
   Timer? _findDebounce;
   /// 单次查找的命中上限，见 [readerFindHits]。
@@ -640,6 +675,7 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
         _paragraphs = list;
         _findTexts = texts;
         _pieceStarts = const [];
+        _findPages = null;
         _chunkIds = ids;
         _headings = heads;
         _focusPara = focusPara;
@@ -648,6 +684,7 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
         _docSize = null;
         // 一次性：带上来的问题只发一次，之后翻页/重排都不再重复发
         _findHits = const [];
+        _findPages = null;
         _findIndex = -1;
         _findQuery = '';
         _pendingAsk = widget.askText;
@@ -846,6 +883,7 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
     setState(() {
       _doc = doc;
       _pieceStarts = ReaderPaginator.pieceStarts(doc);
+      _findPages = null;
       _docSize = size;
       _docScaler = scaler;
       _docStyle = style;
@@ -924,6 +962,7 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
       _fontSize = next;
       _doc = null;
       _pieceStarts = const [];
+      _findPages = null;
       _docSize = null;
       _lastValidSize = null;
       _building = false;
@@ -1555,6 +1594,7 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
       _findOpen = false;
       _findQuery = '';
       _findHits = const [];
+      _findPages = null;
       _findIndex = -1;
     });
     _findFocus.unfocus();
@@ -1567,7 +1607,10 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
     });
   }
 
-  /// 重新收集命中：有关键词就直接跳到第一处（Word 也是边打边跳）。
+  /// 重新收集命中：只算命中 + 在本页染色，**不跳页**（D282）。
+  ///
+  /// 用户实报：这里原来一搜就跳到本书第一处，人在第 300 页查个词也被拽回去。
+  /// 现在搜完停在原地，走不走、往哪走由右侧上下箭头决定（[_findStep]）。
   void _collectFind(String raw) {
     final q = raw.trim();
     if (q == _findQuery) return;
@@ -1575,6 +1618,7 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
       setState(() {
         _findQuery = '';
         _findHits = const [];
+        _findPages = null;
         _findIndex = -1;
       });
       return;
@@ -1583,33 +1627,57 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
     setState(() {
       _findQuery = q;
       _findHits = hits;
-      _findIndex = hits.isEmpty ? -1 : 0;
+      _findPages = null;
+      // 只在本页标出命中，**不跳页**：搜完还站在原地，走不走由箭头决定。
+      _findIndex = -1;
     });
     if (hits.length >= _findMaxHits) {
       _snack('命中太多，只列到第 $_findMaxHits 处');
     }
-    if (hits.isNotEmpty) _jumpFind(0, silent: true);
   }
 
-  /// 跳到第 [i] 处命中（首尾循环）；[silent] 时不弹「已回到第一处」。
-  Future<void> _jumpFind(int i, {bool silent = false}) async {
+  /// 第 [idx] 处命中落在第几页（拿不到返回 null）。
+  int? _hitPage(int idx) {
+    if (idx < 0 || idx >= _findHits.length) return null;
+    // 一处一算要走一遍整本分页，按箭头又要连着算 → 算一次就缓存，
+    // 分页一变（改字号）整表作废（见各 `_pieceStarts` 赋值处）。
+    final cache = _findPages ??= [
+      for (var i = 0; i < _findHits.length; i++) _hitPageRaw(i),
+    ];
+    return idx < cache.length ? cache[idx] : null;
+  }
+
+  int? _hitPageRaw(int idx) {
+    final doc = _doc;
+    if (doc == null) return null;
+    final hit = _findHits[idx];
+    return readerFindHitPage(doc, _pieceStarts, hit.para, hit.start) ??
+        _pageOfParaIn(doc, hit.para);
+  }
+
+  /// 上一处 / 下一处：[dir] 为 -1 / +1。
+  ///
+  /// 口径（D282，用户实报）：**搜完不跳页**，只有按箭头才走动；而且是
+  /// 「从当前正在看的这一页」往后/往前找，不是每次都从本书第一处开始。
+  /// 已经定位过之后才按「上一处/下一处」的相对位置走，首尾循环。
+  Future<void> _findStep(int dir, {bool silent = false}) async {
     if (_findHits.isEmpty) return;
     final n = _findHits.length;
-    final idx = ((i % n) + n) % n;
-    final hit = _findHits[idx];
-    if (idx != _findIndex) setState(() => _findIndex = idx);
-    final doc = _doc;
-    final page = doc == null
-        ? null
-        : (readerFindHitPage(doc, _pieceStarts, hit.para, hit.start) ??
-            _pageOfParaIn(doc, hit.para));
+    final stepDir = dir < 0 ? -1 : 1;
+    final pages = <int?>[for (var i = 0; i < n; i++) _hitPage(i)];
+    final (idx, wrapped) = readerFindStep(pages, _findIndex, _page, stepDir);
+    if (idx < 0) return;
+    setState(() => _findIndex = idx);
+    final page = pages[idx];
     if (page != null && page != _page) {
       // 不借 `_focusPara`：那是「笔记定位」的锚点，查找只染色命中字，
       // 不要顺手把整段涂成金色，否则两套定位语义混在一起。
       await _goto(page);
     }
     if (!mounted) return;
-    if (!silent && idx == 0 && n > 1) _snack('已回到第一处（共 $n 处）');
+    if (!silent && wrapped && n > 1) {
+      _snack(stepDir > 0 ? '已回到第一处（共 $n 处）' : '已是最后一处（共 $n 处）');
+    }
   }
 
   void _onSelectionChanged(SelectedContent? sel) {
@@ -1887,7 +1955,9 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
         ? ''
         : total == 0
             ? '无匹配'
-            : '${_findIndex >= 0 ? _findIndex + 1 : 1}/$total';
+            : _findIndex >= 0
+                ? '${_findIndex + 1}/$total'
+                : '共 $total 处';
     return Row(
       children: [
         Expanded(
@@ -1908,11 +1978,12 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
                 hintStyle: TextStyle(fontSize: 14, color: AppColors.ink400),
               ),
               onChanged: _onFindChanged,
+              // 回车 / 键盘上的「搜索」＝只收集命中（计数 + 本页染色），
+              // **不跳页**；走动交给右侧箭头（D282）。
               onSubmitted: (v) {
                 _findDebounce?.cancel();
                 _findDebounce = null;
-                if (v.trim() != _findQuery) _collectFind(v);
-                _jumpFind(_findIndex + 1);
+                _collectFind(v);
               },
             ),
           ),
@@ -1933,13 +2004,13 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
           tooltip: '上一处（Shift+回车）',
           visualDensity: VisualDensity.compact,
           icon: const Icon(Icons.keyboard_arrow_up_rounded),
-          onPressed: _findHits.isEmpty ? null : () => _jumpFind(_findIndex - 1),
+          onPressed: _findHits.isEmpty ? null : () => _findStep(-1),
         ),
         IconButton(
           tooltip: '下一处（回车）',
           visualDensity: VisualDensity.compact,
           icon: const Icon(Icons.keyboard_arrow_down_rounded),
-          onPressed: _findHits.isEmpty ? null : () => _jumpFind(_findIndex + 1),
+          onPressed: _findHits.isEmpty ? null : () => _findStep(1),
         ),
         IconButton(
           tooltip: '关闭查找',
