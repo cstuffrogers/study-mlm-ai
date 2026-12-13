@@ -2678,7 +2678,16 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
     if (f.id != _autoId && !f.id.startsWith('reader-auto-')) return;
     // 先收摊（内部会 ttsStop），再提示 —— 顺序反了提示会被收摊流程冲掉。
     _finishAuto();
-    _snack('连续朗读已停止：${f.message}', ms: 6000);
+    // 这句话是定位问题的唯一证据：给个「复制」，用户不用手抄。
+    _snack(
+      '连续朗读已停止：${f.message}',
+      ms: 6000,
+      actionLabel: '复制',
+      onAction: () {
+        Clipboard.setData(ClipboardData(text: f.message));
+        _snack('已复制');
+      },
+    );
   }
 
   /// 朗读被停 / 被别的喇叭抢走 → 连续朗读跟着收摊，

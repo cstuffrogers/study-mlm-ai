@@ -22,6 +22,14 @@ import 'package:sherpa_onnx/sherpa_onnx.dart' as sherpa;
 import 'sherpa_text.dart';
 import 'wav_pcm16.dart';
 
+/// 临时 wav 的文件名：只用 ASCII 任务号，**绝不**用任务 id 拼。
+///
+/// 导入书的朗读 id 形如 `reader-page-imp:xxx-0#7`，冒号被直接拼进文件名过；
+/// 个别 ROM 的文件层/播放器对名字里的冒号、全角字符、空格处理不一致，
+/// 会出现「文件明明在、播放器就是打不开」。名字与内容无关后，这类干扰归零。
+String sherpaWavPath(Directory dir, int seq, int index) =>
+    '${dir.path}${Platform.pathSeparator}tts_${seq}_$index.wav';
+
 /// 播报通道（MainActivity.kt 里实现 play/stop，播完回 done）。
 const MethodChannel kSherpaAudioChannel = MethodChannel('xxmz/audio');
 
@@ -75,6 +83,7 @@ class SherpaLoadSpec {
 class _Task {
   _Task({
     required this.id,
+    required this.seq,
     required this.sentences,
     required this.sid,
     required this.speed,
@@ -84,6 +93,9 @@ class _Task {
   });
 
   final String id;
+
+  /// 任务号：只用于区分临时 wav 文件（见 sherpaWavPath）。
+  final int seq;
   final List<String> sentences;
   final int sid;
   final double speed;
@@ -104,6 +116,10 @@ class _Task {
 
   /// 连续播放失败次数：两次说明这台手机的播放器打不开这些 wav，如实报错别静默。
   int playFails = 0;
+
+  /// 有多少句根本没合成出音频（引擎返回空 / 文件是空的）。
+  /// 整页都为 0 时不能「静悄悄念完」，那等于没声音也没提示。
+  int noAudio = 0;
 }
 
 class SherpaEngine {
@@ -222,6 +238,16 @@ class SherpaEngine {
     final index = (msg['index'] as num?)?.toInt() ?? -1;
     final path = '${msg['path'] ?? ''}';
     if (index < 0 || path.isEmpty) return;
+    if (!_wavPlayable(path)) {
+      // 文件在、但只有 44 字节头（0 帧）：播放器只会报「打不开」，
+      // 用户听到的是一段静音。按「这句没合成出声音」处理，别算成播放失败。
+      _onGenError(<String, Object?>{
+        'id': t.id,
+        'index': index,
+        'msg': '这句没合成出声音（合成结果里没有音频数据）',
+      });
+      return;
+    }
     t.wavs[index] = path;
     t.stall?.cancel();
     t.stall = null;
@@ -235,15 +261,57 @@ class SherpaEngine {
     if (t == null || t.stopped || t.finished) return;
     if ('${msg['id']}' != t.id) return;
     debugPrint('本地语音包合成失败：$text');
+    t.noAudio++;
     // 单句失败不该整个任务哑掉：跳过它继续念后面的。
     t.next = ((msg['index'] as num?)?.toInt() ?? t.next) + 1;
     t.playing = false;
     _pump(t);
     if (t.next >= t.sentences.length) {
-      _finish(t);
+      _finishIfSilent(t);
     } else {
       _playNext(t);
     }
+  }
+
+  /// 一句音频都没合成出来时，别「念完了」——那在用户侧等于没声音也没提示。
+  void _finishIfSilent(_Task t) {
+    if (t.noAudio >= t.sentences.length) {
+      _finish(t, error: '本地语音包念不出这一页（文字里没有它能念的字）');
+      return;
+    }
+    _finish(t);
+  }
+
+  /// 能播的最低要求：文件在、且 44 字节 WAV 头之后还有数据。
+  bool _wavPlayable(String path) {
+    try {
+      final f = File(path);
+      return f.existsSync() && f.lengthSync() > 44;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// 开念前清掉**别的任务**留下的 wav（只碰 `tts_` 前缀、任务号不是本次的）。
+  ///
+  /// 以前是「开念前异步删整个临时目录」，会和刚落地的新 wav 撞车：
+  /// 新文件被删掉，播放器拿到的路径指向空气 → 用户听到「放不出声音」。
+  Future<void> _cleanStaleWav(Directory dir, int keepSeq) async {
+    try {
+      if (!await dir.exists()) return;
+      await for (final e in dir.list()) {
+        if (e is! File) continue;
+        final name = e.path.split(Platform.pathSeparator).last;
+        if (!name.startsWith('tts_')) continue;
+        final parts = name.split('_');
+        if (parts.length < 2) continue;
+        final seq = int.tryParse(parts[1]);
+        if (seq == null || seq == keepSeq) continue;
+        try {
+          await e.delete();
+        } catch (_) {}
+      }
+    } catch (_) {}
   }
 
   /// 开始朗读。同一个 id 再次调用 = 上一个任务作废。
@@ -268,9 +336,11 @@ class SherpaEngine {
       old.finished = true;
       old.safety?.cancel();
     }
-    final id = '$taskId#${++_taskSeq}';
+    final seq = ++_taskSeq;
+    final id = '$taskId#$seq';
     final task = _Task(
       id: id,
+      seq: seq,
       sentences: sentences,
       sid: sid,
       speed: speed,
@@ -280,6 +350,8 @@ class SherpaEngine {
     );
     _task = task;
     busy.value = true;
+    // 顺手清掉上一次任务留下的 wav（按任务号隔离，碰不到本任务刚写的文件）。
+    unawaited(_cleanStaleWav(task.wavDir, seq));
     // 兜底：合成线程一句 wav 都没吐出来（内存不足 / 模型文件不完整）时，
     // 界面会一直停在「正在准备」、喇叭一直亮着，用户听到的就是「点了没声音」。
     // 一句话合成通常 1~3 秒，25 秒还没有第一句就当失败讲清楚。
@@ -308,7 +380,7 @@ class SherpaEngine {
     // 只预取一句：内存里同时只有 1~2 个 wav，低端机不至于被 44.1k 音频撑爆。
     while (t.requested < t.sentences.length && t.requested <= t.next + 1) {
       final i = t.requested;
-      final path = '${t.wavDir.path}${Platform.pathSeparator}${t.id.replaceAll('#', '_')}_$i.wav';
+      final path = sherpaWavPath(t.wavDir, t.seq, i);
       cmd.send(<String, Object>{
         'cmd': 'gen',
         'id': t.id,
@@ -372,7 +444,7 @@ class SherpaEngine {
     t.playing = false;
     t.next++;
     if (t.next >= t.sentences.length) {
-      _finish(t);
+      _finishIfSilent(t);
       return;
     }
     _pump(t);

@@ -15,6 +15,7 @@ import '../services/sherpa/sherpa_progress.dart';
 import '../services/sherpa/sherpa_voice.dart';
 import '../services/tts.dart';
 import '../services/tts_diag.dart';
+import '../services/tts_selfcheck.dart';
 import '../services/tts_settings.dart';
 import '../services/tts_voice_slots.dart';
 import '../theme/app_theme.dart';
@@ -442,9 +443,66 @@ class _TtsSettingsScreenState extends State<TtsSettingsScreen> {
                 label: const Text('查看 / 复制朗读诊断'),
               ),
             ),
+            const SizedBox(height: 8),
+            // 不用翻书、不用点喇叭：在这里直接把「合成 → 播放」跑一遍，
+            // 断在哪一步（语音包 / 合成 / 播放）当场写进记录里。
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                onPressed: _selfChecking ? null : _selfCheck,
+                icon: Icon(
+                  _selfChecking ? Icons.hourglass_top_outlined : Icons.play_circle_outline,
+                  size: 18,
+                ),
+                label: Text(_selfChecking ? '正在跑自检…' : '跑一次朗读自检（听得到吗）'),
+              ),
+            ),
           ]);
         },
       );
+
+  bool _selfChecking = false;
+
+  /// 自检：走用户当前选的那条路念一句固定的话，把结果摊给用户看。
+  Future<void> _selfCheck() async {
+    setState(() => _selfChecking = true);
+    String report;
+    try {
+      report = await runTtsSelfCheck();
+    } catch (e) {
+      report = '自检没跑起来：$e';
+    } finally {
+      if (mounted) setState(() => _selfChecking = false);
+    }
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('朗读自检结果'),
+        content: SizedBox(
+          width: 420,
+          child: SingleChildScrollView(
+            child: SelectableText(report, style: const TextStyle(fontSize: 12, height: 1.6)),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () async {
+              await Clipboard.setData(ClipboardData(text: report));
+              if (ctx.mounted) Navigator.of(ctx).pop();
+              if (!mounted) return;
+              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                content: Text('已复制，粘贴出来就能看'),
+                duration: Duration(seconds: 2),
+              ));
+            },
+            child: const Text('复制'),
+          ),
+          TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('关闭')),
+        ],
+      ),
+    );
+  }
 
   Future<void> _showDiag() async {
     final lines = ttsDiagLines();

@@ -299,8 +299,9 @@ void ttsSpeak(
     _doneById.remove(id);
     ttsCurrent.value = id;
     final speed = rate * TtsSettings.instance.preset.rate;
-    // 开念前清一次临时 wav：上次念完的残留不该越积越多（没人念时才清）。
-    if (!sherpa.speaking.value) unawaited(sherpa.cleanTempAudio());
+    // 临时 wav 的清理交给引擎按任务号做（sherpaWavPath / _cleanStaleWav）：
+    // 早先在这里「开念前异步删整个目录」，会和刚写出来的新 wav 撞车——
+    // 新文件刚落地就被删，播放器拿到的路径指向空气，用户听到的是「放不出声音」。
     final accepted = sherpa.speak(
       body,
       taskId: id,

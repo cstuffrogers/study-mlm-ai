@@ -9,6 +9,8 @@
 // 重试用尽就停读；本按钮负责把这件事讲明白 —— 只有「刚才是本按钮在念」时才提示，
 // 免得一个页面几个喇叭一起弹。
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
 import '../screens/tts_settings_screen.dart';
 import '../services/tts.dart';
 import '../theme/app_theme.dart';
@@ -97,19 +99,54 @@ class _SpeakButtonState extends State<SpeakButton> {
     messenger.showSnackBar(SnackBar(
       content: Text(message),
       duration: const Duration(seconds: 8),
+      // 「详情」而不是「去设置」：光看一行 snack 用户抄不下来，
+      // 而这句话正是定位问题的唯一证据（要能复制、要能截图）。
       action: withSettings
           ? SnackBarAction(
-              label: '去设置',
+              label: '详情',
               onPressed: () {
                 if (!mounted) return;
-                Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                      builder: (_) => const TtsSettingsScreen()),
-                );
+                _showDetail(message);
               },
             )
           : null,
     ));
+  }
+
+  /// 把失败原因摊开：可复制、可截图，还能一步跳到「语音包设置」。
+  Future<void> _showDetail(String message) async {
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('朗读没出声'),
+        content: SizedBox(
+          width: 420,
+          child: SingleChildScrollView(
+            child: SelectableText(message, style: const TextStyle(fontSize: 13, height: 1.6)),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () async {
+              await Clipboard.setData(ClipboardData(text: message));
+              if (ctx.mounted) Navigator.of(ctx).pop();
+            },
+            child: const Text('复制'),
+          ),
+          TextButton(
+            onPressed: () {
+              Navigator.of(ctx).pop();
+              if (!mounted) return;
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const TtsSettingsScreen()),
+              );
+            },
+            child: const Text('去设置'),
+          ),
+          TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('关闭')),
+        ],
+      ),
+    );
   }
 
   /// 这台手机根本发不出声（系统引擎缺失/没中文语音，也没装本地语音包）时的提示。
