@@ -52,11 +52,13 @@ class _SpeakButtonState extends State<SpeakButton> {
   void initState() {
     super.initState();
     ttsNeuralFailed.addListener(_onTtsFailed);
+    ttsSpeakError.addListener(_onSpeakError);
   }
 
   @override
   void dispose() {
     ttsNeuralFailed.removeListener(_onTtsFailed);
+    ttsSpeakError.removeListener(_onSpeakError);
     super.dispose();
   }
 
@@ -74,6 +76,40 @@ class _SpeakButtonState extends State<SpeakButton> {
         content: Text('语音合成失败，已停止朗读（不会改成本机机器语音）。网络恢复后再点一次，或到「语音包设置」里手选本机语音'),
       ),
     );
+  }
+
+  /// 「点了没出声」的具体原因（安卓：没有中文引擎 / 本地语音包载入失败 / 引擎拒读）。
+  ///
+  /// 与 [_onTtsFailed] 分工：那条讲「神经语音合成失败」，这条讲本机引擎。
+  /// 以前这些失败只进 debugPrint，用户看到的就是个哑巴按钮 —— 现在必须讲出来。
+  void _onSpeakError() {
+    final f = ttsSpeakError.value;
+    if (f == null || !mounted) return;
+    if (f.id != widget.id) return;
+    _snack(f.message, withSettings: true);
+  }
+
+  /// 一行提示。只有「引擎/语音包」类问题才给「去设置」入口，别什么都推人去设置页。
+  void _snack(String message, {bool withSettings = false}) {
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    if (messenger == null) return;
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(SnackBar(
+      content: Text(message),
+      duration: const Duration(seconds: 8),
+      action: withSettings
+          ? SnackBarAction(
+              label: '去设置',
+              onPressed: () {
+                if (!mounted) return;
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                      builder: (_) => const TtsSettingsScreen()),
+                );
+              },
+            )
+          : null,
+    ));
   }
 
   /// 这台手机根本发不出声（系统引擎缺失/没中文语音，也没装本地语音包）时的提示。
@@ -143,8 +179,14 @@ class _SpeakButtonState extends State<SpeakButton> {
                     if (full != null && full.trim().isNotEmpty) body = full;
                   } catch (_) {}
                 }
-                // 原著正文自带 `[1]` `［4］` 这类注释编号：显示要照录，念出来只是噪声。
-                ttsSpeak(stripFootnoteMarkers(body), id: widget.id);
+                // 原著正文自带 `[1]` `［4］` 这类注释编号：显示要照录，念出来只是噪声；
+                // 导入的书还会带控制字符/BOM/`@@CHAPTER@@`（抽取层清不干净），一并洗掉。
+                final speakText = sanitizeForSpeech(stripFootnoteMarkers(body));
+                if (speakText.isEmpty) {
+                  _snack('这一段没有可朗读的文字');
+                  return;
+                }
+                ttsSpeak(speakText, id: widget.id);
               }
             },
             child: Tooltip(

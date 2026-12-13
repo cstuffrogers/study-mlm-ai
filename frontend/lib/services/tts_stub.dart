@@ -1,6 +1,7 @@
 // 非 Web 平台空实现（保证跨平台编译通过）。
 import 'package:flutter/foundation.dart';
 
+import 'tts_failure.dart';
 import 'tts_settings.dart';
 
 final ValueNotifier<String?> ttsCurrent = ValueNotifier<String?>(null);
@@ -10,6 +11,10 @@ final ValueNotifier<bool> ttsNeuralFailed = ValueNotifier<bool>(false);
 
 /// 与原生/Web 实现保持 API 一致（空实现永不就绪）
 final ValueNotifier<int> ttsReadyTick = ValueNotifier<int>(0);
+
+/// 空实现恒为 null（与 Web/原生实现保持 API 一致）。
+final ValueNotifier<TtsFailure?> ttsSpeakError = ValueNotifier<TtsFailure?>(null);
+
 
 Future<void> ttsInit() async {}
 

@@ -15,7 +15,9 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import '../utils/speech_text.dart';
 import 'sherpa/sherpa_voice.dart';
+import 'tts_failure.dart';
 import 'tts_settings.dart';
 import 'tts_voice_slots.dart';
 
@@ -28,6 +30,14 @@ final ValueNotifier<bool> ttsNeuralFailed = ValueNotifier<bool>(false);
 
 /// 引擎就绪状态：初始化是异步的，就绪后自增一次，让喇叭按钮重新求值。
 final ValueNotifier<int> ttsReadyTick = ValueNotifier<int>(0);
+
+/// 「点了喇叭却没出声」的原因（只报给发起这次朗读的那一条）。
+///
+/// 以前这些失败只写 debugPrint：用户看到的是「图标亮一下就灭、一句声都没有」，
+/// 分不清是没装中文语音、本地语音包坏了，还是这一页本来没字。
+/// 带上 id 之后，喇叭按钮 / 连续朗读只给「刚才那一条」弹提示，同页多个喇叭不会一起弹。
+final ValueNotifier<TtsFailure?> ttsSpeakError = ValueNotifier<TtsFailure?>(null);
+
 
 const MethodChannel _ch = MethodChannel('xxmz/tts');
 
@@ -88,6 +98,16 @@ Future<void> ttsInit() async {
     // speak 时的 _applySlotVoice 直接是空操作（手选过语音包时上面已生效）。
     await _applySlotVoice();
     _ch.setMethodCallHandler((call) async {
+      // 原生引擎自己报「这段念不了」（例如引擎拒读 / 不支持的字符）：
+      // 直接交给界面讲清楚，别让它表现成静音。
+      if (call.method == 'failed') {
+        final m = (call.arguments as Map?)?.cast<String, dynamic>();
+        _failSpeak(
+          '${m?['id'] ?? ''}',
+          '${m?['message'] ?? '手机朗读引擎拒绝了这段文字'}',
+        );
+        return null;
+      }
       if (call.method == 'done') {
         final id = call.arguments as String?;
         void Function()? cb;
@@ -188,14 +208,27 @@ Future<String?> _voiceForSlot(TtsVoiceSlot slot) async {
   return null;
 }
 
+/// 记一次「这次没出声」：清掉高亮、丢掉一次性回调，把原因交给界面。
+void _failSpeak(String id, String message) {
+  _doneById.remove(id);
+  if (ttsCurrent.value == id) ttsCurrent.value = null;
+  debugPrint('朗读没出声：$message（id=$id）');
+  ttsSpeakError.value = TtsFailure(id, message);
+}
+
 void ttsSpeak(
   String text, {
   String id = '__default__',
   double rate = 1.0,
   void Function()? onDone,
 }) {
-  final body = text.trim();
-  if (body.isEmpty) return;
+  // 导入的书（PDF/EPUB/MOBI 抽取）常带控制字符、BOM、`@@CHAPTER@@` 标记：
+  // 安卓引擎遇到会整段拒读，用户听到的就是「一句都没有」。
+  final body = sanitizeForSpeech(text);
+  if (body.isEmpty) {
+    _failSpeak(id, '这一段没有可朗读的文字');
+    return;
+  }
   // ---- 本地语音包优先 ----
   // 用户选了本地包（或手机根本没有系统引擎）时，合成与播报全走 sherpa，
   // 不再碰系统 TTS：这条路能出声的概率 100%（模型是自己下载的）。
@@ -206,7 +239,7 @@ void ttsSpeak(
     final speed = rate * TtsSettings.instance.preset.rate;
     // 开念前清一次临时 wav：上次念完的残留不该越积越多（没人念时才清）。
     if (!sherpa.speaking.value) unawaited(sherpa.cleanTempAudio());
-    sherpa.speak(
+    final accepted = sherpa.speak(
       body,
       taskId: id,
       speed: speed,
@@ -215,16 +248,27 @@ void ttsSpeak(
         onDone?.call();
       },
       onError: (String m) {
-        if (ttsCurrent.value == id) ttsCurrent.value = null;
-        debugPrint('本地语音包朗读失败：$m');
+        // 载入失败 / 合成失败：以前只写 debugPrint，用户侧就是「点了没声音」。
+        // 这里必须让界面说话，否则用户只能报「不能发音」，我们连原因都拿不到。
+        _failSpeak(id, '本地语音包朗读失败：$m');
       },
     );
+    // 选用的本地语音包不在盘上（被清理/装坏）时 speak() 直接返回 false，
+    // 不会有任何回调 —— 不接住就是永远的静音。
+    if (!accepted && ttsCurrent.value == id) {
+      _failSpeak(id, '本地语音包没接住这段朗读，去「语音包设置」里重新安装一次');
+    }
     return;
   }
   if (!_inited) {
     // 首次点击才初始化（正常路径在 main() 里已经 init 过）
     ttsInit().then((_) {
-      if (_ready) ttsSpeak(body, id: id, rate: rate, onDone: onDone);
+      // 引擎没就绪但装了本地语音包：重投一次，走上面 sherpa 那条路。
+      if (_ready || SherpaVoice.instance.canSpeakOffline) {
+        ttsSpeak(body, id: id, rate: rate, onDone: onDone);
+      } else {
+        _failSpeak(id, '这台手机没有可用的中文语音引擎，点喇叭不会出声');
+      }
     });
     return;
   }
@@ -245,10 +289,11 @@ void ttsSpeak(
       'rate': rate * preset.rate,
       'pitch': preset.pitch,
     }).then((ok) {
-      if (ok != true && ttsCurrent.value == id) ttsCurrent.value = null;
+      if (ok != true && ttsCurrent.value == id) {
+        _failSpeak(id, '手机朗读引擎没有接下这段朗读（可能没装中文语音包）');
+      }
     }).catchError((Object e) {
-      if (ttsCurrent.value == id) ttsCurrent.value = null;
-      debugPrint('TTS 朗读失败：$e');
+      if (ttsCurrent.value == id) _failSpeak(id, '朗读通道出错：$e');
     });
   });
 }

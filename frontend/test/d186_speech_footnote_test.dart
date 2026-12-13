@@ -57,7 +57,9 @@ void main() {
       final btn = _src('lib/widgets/speak_button.dart');
       expect(btn.contains("import '../utils/speech_text.dart';"), isTrue);
       // D201 ????? StatefulWidget?????????????id ? widget.id?
-      expect(btn.contains('ttsSpeak(stripFootnoteMarkers(body), id: widget.id);'), isTrue);
+      // D285：剥编号之外还要洗掉导入书的控制字符/分章标记，洗空了要明说而不是空转。
+      expect(btn.contains('sanitizeForSpeech(stripFootnoteMarkers(body))'), isTrue);
+      expect(btn.contains('ttsSpeak(speakText, id: widget.id);'), isTrue);
     });
 
     test('连续朗读的取文本入口先剥再念', () {

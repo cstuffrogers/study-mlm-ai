@@ -898,9 +898,30 @@ class MainActivity : FlutterActivity() {
             speakingIndex = 0
             lastUtteranceId = "$id#${chunks.size - 1}"
             val params = Bundle()
+            var firstRejected = false
             for ((i, part) in chunks.withIndex()) {
                 val mode = if (i == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
-                engine.speak(part, mode, params, "$id#$i")
+                // 引擎可能直接拒读（语种不支持 / 字符集不支持 / 语音数据没下完）：
+                // 返回 ERROR 时一句都不会出声，必须让 Dart 侧知道原因，
+                // 否则用户看到的就是「喇叭亮了又灭、没声音」（D285）。
+                if (engine.speak(part, mode, params, "$id#$i") == TextToSpeech.ERROR && i == 0) {
+                    firstRejected = true
+                }
+            }
+            if (firstRejected) {
+                lastUtteranceId = null
+                speakingChunks = emptyList()
+                speakingIndex = 0
+                runOnUiThread {
+                    channel?.invokeMethod(
+                        "failed",
+                        mapOf(
+                            "id" to id,
+                            "message" to "手机朗读引擎拒绝朗读这段文字（可能没装中文语音包）",
+                        ),
+                    )
+                }
+                return false
             }
             true
         } catch (e: Exception) {

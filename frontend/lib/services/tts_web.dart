@@ -30,6 +30,8 @@ import 'dart:js_interop';
 import 'package:flutter/foundation.dart';
 import 'package:web/web.dart' as web;
 
+import '../utils/speech_text.dart';
+import 'tts_failure.dart';
 import 'tts_settings.dart';
 import 'tts_voice_pick.dart';
 
@@ -45,6 +47,11 @@ final ValueNotifier<bool> ttsNeuralFailed = ValueNotifier<bool>(false);
 
 /// 与原生实现保持 API 一致：Web 端不存在异步初始化，这里只在语音列表就绪时自增。
 final ValueNotifier<int> ttsReadyTick = ValueNotifier<int>(0);
+
+/// 「这段没出声」的原因（与 ttsNeuralFailed 分工：那条讲神经语音合成失败，
+/// 已有专门的提示口径；这条讲「压根没有可朗读的文字」这类前置失败）。
+final ValueNotifier<TtsFailure?> ttsSpeakError = ValueNotifier<TtsFailure?>(null);
+
 
 /// 启动时调用：预取浏览器语音列表（拿不到也会在首次朗读时重试）。
 Future<void> ttsInit() async {
@@ -428,7 +435,7 @@ void _playNeuralAttempt(
 /// 已经选了本机浏览器语音（不走后端）时无事可做；安卓端不等网络，见 tts_native.dart。
 void ttsPrefetch(String text, {double rate = 1.0}) {
   if (_neuralDisabled) return;
-  final t = text.trim();
+  final t = sanitizeForSpeech(text);
   if (t.isEmpty) return;
   final segs = _splitForTts(t);
   if (segs.isEmpty) return;
@@ -546,8 +553,13 @@ void ttsSpeak(
   double rate = 1.0,
   void Function()? onDone,
 }) {
-  final t = text.trim();
-  if (t.isEmpty) return;
+  // 导入的书（PDF/EPUB/MOBI 抽取）常带控制字符、BOM、`@@CHAPTER@@` 标记：
+  // 它们会原样进 `/api/tts/speak` 的查询串，后端合成直接失败。
+  final t = sanitizeForSpeech(text);
+  if (t.isEmpty) {
+    ttsSpeakError.value = TtsFailure(id, '这一段没有可朗读的文字');
+    return;
+  }
   // 先停掉旧的（含浏览器语音）
   try {
     web.window.speechSynthesis.cancel();

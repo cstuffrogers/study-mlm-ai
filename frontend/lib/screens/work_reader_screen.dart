@@ -561,6 +561,9 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
     ttsCurrent.addListener(_onTtsChanged);
     // 神经语音合成失败（不切本机语音）时，连续朗读要立刻收摊并明确告知。
     ttsNeuralFailed.addListener(_onTtsFailedChanged);
+    // 本机引擎/本地语音包没能出声（安卓特有）：连续朗读必须收摊并说明，
+    // 否则会「一声不响地一直翻页」，用户只看到页码自己在跳。
+    ttsSpeakError.addListener(_onSpeakErrorChanged);
     _load();
     _loadRouteIndex();
   }
@@ -580,6 +583,7 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
     }
     ttsCurrent.removeListener(_onTtsChanged);
     ttsNeuralFailed.removeListener(_onTtsFailedChanged);
+    ttsSpeakError.removeListener(_onSpeakErrorChanged);
     _autoWatchdog?.cancel();
     _autoWatchdog = null;
     // 离开原文页 = 连续朗读的终点：声音停、后台保活开关复位。
@@ -2661,6 +2665,20 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
     // 先收摊（内部会 ttsStop，把失败标志复位），再提示——顺序反了提示会被清掉。
     _finishAuto();
     _snack('语音合成失败，已停止朗读（不会改成本机机器语音）。网络恢复后再点一次，或到「语音包设置」里手选本机语音');
+  }
+
+  /// 本机引擎 / 本地语音包没能出声：连续朗读收摊并说明原因。
+  ///
+  /// 只处理「这次失败属于连续朗读」的情况（耳机那一路的 id 前缀是 `reader-auto-`）；
+  /// 单个喇叭点不出声由那个按钮自己提示，这里的页面不该抢着弹。
+  void _onSpeakErrorChanged() {
+    final f = ttsSpeakError.value;
+    if (f == null || !mounted) return;
+    if (_autoMode == null) return;
+    if (f.id != _autoId && !f.id.startsWith('reader-auto-')) return;
+    // 先收摊（内部会 ttsStop），再提示 —— 顺序反了提示会被收摊流程冲掉。
+    _finishAuto();
+    _snack('连续朗读已停止：${f.message}', ms: 6000);
   }
 
   /// 朗读被停 / 被别的喇叭抢走 → 连续朗读跟着收摊，
