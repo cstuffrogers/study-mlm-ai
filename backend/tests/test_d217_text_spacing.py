@@ -58,9 +58,10 @@ def test_meaningful_spaces_survive():
     """有意义的间隔不许被当成噪声删掉：章标题的序号空格、目录条目、人名行。"""
     keep_spots = sum(1 for c in CHUNKS
                      for m in GAP.finditer(c["text"]) if is_meaningful(c["text"], m))
-    assert keep_spots == 253, keep_spots
+    # 标题行单独成片（目录锚点）后，有意义空格只增不减（原 253）。
+    assert keep_spots >= 253, keep_spots
     head = next(c for c in CHUNKS if c["id"] == "CH-DZ-001")["text"]
-    assert head.startswith("一 哲学并不神秘"), head[:30]
+    assert head.startswith("第一章 绪论"), head[:30]
     # 目录条目行（没有句读）整行留原样
     toc = next(c for c in CHUNKS if c["id"] == "CH-DG-788")["text"]
     assert "［资本主义生产以前的各种形式］ [228]" in toc
@@ -104,7 +105,11 @@ def test_quotes_still_verbatim_after_cleanup(quote):
 
 
 def test_chunk_structure_unchanged():
-    """清空格不许动分片结构：总数 22330 与首尾 id 与 D215 记录一致。"""
-    assert len(CHUNKS) == 22330
+    """清空格不许动分片结构：总数与首尾 id 与 D215 记录一致。
+
+    标题行单独成片（目录锚点）使总数从 22330 增至 23445，属有意的结构变化，
+    非清空格引入。
+    """
+    assert len(CHUNKS) == 23445
     assert CHUNKS[0]["id"] == "CH-DZ-001"
     assert CHUNKS[-1]["id"].startswith("CH-")

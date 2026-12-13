@@ -169,7 +169,7 @@ def test_d102_chunk_ids_unchanged_and_locations_improved():
     chunks = all_book_chunks()
     ids = [c["id"] for c in chunks]
     assert len(ids) == len(set(ids))
-    assert len(chunks) == 22330
+    assert len(chunks) == 23445
     # D141 -47：镜像同书重出去重（《唯批》-34、《剩余价值理论》-2、《资本论》第三卷 -1）
     # + 《提纲》1845 年手稿本切出正文（-10）。上一条：D140 +6（章节正则收紧后，9 段以
     # 「第一章/第一篇」开头的正文不再被当章标题丢弃，经 60 字下限合并后净 +6）。

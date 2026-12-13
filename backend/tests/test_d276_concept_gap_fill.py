@@ -34,18 +34,18 @@ BY_NAME = {c["name"]: c for c in cg.CONCEPTS}
 
 # (概念名, 分类, 出处分片)
 NEW_CONCEPTS: list[tuple[str, str, str]] = [
-    ("两类矛盾", "辩证法", "CH-LM-003"),
+    ("两类矛盾", "辩证法", "CH-LM-004"),
     ("两种生产", "历史观", "CH-JT-002"),
-    ("社会主义社会的基本矛盾", "历史观", "CH-DZJX-141"),
+    ("社会主义社会的基本矛盾", "历史观", "CH-DZJX-145"),
 ]
 
 # (from, type, to, source) —— 方向口径同 D273：determines = 前者决定后者，
 # derives = 前者源出于后者。
 NEW_RELATIONS: list[tuple[str, str, str, str]] = [
-    ("两类矛盾", "form_of", "矛盾", "CH-LM-003"),
+    ("两类矛盾", "form_of", "矛盾", "CH-LM-004"),
     ("两种生产", "determines", "人类社会", "CH-JT-002"),
-    ("社会主义社会的基本矛盾", "form_of", "矛盾", "CH-LM-017"),
-    ("社会主义社会的基本矛盾", "derives", "生产关系", "CH-LM-017"),
+    ("社会主义社会的基本矛盾", "form_of", "矛盾", "CH-LM-002"),
+    ("社会主义社会的基本矛盾", "derives", "生产关系", "CH-LM-018"),
     ("剩余价值", "derives", "价值", "CH-ZBL-183"),
     ("垄断", "derives", "资本", "CH-DZJX-286"),
     ("共产主义", "determines", "国家消亡", "CH-GJGM-347"),

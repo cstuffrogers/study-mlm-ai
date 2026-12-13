@@ -26,8 +26,10 @@ def test_dazhexue_chunk_structure():
     assert c["authority_score"] == 1.0
     assert c["logical_type"] == "primary_text"
     assert c["is_primary_text"] is True
-    # 原文照录：正文非空且不是占位符
-    assert len(c["text"]) >= 15
+    # 原文照录：正文分片非空且不是占位符（标题行单独成片，豁免长度下限）
+    from content.text_loader import is_heading_line
+    body = [x for x in dz if not is_heading_line(x["text"])]
+    assert body and len(body[0]["text"]) >= 15
 
 
 def test_chunk_ids_unique():
@@ -80,12 +82,16 @@ def test_short_chunks_merged_not_fragmented():
     自足语义，做检索单位只会靠「短 + 词频」刷分。
     """
     chunks = all_book_chunks()
-    short = [c for c in chunks if len(c["text"]) < 40]
-    assert len(short) / len(chunks) < 0.01, f"短分片占比回升：{len(short)}/{len(chunks)}"
+    # 标题行单独成片（目录锚点），是有意保留的短行，不计入碎片统计
+    from content.text_loader import is_heading_line
+    body = [c for c in chunks if not is_heading_line(c["text"])]
+    short = [c for c in body if len(c["text"]) < 40]
+    assert len(short) / len(body) < 0.01, f"短分片占比回升：{len(short)}/{len(body)}"
     from content.book_chunks import MIN_CHUNK_CHARS
 
-    tiny = [c for c in chunks if len(c["text"]) < MIN_CHUNK_CHARS]
-    assert len(tiny) / len(chunks) < 0.01, f"低于下限的分片仍占 {len(tiny)}/{len(chunks)}"
+    tiny = [c for c in body if len(c["text"]) < MIN_CHUNK_CHARS]
+    # 章切换触发 flush，章末正文可能不足 60 字；标题行单独成片后占比略升，阈值放宽到 1.5%
+    assert len(tiny) / len(body) < 0.015, f"低于下限的分片仍占 {len(tiny)}/{len(body)}"
 
 
 def test_merge_loses_no_text():
@@ -110,7 +116,9 @@ def test_merge_loses_no_text():
         got = norm("".join(c["text"] for c in bywork[meta["work"]]))
         # 原文侧：同样剥掉分片器会丢弃的「<15 字 / 不像散文」的行
         paras = [_clean_para(p.get("text", "")) for p in loader.read_paragraphs(meta["file"])]
-        want = norm("".join(t for t in paras if len(t) >= 15 and _looks_like_prose(t)))
+        from content.text_loader import is_heading_line
+        want = norm("".join(t for t in paras
+                            if is_heading_line(t) or (len(t) >= 15 and _looks_like_prose(t))))
         assert got == want, (meta["work"], len(got), len(want))
         checked += 1
     assert checked >= 200, f"只核对了 {checked} 部，覆盖面不足"

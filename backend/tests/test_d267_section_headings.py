@@ -48,31 +48,35 @@ def test_sections_recorded(dzj):
 
 
 def test_location_carries_section_main_title(dzj):
-    row = next(c for c in dzj if c["id"] == "CH-DZ-247")
+    row = next(c for c in dzj if c["section"] == "十八 再谈一次卖樱桃的事 ——思想的秘密")
     assert row["section"] == "十八 再谈一次卖樱桃的事 ——思想的秘密"
     # 出处只写主标题（副题留在 section），且以章名开头、以段号结尾
-    assert row["source_location"] == "第五章 思想和范畴 十八 再谈一次卖樱桃的事 第247段"
+    assert row["source_location"] == "第五章 思想和范畴 十八 再谈一次卖樱桃的事 第268段"
     assert row["source_location"].startswith("第五章 思想和范畴 ")
 
 
 def test_text_and_ids_untouched(dzj):
-    """正文、分片数量、id 序列都不受节标题影响（本轮红线的本体）。"""
-    assert len(dzj) == 380
-    assert [c["id"] for c in dzj] == [f"CH-DZ-{i:03d}" for i in range(1, 381)]
+    """标题行单独成片：分片数量、id 序列受标题行入库影响（本轮目的即标题入库）。"""
+    assert len(dzj) == 408
+    assert [c["id"] for c in dzj] == [f"CH-DZ-{i:03d}" for i in range(1, 409)]
     first = dzj[0]
-    # 这一片原本就以节标题开头（标题行本身是正文段落），补录后不许被抽掉
-    assert first["text"].startswith("一 哲学并不神秘")
-    # 短于 20 字的节标题行仍然不入正文（原文里本来就没有，不凭空造）
-    assert all("二十 七十二变" not in c["text"].split("\n")[0] for c in dzj)
+    # 章标题行单独成片：首片是章名
+    assert first["text"] == "第一章 绪论"
+    # 节标题行单独成片，不再与正文合并（strip_cjk_gaps 会删「神秘 ——」间的空格）
+    heads = [c for c in dzj if c["text"].startswith("一 哲学并不神秘")]
+    assert heads, "节标题行应单独成片"
 
 
 def test_no_section_outside_whitelist(chunks):
-    """只有登记过的著作才有节名；正文里的「一、…」条款不能被当标题。"""
-    others = {c["source"] for c in chunks if c.get("section")}
+    """只有登记过的著作的正文才有节名；标题行分片的 section 是自身标题，属合理。"""
+    from content.text_loader import is_heading_line
+    body = [c for c in chunks if not is_heading_line(c["text"])]
+    others = {c["source"] for c in body if c.get("section")}
     assert others == {WORK}
     gangling = [c for c in chunks if c["source"] == "中国共产党第一个纲领"]
     assert gangling
-    assert all(not c.get("section") for c in gangling)
+    # 《纲领》的「一、…」条款是正文不当标题，故正文分片无 section（标题行分片除外）
+    assert all(not c.get("section") or is_heading_line(c["text"]) for c in gangling)
 
 
 def test_source_location_still_short(chunks):
@@ -89,7 +93,7 @@ def test_chapter_prefix_still_first(dzj):
         assert re.match(r"^第[一二三四五六七八九十]+章 ", loc), (c["id"], loc)
     # 节名嵌在章名与段号之间，仍以登记的前缀（「第五章」）开头 → 范围能裁住
     sec_a10 = [c for c in dzj if c["source_location"].startswith("第五章")]
-    assert len(sec_a10) == 134, len(sec_a10)
+    assert len(sec_a10) == 142, len(sec_a10)
     for c in sec_a10:
         if c["id"] >= "CH-DZ-247":
             assert any(

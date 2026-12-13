@@ -138,6 +138,37 @@ def _is_section_head(filename: str, para: str) -> bool:
         return False
     return bool(pat.match(para))
 
+# 通用节标题正则：覆盖「第X章/篇/卷」「一、」「（一）」「(1)」「1、」「A、」「· 序言」
+# 《书名》标题等中文原著常见编号格式，与前端 reader_paginator 的标题行识别口径一致，
+# 使标题行作为分片入库后，阅读页目录能直接命中。
+_SECTION_HEAD_RE = re.compile(
+    r"^(?:"
+    r"第[一二三四五六七八九十百零〇0-9]+[章篇卷节]"
+    r"|[一二三四五六七八九十]+[、　 ]"
+    r"|（[一二三四五六七八九十0-9]+）"
+    r"|\([一二三四五六七八九十0-9a-zA-Z]+\)"
+    r"|[0-9]+、"
+    r"|[A-Z]、"
+    r"|·\s"
+    r"|《[^》]+》"
+    r")"
+)
+
+
+def _is_section_head_any(para: str) -> bool:
+    """通用节标题判断：编号开头的短行，且不以句末标点结尾。"""
+    t = para.strip()
+    if not t or len(t) > 40:
+        return False
+    if t.endswith(("。", "！", "？")):
+        return False
+    return bool(_SECTION_HEAD_RE.match(t))
+
+
+def is_heading_line(para: str) -> bool:
+    """标题行判断（章标题 + 通用节标题），供分片构建与阅读页目录共用。"""
+    return _is_chapter_head(para) or _is_section_head_any(para)
+
 
 class TextLoader:
     """从 sources/texts/ 读取中文原文"""
@@ -192,17 +223,18 @@ class TextLoader:
             if not para:
                 continue
             # 检测章节标记
-            if _is_chapter_head(para):
+            chapter_hit = _is_chapter_head(para)
+            if chapter_hit:
                 current_chapter = para
                 current_section = ""
-                continue
             # 节标题：只改出处（chapter_hint/section_hint），不改切分——
             # 收进来会让分片 id 整体位移，抽掉会丢掉原本以标题开头的分片正文。
-            if _is_section_head(filename, para):
+            section_hit = _is_section_head(filename, para)
+            if section_hit:
                 current_section = para
-            # 跳过过短段落（目录、页码等）。登记过的节标题即便很短也照旧跳过：
-            # 它不是正文，但上面的 current_section 已经记住了它。
-            if len(para) < 20:
+            # 标题行保留为段落（供阅读页目录使用），不再丢弃：章标题与节标题
+            # 都是目录锚点，丢掉会让前端目录只剩页码。正文过短段落照旧跳过。
+            if not (chapter_hit or section_hit or _is_section_head_any(para)) and len(para) < 20:
                 continue
             paragraphs.append({
                 "paragraph_id": f"{Path(filename).stem}-p{len(paragraphs)+1}",

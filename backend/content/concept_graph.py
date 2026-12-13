@@ -92,13 +92,13 @@ MISCONCEPTIONS: dict[str, dict] = {
     "物质": dict(
         wrong="物质就是看得见、摸得着的东西，桌子石头才算；思想、关系这些看不见的不算物质。",
         why="物质指不依赖意识而存在的客观实在——看不见的生产关系、社会关系同样是物质性的。",
-        chunk_id="CH-DZJX-035",
+        chunk_id="CH-DZJX-036",
         quote="物质是不依赖于意识、精神而独立存在的客观实在。",
     ),
     "意识": dict(
         wrong="意识是脑子里自带的、独立的东西，想什么全凭自己，和外部世界没关系。",
         why="意识是物质世界在人脑中的反映，内容来自外部世界，不是脱离物质的独立本体。",
-        chunk_id="CH-DZJX-062",
+        chunk_id="CH-DZJX-064",
         quote=(
             "唯心主义完全颠倒了物质和意识的真实关系，它认为意识是第一性的、物质是第二性的，"
             "不是物质产生意识，倒是意识产生了物质；它断言意识是一种不依赖于物质的、独立的本体。"
@@ -108,20 +108,20 @@ MISCONCEPTIONS: dict[str, dict] = {
     "实践": dict(
         wrong="实践就是个人的亲身体验、生活阅历，跟改造世界没什么关系。",
         why="实践是人改造世界的物质活动，生产、社会政治、科学文化都是实践；个人体验只是其中很小一块。",
-        chunk_id="CH-WP-879",
+        chunk_id="CH-WP-893",
         quote="他们所谓的经验并不是人的社会实践，而是个人体验。",
     ),
     "认识": dict(
         wrong="认识全靠感觉，要么一眼就能看全，要么纯属主观，没有准不准可言。",
         why="认识是客观事物在人脑中的反映，一次只能反映一个方面或一部分，再靠实践一轮轮校正、加深。",
-        chunk_id="CH-DZ-096",
+        chunk_id="CH-DZ-105",
         quote="我们的每一次认识，都可以反映外物的一方面或一部分真相。",
     ),
     # ---------------- 辩证法 ----------------
     "矛盾": dict(
         wrong="矛盾就是吵架、意见不合，或者说话前后不一致，总之是坏事，越少越好。",
         why="辩证矛盾是事物内部对立面的又统一又斗争，是事物发展的动力；说话前后不一致是逻辑矛盾，两回事。",
-        chunk_id="CH-DJKS-075",
+        chunk_id="CH-DJKS-096",
         quote=(
             "没有矛盾就没有运动，社会总是运动发展的，在社会主义时代，矛盾仍然是社会发展的动力，"
             "因为不一致才有团结的任务，才需要为团结而斗争，如果总是十分一致那还有什么必要不断进行团结的工作呢？"
@@ -131,19 +131,19 @@ MISCONCEPTIONS: dict[str, dict] = {
     "社会存在": dict(
         wrong="社会存在就是社会风气、大家的想法和普遍共识。",
         why="社会存在指物质的社会关系与物质生活过程，社会意识由它决定，不能倒过来。",
-        chunk_id="CH-DZJX-264",
+        chunk_id="CH-DZJX-273",
         quote="不是人们的意识决定人们的存在，相反，是人们的社会存在决定人们的意识。",
     ),
     "人的本质": dict(
         wrong="人的本质是天生的、固定不变的本性，比如「人都是自私的」这一条就够用。",
         why="人的本质在其现实性上是一切社会关系的总和，会随社会关系变化，不是天生不变的抽象物。",
-        chunk_id="CH-MLTH-005",
+        chunk_id="CH-MLTH-013",
         quote="但是，人的本质并不是单个人所固有的抽象物，实际上，它是一切社会关系的总和。",
     ),
     "阶级": dict(
         wrong="阶级就是按收入高低、贫富差距划分的人群。",
         why="阶级按对生产资料的占有关系划分，是在一定生产关系中处于不同地位、能占有他人劳动的社会集团。",
-        chunk_id="CH-DZJX-325",
+        chunk_id="CH-DZJX-337",
         quote=(
             "所谓阶级，就是这样一些集团，由于它们在一定社会经济结构中所处的地位不同，"
             "其中一个集团能够占有另一个集团的劳动。"
@@ -152,26 +152,26 @@ MISCONCEPTIONS: dict[str, dict] = {
     "国家": dict(
         wrong="国家是全民协商出来的公共机构，为所有人一视同仁地服务，谁上来都一样。",
         why="国家是阶级矛盾不可调和时的产物，是维护一个阶级统治另一个阶级的机关，不是从社会外部强加的。",
-        chunk_id="CH-JT-175",
+        chunk_id="CH-JT-178",
         quote="可见，国家决不是从外部强加于社会的一种力量。",
     ),
     # ---------------- 政治经济学 ----------------
     "生产力": dict(
         wrong="生产力就是钱多、设备好、资源足，人多力量大。",
         why="生产力是改造自然的能力，劳动者在其中起主导作用；只有物的要素、没人去用，就还不成其为生产力。",
-        chunk_id="CH-DZJX-272",
+        chunk_id="CH-DZJX-282",
         quote="劳动者是生产力中起主导作用的要素。",
     ),
     "生产关系": dict(
         wrong="生产关系就是单位里的上下级关系、人情关系。",
         why="生产关系是生产中结成的不以人的意志为转移的物质关系，核心是生产资料所有制。",
-        chunk_id="CH-DZJX-036",
+        chunk_id="CH-DZJX-037",
         quote="生产关系是一种不由人们自由选择、不依人们的意志为转移的物质关系。",
     ),
     "经济基础": dict(
         wrong="经济基础就是一个国家的经济实力，钱多、增长快，基础就牢。",
         why="经济基础是占统治地位的生产关系的总和；经济实力只是它的结果之一，不是它本身。",
-        chunk_id="CH-DZJX-299",
+        chunk_id="CH-DZJX-310",
         quote="一定社会的生产关系的各个方面的总和，构成该社会的经济基础。",
     ),
     "上层建筑": dict(
@@ -186,7 +186,7 @@ MISCONCEPTIONS: dict[str, dict] = {
     "商品": dict(
         wrong="商品就是能卖钱的东西，自家做的、自家的劳动力都算。",
         why="商品是用来交换的劳动产品，同时具有使用价值和价值；自己用掉的产品只有使用价值，不是商品。",
-        chunk_id="CH-ZBL-019",
+        chunk_id="CH-ZBL-043",
         quote="谁用自己的产品来满足自己的需要，他生产的就只是使用价值，而不是商品。",
     ),
     "剩余价值": dict(
@@ -198,7 +198,7 @@ MISCONCEPTIONS: dict[str, dict] = {
     "资本积累": dict(
         wrong="资本积累就是老板会攒钱，把赚到的钱存起来就是积累。",
         why="资本积累是把剩余价值再转化成资本、扩大生产规模，跟个人存钱不是一回事。",
-        chunk_id="CH-KCJX-767",
+        chunk_id="CH-KCJX-842",
         quote="剩余价值当作资本使用，也就是剩余价值还原为资本，这称为资本积累",
     ),
     "帝国主义": dict(
@@ -214,7 +214,7 @@ MISCONCEPTIONS: dict[str, dict] = {
     "无产阶级专政": dict(
         wrong="无产阶级专政就是一个阶级对所有人实行独裁，谁不听话就镇压。",
         why="无产阶级专政是工人阶级领导的国家政权，对人民实行民主，只对少数剥削者实行专政。",
-        chunk_id="CH-GJGM-321",
+        chunk_id="CH-GJGM-331",
         quote=(
             "无产阶级专政，向共产主义过渡的时期，将第一次提供人民享受的、大多数人享受的民主，"
             "同时对少数人即剥削者实行必要的镇压。"
@@ -229,7 +229,7 @@ MISCONCEPTIONS: dict[str, dict] = {
     "实事求是": dict(
         wrong="实事求是就是做人老实、说话不夸张，是一种性格。",
         why="实事求是是从实际出发、从事实里找出事物自身的规律，是认识路线和工作方法，不只是态度。",
-        chunk_id="CH-DZ-124",
+        chunk_id="CH-DZ-135",
         quote=(
             "要从中国的革命事实中找出中国革命的规律，而不是简单的把外国书本上的理论搬来中国乱用，"
             "这叫做“实事求是”的态度。"
@@ -248,7 +248,7 @@ _CONCEPTS: tuple[dict, ...] = (
         category="唯物论",
         camp="primary",
         authority_score=1.0,
-        source_chunk_id="CH-DZ-096",
+        source_chunk_id="CH-DZJX-348",
     ),
     dict(
         id="C-意识",
@@ -257,7 +257,7 @@ _CONCEPTS: tuple[dict, ...] = (
         category="唯物论",
         camp="primary",
         authority_score=1.0,
-        source_chunk_id="CH-DZ-096",
+        source_chunk_id="CH-DZJX-041",
     ),
     dict(
         id="C-哲学基本问题",
@@ -284,7 +284,7 @@ _CONCEPTS: tuple[dict, ...] = (
         category="唯物论",
         camp="criticized",
         authority_score=1.0,
-        source_chunk_id="CH-DZ-032",
+        source_chunk_id="CH-DZJX-041",
     ),
     # ---------------- 辩证法 ----------------
     dict(
@@ -330,7 +330,7 @@ _CONCEPTS: tuple[dict, ...] = (
         category="辩证法",
         camp="primary",
         authority_score=1.0,
-        source_chunk_id="CH-MDL-049",
+        source_chunk_id="CH-MDL-056",
     ),
         dict(
         id="C-矛盾的主要方面",
@@ -339,7 +339,7 @@ _CONCEPTS: tuple[dict, ...] = (
         category="辩证法",
         camp="primary",
         authority_score=1.0,
-        source_chunk_id="CH-DZJX-125",
+        source_chunk_id="CH-DZJX-129",
     ),
     dict(
         id="C-现象与本质",
@@ -349,7 +349,7 @@ _CONCEPTS: tuple[dict, ...] = (
         category="辩证法",
         camp="primary",
         authority_score=1.0,
-        source_chunk_id="CH-DZ-289",
+        source_chunk_id="CH-DZ-333",
     ),
     dict(
         id="C-形式与内容",
@@ -359,7 +359,7 @@ _CONCEPTS: tuple[dict, ...] = (
         category="辩证法",
         camp="primary",
         authority_score=1.0,
-        source_chunk_id="CH-DZ-306",
+        source_chunk_id="CH-DZ-332",
     ),
     dict(
         id="C-必然与偶然",
@@ -369,7 +369,7 @@ _CONCEPTS: tuple[dict, ...] = (
         category="辩证法",
         camp="primary",
         authority_score=1.0,
-        source_chunk_id="CH-DZ-346",
+        source_chunk_id="CH-DZJX-193",
     ),
     dict(
         id="C-可能性与现实性",
@@ -379,7 +379,7 @@ _CONCEPTS: tuple[dict, ...] = (
         category="辩证法",
         camp="primary",
         authority_score=1.0,
-        source_chunk_id="CH-DZ-374",
+        source_chunk_id="CH-DZJX-193",
     ),
     dict(
         id="C-两类矛盾",
@@ -389,7 +389,7 @@ _CONCEPTS: tuple[dict, ...] = (
         category="辩证法",
         camp="primary",
         authority_score=1.0,
-        source_chunk_id="CH-LM-003",
+        source_chunk_id="CH-LM-004",
     ),
     dict(
         id="C-形而上学",
@@ -398,7 +398,7 @@ _CONCEPTS: tuple[dict, ...] = (
         category="辩证法",
         camp="criticized",
         authority_score=1.0,
-        source_chunk_id="CH-DZ-112",
+        source_chunk_id="CH-DZJX-024",
     ),
 
 # ---------------- 认识论 ----------------
@@ -409,7 +409,7 @@ _CONCEPTS: tuple[dict, ...] = (
         category="认识论",
         camp="primary",
         authority_score=1.0,
-        source_chunk_id="CH-MLTH-001",
+        source_chunk_id="CH-MLTH-002",
     ),
     dict(
         id="C-认识",
@@ -427,7 +427,7 @@ _CONCEPTS: tuple[dict, ...] = (
         category="认识论",
         camp="primary",
         authority_score=1.0,
-        source_chunk_id="CH-DZJX-201",
+        source_chunk_id="CH-DZJX-208",
     ),
     dict(
         id="C-实践标准",
@@ -436,7 +436,7 @@ _CONCEPTS: tuple[dict, ...] = (
         category="认识论",
         camp="primary",
         authority_score=1.0,
-        source_chunk_id="CH-DZJX-243",
+        source_chunk_id="CH-DZJX-251",
     ),
     dict(
         id="C-思维的此岸性",
@@ -445,7 +445,7 @@ _CONCEPTS: tuple[dict, ...] = (
         category="认识论",
         camp="primary",
         authority_score=1.0,
-        source_chunk_id="CH-MLTH-002",
+        source_chunk_id="CH-MLTH-004",
     ),
     dict(
         id="C-直观",
@@ -454,7 +454,7 @@ _CONCEPTS: tuple[dict, ...] = (
         category="认识论",
         camp="criticized",
         authority_score=1.0,
-        source_chunk_id="CH-MLTH-005",
+        source_chunk_id="CH-MLTH-002",
     ),
     dict(
         id="C-对象性活动",
@@ -463,7 +463,7 @@ _CONCEPTS: tuple[dict, ...] = (
         category="认识论",
         camp="primary",
         authority_score=0.9,
-        source_chunk_id="CH-MLTH-001",
+        source_chunk_id="CH-MLTH-002",
     ),
     dict(
         id="C-改变世界",
@@ -472,7 +472,7 @@ _CONCEPTS: tuple[dict, ...] = (
         category="认识论",
         camp="primary",
         authority_score=0.9,
-        source_chunk_id="CH-MLTH-010",
+        source_chunk_id="CH-MLTH-024",
     ),
     dict(
         id="C-调查研究",
@@ -481,7 +481,7 @@ _CONCEPTS: tuple[dict, ...] = (
         category="认识论",
         camp="primary",
         authority_score=1.0,
-        source_chunk_id="CH-DZJX-088",
+        source_chunk_id="CH-DZJX-178",
     ),
     dict(
         id="C-实事求是",
@@ -499,7 +499,7 @@ _CONCEPTS: tuple[dict, ...] = (
         category="认识论",
         camp="primary",
         authority_score=1.0,
-        source_chunk_id="CH-DZJX-444",
+        source_chunk_id="CH-DZJX-230",
     ),
     dict(
         id="C-本本主义",
@@ -527,7 +527,7 @@ _CONCEPTS: tuple[dict, ...] = (
         category="历史观",
         camp="primary",
         authority_score=1.0,
-        source_chunk_id="CH-ZZJJX-004",
+        source_chunk_id="CH-ZZJJX-005",
     ),
     dict(
         id="C-社会意识",
@@ -536,7 +536,7 @@ _CONCEPTS: tuple[dict, ...] = (
         category="历史观",
         camp="primary",
         authority_score=1.0,
-        source_chunk_id="CH-ZZJJX-004",
+        source_chunk_id="CH-ZZJJX-005",
     ),
     dict(
         id="C-生产力",
@@ -545,7 +545,7 @@ _CONCEPTS: tuple[dict, ...] = (
         category="历史观",
         camp="primary",
         authority_score=1.0,
-        source_chunk_id="CH-DYZT-096",
+        source_chunk_id="CH-DYZT-040",
     ),
     dict(
         id="C-生产关系",
@@ -554,7 +554,7 @@ _CONCEPTS: tuple[dict, ...] = (
         category="历史观",
         camp="primary",
         authority_score=1.0,
-        source_chunk_id="CH-ZZJJX-004",
+        source_chunk_id="CH-ZZJJX-005",
     ),
     dict(
         id="C-经济基础",
@@ -563,7 +563,7 @@ _CONCEPTS: tuple[dict, ...] = (
         category="历史观",
         camp="primary",
         authority_score=1.0,
-        source_chunk_id="CH-DZJX-299",
+        source_chunk_id="CH-DZJX-037",
     ),
     dict(
         id="C-上层建筑",
@@ -572,7 +572,7 @@ _CONCEPTS: tuple[dict, ...] = (
         category="历史观",
         camp="primary",
         authority_score=1.0,
-        source_chunk_id="CH-DZJX-299",
+        source_chunk_id="CH-DZJX-269",
     ),
     dict(
         id="C-生产方式",
@@ -581,7 +581,7 @@ _CONCEPTS: tuple[dict, ...] = (
         category="历史观",
         camp="primary",
         authority_score=1.0,
-        source_chunk_id="CH-DZJX-170",
+        source_chunk_id="CH-DZJX-269",
     ),
     dict(
         id="C-阶级",
@@ -599,7 +599,7 @@ _CONCEPTS: tuple[dict, ...] = (
         category="历史观",
         camp="primary",
         authority_score=1.0,
-        source_chunk_id="CH-XY-013",
+        source_chunk_id="CH-XY-205",
     ),
     dict(
         id="C-人民群众",
@@ -608,7 +608,7 @@ _CONCEPTS: tuple[dict, ...] = (
         category="历史观",
         camp="primary",
         authority_score=1.0,
-        source_chunk_id="CH-DZJX-426",
+        source_chunk_id="CH-DZJX-024",
     ),
     dict(
         id="C-人的本质",
@@ -617,7 +617,7 @@ _CONCEPTS: tuple[dict, ...] = (
         category="历史观",
         camp="primary",
         authority_score=1.0,
-        source_chunk_id="CH-MLTH-007",
+        source_chunk_id="CH-MLTH-014",
     ),
     dict(
         id="C-世俗基础",
@@ -626,7 +626,7 @@ _CONCEPTS: tuple[dict, ...] = (
         category="历史观",
         camp="primary",
         authority_score=0.9,
-        source_chunk_id="CH-MLTH-004",
+        source_chunk_id="CH-MLTH-009",
     ),
     dict(
         id="C-市民社会",
@@ -635,7 +635,7 @@ _CONCEPTS: tuple[dict, ...] = (
         category="历史观",
         camp="primary",
         authority_score=0.9,
-        source_chunk_id="CH-MLTH-009",
+        source_chunk_id="CH-MLTH-020",
     ),
     dict(
         id="C-人类社会",
@@ -644,7 +644,7 @@ _CONCEPTS: tuple[dict, ...] = (
         category="历史观",
         camp="primary",
         authority_score=0.9,
-        source_chunk_id="CH-MLTH-009",
+        source_chunk_id="CH-MLTH-022",
     ),
     dict(
         id="C-立脚点",
@@ -653,7 +653,7 @@ _CONCEPTS: tuple[dict, ...] = (
         category="历史观",
         camp="primary",
         authority_score=0.85,
-        source_chunk_id="CH-MLTH-009",
+        source_chunk_id="CH-MLTH-022",
     ),
     dict(
         id="C-国家",
@@ -671,7 +671,7 @@ _CONCEPTS: tuple[dict, ...] = (
         category="历史观",
         camp="primary",
         authority_score=1.0,
-        source_chunk_id="CH-DZJX-349",
+        source_chunk_id="CH-DZJX-364",
     ),
     dict(
         id="C-异化劳动",
@@ -689,7 +689,7 @@ _CONCEPTS: tuple[dict, ...] = (
         category="历史观",
         camp="primary",
         authority_score=1.0,
-        source_chunk_id="CH-XY-107",
+        source_chunk_id="CH-XY-067",
     ),
     dict(
         id="C-两种生产",
@@ -709,7 +709,7 @@ _CONCEPTS: tuple[dict, ...] = (
         category="历史观",
         camp="primary",
         authority_score=1.0,
-        source_chunk_id="CH-DZJX-141",
+        source_chunk_id="CH-DZJX-145",
     ),
     # ---------------- 政治经济学 ----------------
     dict(
@@ -719,7 +719,7 @@ _CONCEPTS: tuple[dict, ...] = (
         category="政治经济学",
         camp="primary",
         authority_score=1.0,
-        source_chunk_id="CH-ZBL-001",
+        source_chunk_id="CH-ZBL-804",
     ),
     dict(
         id="C-剩余价值",
@@ -737,7 +737,7 @@ _CONCEPTS: tuple[dict, ...] = (
         category="政治经济学",
         camp="primary",
         authority_score=1.0,
-        source_chunk_id="CH-ZBL-798",
+        source_chunk_id="CH-ZBL-553",
     ),
     dict(
         id="C-垄断",
@@ -767,7 +767,7 @@ _CONCEPTS: tuple[dict, ...] = (
         category="科学社会主义",
         camp="primary",
         authority_score=1.0,
-        source_chunk_id="CH-GDGB-085",
+        source_chunk_id="CH-GDGB-088",
     ),
     dict(
         id="C-按劳分配",
@@ -776,7 +776,7 @@ _CONCEPTS: tuple[dict, ...] = (
         category="政治经济学",
         camp="primary",
         authority_score=1.0,
-        source_chunk_id="CH-DZJX-273",
+        source_chunk_id="CH-DZJX-301",
     ),
     # D275：政经原来只有 7 个概念、类内 3 条边（用户实报「知识点有点分散」），
     # 缺「劳动—价值—货币—资本—劳动力」这条主链。下面 9 个概念只收原著里真讲过、
@@ -788,7 +788,7 @@ _CONCEPTS: tuple[dict, ...] = (
         category="政治经济学",
         camp="primary",
         authority_score=1.0,
-        source_chunk_id="CH-KCJX-014",
+        source_chunk_id="CH-KCJX-1000",
     ),
     dict(
         id="C-价值",
@@ -806,7 +806,7 @@ _CONCEPTS: tuple[dict, ...] = (
         category="政治经济学",
         camp="primary",
         authority_score=1.0,
-        source_chunk_id="CH-SYZ-707",
+        source_chunk_id="CH-SYZ-1032",
     ),
     dict(
         id="C-货币",
@@ -833,7 +833,7 @@ _CONCEPTS: tuple[dict, ...] = (
         category="政治经济学",
         camp="primary",
         authority_score=1.0,
-        source_chunk_id="CH-FDL-041",
+        source_chunk_id="CH-FDL2-040",
     ),
     dict(
         id="C-金融资本",
@@ -860,7 +860,7 @@ _CONCEPTS: tuple[dict, ...] = (
         category="政治经济学",
         camp="primary",
         authority_score=1.0,
-        source_chunk_id="CH-AEFT-251",
+        source_chunk_id="CH-AEFT-003",
     ),
     # ---------------- 科学社会主义 ----------------
     dict(
@@ -870,7 +870,7 @@ _CONCEPTS: tuple[dict, ...] = (
         category="科学社会主义",
         camp="primary",
         authority_score=1.0,
-        source_chunk_id="CH-XY-099",
+        source_chunk_id="CH-XY-028",
     ),
     dict(
         id="C-无产阶级专政",
@@ -879,7 +879,7 @@ _CONCEPTS: tuple[dict, ...] = (
         category="科学社会主义",
         camp="primary",
         authority_score=1.0,
-        source_chunk_id="CH-DZJX-112",
+        source_chunk_id="CH-DZJX-348",
     ),
     dict(
         id="C-人民民主专政",
@@ -906,7 +906,7 @@ _CONCEPTS: tuple[dict, ...] = (
         category="科学社会主义",
         camp="primary",
         authority_score=1.0,
-        source_chunk_id="CH-XMZ-040",
+        source_chunk_id="CH-XMZ-118",
     ),
     dict(
         id="C-打碎旧国家机器",
@@ -915,7 +915,7 @@ _CONCEPTS: tuple[dict, ...] = (
         category="科学社会主义",
         camp="primary",
         authority_score=1.0,
-        source_chunk_id="CH-GJGM-387",
+        source_chunk_id="CH-GJGM-445",
     ),
     dict(
         id="C-巴黎公社",
@@ -933,7 +933,7 @@ _CONCEPTS: tuple[dict, ...] = (
         category="科学社会主义",
         camp="primary",
         authority_score=1.0,
-        source_chunk_id="CH-ZMB-072",
+        source_chunk_id="CH-ZMB-088",
     ),
     dict(
         id="C-先锋队",
@@ -942,7 +942,7 @@ _CONCEPTS: tuple[dict, ...] = (
         category="科学社会主义",
         camp="primary",
         authority_score=1.0,
-        source_chunk_id="CH-ZMB-097",
+        source_chunk_id="CH-ZMB-060",
     ),
     dict(
         id="C-共产主义",
@@ -951,7 +951,7 @@ _CONCEPTS: tuple[dict, ...] = (
         category="科学社会主义",
         camp="primary",
         authority_score=1.0,
-        source_chunk_id="CH-GDGB-049",
+        source_chunk_id="CH-GDGB-106",
     ),
     # D275：科社原来只有「革命/专政」一段，缺「改造—建设—领导」这一段和国家的去向。
     dict(
@@ -961,7 +961,7 @@ _CONCEPTS: tuple[dict, ...] = (
         category="科学社会主义",
         camp="primary",
         authority_score=1.0,
-        source_chunk_id="CH-LM-052",
+        source_chunk_id="CH-LM-019",
     ),
     dict(
         id="C-社会主义建设",
@@ -970,7 +970,7 @@ _CONCEPTS: tuple[dict, ...] = (
         category="科学社会主义",
         camp="primary",
         authority_score=1.0,
-        source_chunk_id="CH-LM-003",
+        source_chunk_id="CH-LM-009",
     ),
     dict(
         id="C-党的领导",
@@ -979,7 +979,7 @@ _CONCEPTS: tuple[dict, ...] = (
         category="科学社会主义",
         camp="primary",
         authority_score=1.0,
-        source_chunk_id="CH-LLN-062",
+        source_chunk_id="CH-LLN-292",
     ),
     dict(
         id="C-国家消亡",
@@ -988,17 +988,17 @@ _CONCEPTS: tuple[dict, ...] = (
         category="科学社会主义",
         camp="primary",
         authority_score=1.0,
-        source_chunk_id="CH-GJGM-204",
+        source_chunk_id="CH-GJGM-291",
     ),
 )
 
 # (from, to, type, note, source)。source = 该关系在原著中被表述的分片 id。
 _RELATIONS: tuple[tuple, ...] = (
     # 唯物论
-    ("C-物质", "C-意识", "determines", "物质决定意识，意识是物质的反映", "CH-DZ-096"),
-    ("C-意识", "C-物质", "derives", "意识的能动作用以物质为前提，不能脱离物质", "CH-DZ-096"),
-    ("C-唯物主义", "C-哲学基本问题", "form_of", "唯物主义是哲学基本问题第一方面的唯物回答", "CH-DZJX-225"),
-    ("C-唯心主义", "C-哲学基本问题", "form_of", "唯心主义是同一问题的相反回答", "CH-DZJX-225"),
+    ("C-物质", "C-意识", "determines", "物质决定意识，意识是物质的反映", "CH-DZJX-041"),
+    ("C-意识", "C-物质", "derives", "意识的能动作用以物质为前提，不能脱离物质", "CH-DZJX-041"),
+    ("C-唯物主义", "C-哲学基本问题", "form_of", "唯物主义是哲学基本问题第一方面的唯物回答", "CH-DZJX-003"),
+    ("C-唯心主义", "C-哲学基本问题", "form_of", "唯心主义是同一问题的相反回答", "CH-DZJX-003"),
     ("C-唯物主义", "C-唯心主义", "opposes", "两大阵营在何者第一性上根本对立", "CH-DZ-032"),
     # 两大阵营各自的「第一性」对象（补漏）：只把唯物/唯心连到「哲学基本问题」，
     # 物质与意识就成了一座孤岛，从「物质」出发永远走不到「唯物主义」。
@@ -1009,112 +1009,112 @@ _RELATIONS: tuple[tuple, ...] = (
     ("C-唯物主义", "C-物质", "derives",
      "唯物主义把物质看作第一性的东西、世界的本质，物质不依赖于意识而存在", "CH-DZJX-003"),
     ("C-唯心主义", "C-意识", "derives",
-     "唯心主义认为精神、意识、感觉是第一性的，物质是第二性的", "CH-WP-076"),
+     "唯心主义认为精神、意识、感觉是第一性的，物质是第二性的", "CH-WP-049"),
     ("C-唯心主义", "C-物质", "opposes",
      "唯心主义颠倒物质和意识的真实关系，断言意识是不依赖于物质的独立本体", "CH-DZJX-062"),
     # 辩证法
     ("C-对立统一规律", "C-辩证法", "form_of", "对立统一是辩证法的核心规律", "CH-ZXBJ-150"),
-    ("C-辩证法", "C-形而上学", "opposes", "辩证法与形而上学在世界是否联系、是否发展上根本对立", "CH-DZ-112"),
+    ("C-辩证法", "C-形而上学", "opposes", "辩证法与形而上学在世界是否联系、是否发展上根本对立", "CH-DZJX-024"),
     ("C-矛盾", "C-对立统一规律", "form_of", "矛盾是这一规律的对象化表述", "CH-LM-015"),
     ("C-矛盾的普遍性与特殊性", "C-矛盾", "form_of", "普遍性与特殊性是矛盾的两种属性", "CH-MDL-043"),
     ("C-主要矛盾", "C-矛盾", "form_of", "主要矛盾是矛盾体系中居于支配地位、决定事物性质的特殊情形", "CH-MDL-049"),
-    ("C-主要矛盾", "C-矛盾的主要方面", "derives", "抓主要矛盾要同时抓住矛盾的主要方面", "CH-DZJX-125"),
-    ("C-矛盾的主要方面", "C-矛盾", "form_of", "矛盾的主要方面是矛盾双方中取得支配地位的一方", "CH-DZJX-125"),
-    ("C-现象与本质", "C-辩证法", "form_of", "本质和现象是唯物辩证法的基本范畴", "CH-DZJX-080"),
-    ("C-形式与内容", "C-辩证法", "form_of", "形式和内容是唯物辩证法的基本范畴", "CH-DZJX-080"),
-    ("C-必然与偶然", "C-辩证法", "form_of", "必然和偶然是唯物辩证法的基本范畴", "CH-DZJX-080"),
-    ("C-可能性与现实性", "C-辩证法", "form_of", "可能和现实是唯物辩证法的基本范畴", "CH-DZJX-080"),
+    ("C-主要矛盾", "C-矛盾的主要方面", "derives", "抓主要矛盾要同时抓住矛盾的主要方面", "CH-DZJX-129"),
+    ("C-矛盾的主要方面", "C-矛盾", "form_of", "矛盾的主要方面是矛盾双方中取得支配地位的一方", "CH-DZJX-129"),
+    ("C-现象与本质", "C-辩证法", "form_of", "本质和现象是唯物辩证法的基本范畴", "CH-DZJX-083"),
+    ("C-形式与内容", "C-辩证法", "form_of", "形式和内容是唯物辩证法的基本范畴", "CH-DZJX-091"),
+    ("C-必然与偶然", "C-辩证法", "form_of", "必然和偶然是唯物辩证法的基本范畴", "CH-DZJX-089"),
+    ("C-可能性与现实性", "C-辩证法", "form_of", "可能和现实是唯物辩证法的基本范畴", "CH-DZJX-170"),
     ("C-现象与本质", "C-形式与内容", "derives",
-     "形式与内容是现象与本质这对范畴的展开：现实是事物的现象和本质、形式和内容的统一", "CH-DZJX-186"),
+     "形式与内容是现象与本质这对范畴的展开：现实是事物的现象和本质、形式和内容的统一", "CH-DZJX-192"),
     ("C-可能性与现实性", "C-对立统一规律", "form_of",
-     "可能性和现实性这对范畴是对立统一规律的更进一步的具体化", "CH-DZJX-186"),
+     "可能性和现实性这对范畴是对立统一规律的更进一步的具体化", "CH-DZJX-192"),
     ("C-必然与偶然", "C-可能性与现实性", "determines",
-     "现实之所以成为现实，由其内部的规律性、必然性决定，细节受偶然性影响", "CH-DZJX-186"),
+     "现实之所以成为现实，由其内部的规律性、必然性决定，细节受偶然性影响", "CH-DZJX-193"),
     # 认识论
     ("C-实践", "C-认识", "determines", "实践决定认识：是认识的来源、动力、标准与目的", "CH-DZ-127"),
     ("C-认识", "C-实践", "derives", "认识回到实践接受检验并指导实践", "CH-DZ-127"),
-    ("C-实践", "C-实践标准", "determines", "实践是检验真理的唯一标准", "CH-DZJX-243"),
+    ("C-实践", "C-实践标准", "determines", "实践是检验真理的唯一标准", "CH-DZJX-250"),
     ("C-实践标准", "C-思维的此岸性", "determines",
-     "实践是检验真理的标准，思维的现实性（此岸性）由实践的检验来规定", "CH-WP-220"),
+     "实践是检验真理的标准，思维的现实性（此岸性）由实践的检验来规定", "CH-WP-332"),
     ("C-思维的此岸性", "C-实践", "derives",
-     "人应该在实践中证明自己思维的真理性，即自己思维的现实性和力量，亦即自己思维的此岸性", "CH-WP-220"),
+     "人应该在实践中证明自己思维的真理性，即自己思维的现实性和力量，亦即自己思维的此岸性", "CH-WP-227"),
     ("C-认识", "C-矛盾的普遍性与特殊性", "derives",
      "不认识矛盾的普遍性，就无从发现事物运动发展的普遍的原因或普遍的根据", "CH-MDL-026"),
-    ("C-直观", "C-实践", "opposes", "直观脱离对象性活动，把认识当作被动观照", "CH-MLTH-005"),
-    ("C-能动的反映论", "C-直观", "opposes", "能动反映论反对直观的、被动的反映观", "CH-DZJX-201"),
-    ("C-能动的反映论", "C-实践", "derives", "能动性来自实践基础上主体的对象性活动", "CH-DZJX-201"),
-    ("C-调查研究", "C-实践", "form_of", "调查研究是实践观点在领导工作中的具体化", "CH-DZJX-088"),
+    ("C-直观", "C-实践", "opposes", "直观脱离对象性活动，把认识当作被动观照", "CH-MLTH-002"),
+    ("C-能动的反映论", "C-直观", "opposes", "能动反映论反对直观的、被动的反映观", "CH-DZJX-208"),
+    ("C-能动的反映论", "C-实践", "derives", "能动性来自实践基础上主体的对象性活动", "CH-DZJX-208"),
+    ("C-调查研究", "C-实践", "form_of", "调查研究是实践观点在领导工作中的具体化", "CH-DZJX-091"),
     ("C-实事求是", "C-调查研究", "derives", "实事求是以系统的调查研究为前提", "CH-JQDC-001"),
     ("C-群众路线", "C-人民群众", "derives", "一切为了群众、一切依靠群众，建立在人民群众是历史创造者的原理之上", "CH-DZJX-444"),
-    ("C-群众路线", "C-认识", "derives", "从群众中来、到群众中去就是马克思主义的认识论", "CH-DZJX-446"),
-    ("C-本本主义", "C-实事求是", "opposes", "本本主义以书本代替实际，背离实事求是", "CH-DZ-124"),
+    ("C-群众路线", "C-认识", "derives", "从群众中来、到群众中去就是马克思主义的认识论", "CH-DZJX-230"),
+    ("C-本本主义", "C-实事求是", "opposes", "本本主义以书本代替实际，背离实事求是", "CH-DZ-135"),
     ("C-主观主义", "C-实事求是", "opposes",
-     "在人们的思想方法方面，实事求是和主观主义是对立的", "CH-SSWJ-057"),
+     "在人们的思想方法方面，实事求是和主观主义是对立的", "CH-SSWJ-059"),
     ("C-本本主义", "C-主观主义", "form_of", "教条主义是主观主义的一种表现", "CH-SJL-001"),
     # 历史观
-    ("C-社会存在", "C-社会意识", "determines", "社会存在决定社会意识", "CH-ZZJJX-004"),
-    ("C-社会意识", "C-社会存在", "derives", "社会意识具有相对独立性并反作用于社会存在", "CH-MDL-062"),
+    ("C-社会存在", "C-社会意识", "determines", "社会存在决定社会意识", "CH-ZZJJX-005"),
+    ("C-社会意识", "C-社会存在", "derives", "社会意识具有相对独立性并反作用于社会存在", "CH-MDL-066"),
     ("C-生产力", "C-生产关系", "determines", "生产力决定生产关系", "CH-DZJX-275"),
     ("C-生产关系", "C-生产力", "derives", "生产关系反作用于生产力", "CH-DZJX-305"),
     ("C-生产关系", "C-经济基础", "equivalent", "占统治地位的生产关系总和即经济基础", "CH-DZJX-299"),
-    ("C-经济基础", "C-上层建筑", "determines", "经济基础决定上层建筑", "CH-DZJX-299"),
-    ("C-上层建筑", "C-经济基础", "derives", "上层建筑反作用于经济基础", "CH-DZJX-299"),
-    ("C-生产方式", "C-生产力", "form_of", "生产方式以生产力为其物质内容", "CH-DZJX-170"),
-    ("C-生产方式", "C-生产关系", "form_of", "生产方式以生产关系为其社会形式", "CH-DZJX-170"),
+    ("C-经济基础", "C-上层建筑", "determines", "经济基础决定上层建筑", "CH-DZJX-269"),
+    ("C-上层建筑", "C-经济基础", "derives", "上层建筑反作用于经济基础", "CH-DZJX-269"),
+    ("C-生产方式", "C-生产力", "form_of", "生产方式以生产力为其物质内容", "CH-DZJX-215"),
+    ("C-生产方式", "C-生产关系", "form_of", "生产方式以生产关系为其社会形式", "CH-DZJX-273"),
     ("C-生产方式", "C-社会存在", "determines",
-     "物质生活的生产方式制约着整个社会生活、政治生活和精神生活的过程", "CH-DZJX-264"),
+     "物质生活的生产方式制约着整个社会生活、政治生活和精神生活的过程", "CH-DZJX-269"),
     ("C-阶级", "C-生产关系", "derives", "阶级划分的根据在生产关系中的地位", "CH-DZJX-325"),
     ("C-阶级斗争", "C-阶级", "derives", "阶级斗争是阶级之间利益对立的展开", "CH-XY-013"),
-    ("C-阶级斗争", "C-社会革命", "determines", "阶级斗争集中表现为社会革命", "CH-DZJX-349"),
+    ("C-阶级斗争", "C-社会革命", "determines", "阶级斗争集中表现为社会革命", "CH-DZJX-364"),
     ("C-社会革命", "C-国家", "derives", "革命的核心问题是国家政权问题", "CH-DZJX-349"),
     ("C-国家", "C-阶级", "derives", "国家是阶级矛盾不可调和的产物", "CH-GJGM-012"),
     ("C-人民群众", "C-阶级斗争", "form_of", "人民群众是阶级斗争与历史创造的主体承担者", "CH-DZJX-351"),
-    ("C-人的本质", "C-生产关系", "derives", "人的本质由社会关系（首先是生产关系）总和规定", "CH-MLTH-005"),
+    ("C-人的本质", "C-生产关系", "derives", "人的本质由社会关系（首先是生产关系）总和规定", "CH-MLTH-014"),
     ("C-异化劳动", "C-私有制", "determines", "异化劳动产生私有财产，二者互为因果", "CH-MES-010"),
     ("C-异化劳动", "C-人的本质", "opposes", "异化劳动使人的本质同人相异化", "CH-SG-195"),
     ("C-私有制", "C-阶级", "determines", "私有制是阶级对立的经济根源", "CH-XY-054"),
     # 政治经济学
     ("C-商品", "C-生产关系", "derives", "商品是特定生产关系下的劳动产品形式", "CH-ZBL-125"),
-    ("C-剩余价值", "C-商品", "derives", "剩余价值在生产与交换商品的过程中形成", "CH-ZBL-897"),
-    ("C-资本积累", "C-剩余价值", "derives", "剩余价值转化为资本即积累", "CH-ZBL-798"),
-    ("C-资本积累", "C-无产阶级", "derives", "资本积累意味着无产阶级人数的增加", "CH-KCJX-805"),
+    ("C-剩余价值", "C-商品", "derives", "剩余价值在生产与交换商品的过程中形成", "CH-ZBL-959"),
+    ("C-资本积累", "C-剩余价值", "derives", "剩余价值转化为资本即积累", "CH-ZBL-977"),
+    ("C-资本积累", "C-无产阶级", "derives", "资本积累意味着无产阶级人数的增加", "CH-KCJX-1000"),
     ("C-帝国主义", "C-垄断", "form_of", "垄断是帝国主义的经济实质", "CH-DGZY-221"),
-    ("C-帝国主义", "C-阶级斗争", "derives", "帝国主义使阶级矛盾与民族矛盾尖锐化", "CH-LSS-074"),
+    ("C-帝国主义", "C-阶级斗争", "derives", "帝国主义使阶级矛盾与民族矛盾尖锐化", "CH-LSS-077"),
     # 科学社会主义
     ("C-无产阶级", "C-阶级", "form_of", "无产阶级是近代阶级结构中的一方", "CH-XY-099"),
     ("C-无产阶级", "C-剩余价值", "derives", "无产阶级的地位由雇佣劳动与剩余价值关系规定", "CH-MES-071"),
-    ("C-灌输论", "C-先锋队", "derives", "灌输须由先锋队来承担", "CH-ZMB-072"),
-    ("C-灌输论", "C-无产阶级", "derives", "社会主义意识须从外部灌输给无产阶级", "CH-ZMB-072"),
-    ("C-先锋队", "C-无产阶级", "form_of", "先锋队是无产阶级阶级意识与斗争的组织形式", "CH-LSS-060"),
+    ("C-灌输论", "C-先锋队", "derives", "灌输须由先锋队来承担", "CH-ZMB-162"),
+    ("C-灌输论", "C-无产阶级", "derives", "社会主义意识须从外部灌输给无产阶级", "CH-ZMB-088"),
+    ("C-先锋队", "C-无产阶级", "form_of", "先锋队是无产阶级阶级意识与斗争的组织形式", "CH-LSS-063"),
     ("C-打碎旧国家机器", "C-国家", "derives", "国家的阶级性质决定了必须打碎旧机器", "CH-GJGM-387"),
-    ("C-巴黎公社", "C-打碎旧国家机器", "derives", "公社提供了打碎旧机器后的政治形式", "CH-GJGM-376"),
-    ("C-巴黎公社", "C-国家", "derives", "公社实际解决了国家政权机关如何由社会收回的问题", "CH-GJGM-030"),
-    ("C-无产阶级专政", "C-过渡时期", "form_of", "过渡时期的国家只能是无产阶级的革命专政", "CH-SJJJ-411"),
-    ("C-无产阶级专政", "C-国家", "form_of", "无产阶级专政是国家的最后形态之一", "CH-DZJX-112"),
+    ("C-巴黎公社", "C-打碎旧国家机器", "derives", "公社提供了打碎旧机器后的政治形式", "CH-GJGM-445"),
+    ("C-巴黎公社", "C-国家", "derives", "公社实际解决了国家政权机关如何由社会收回的问题", "CH-GJGM-278"),
+    ("C-无产阶级专政", "C-过渡时期", "form_of", "过渡时期的国家只能是无产阶级的革命专政", "CH-SJJJ-430"),
+    ("C-无产阶级专政", "C-国家", "form_of", "无产阶级专政是国家的最后形态之一", "CH-DZJX-348"),
     ("C-无产阶级专政", "C-无产阶级", "form_of",
      "无产阶级专政是说政权已被革命的无产阶级获得，是无产阶级掌握政权的国家形式", "CH-ZGCD-013"),
     ("C-人民民主专政", "C-无产阶级专政", "equivalent", "人民民主专政实质上是无产阶级专政的具体形式", "CH-ZYMS-001"),
-    ("C-人民民主专政", "C-国家", "form_of", "人民民主专政是我国的国体，属于国家制度", "CH-DZJX-313"),
-    ("C-无产阶级专政", "C-工农联盟", "derives", "工农联盟是无产阶级专政的阶级基础", "CH-LSS-039"),
-    ("C-工农联盟", "C-人民群众", "form_of", "工农联盟是人民群众主体部分的联合", "CH-DZJX-365"),
-    ("C-新民主主义", "C-人民群众", "derives", "新民主主义是人民大众反帝反封建反官僚资本的革命", "CH-DZJX-367"),
+    ("C-人民民主专政", "C-国家", "form_of", "人民民主专政是我国的国体，属于国家制度", "CH-DZJX-390"),
+    ("C-无产阶级专政", "C-工农联盟", "derives", "工农联盟是无产阶级专政的阶级基础", "CH-LSS-042"),
+    ("C-工农联盟", "C-人民群众", "form_of", "工农联盟是人民群众主体部分的联合", "CH-DZJX-393"),
+    ("C-新民主主义", "C-人民群众", "derives", "新民主主义是人民大众反帝反封建反官僚资本的革命", "CH-DZJX-380"),
     ("C-新民主主义", "C-共产主义", "derives", "新民主主义社会必将转变为社会主义、共产主义社会", "CH-DZ-238"),
     ("C-共产主义", "C-私有制", "opposes", "共产主义是私有制的积极扬弃", "CH-YZB-059"),
     ("C-共产主义", "C-异化劳动", "opposes", "共产主义是异化劳动的积极扬弃", "CH-MES-010"),
-    ("C-按劳分配", "C-共产主义", "form_of", "按劳分配是共产主义第一阶段的分配原则", "CH-DZJX-273"),
+    ("C-按劳分配", "C-共产主义", "form_of", "按劳分配是共产主义第一阶段的分配原则", "CH-DZJX-283"),
     ("C-按劳分配", "C-生产关系", "form_of", "按劳分配是生产关系中产品分配形式的一种", "CH-DZJX-273"),
-    ("C-过渡时期", "C-共产主义", "derives", "过渡时期通向共产主义的更高阶段", "CH-GDGB-085"),
+    ("C-过渡时期", "C-共产主义", "derives", "过渡时期通向共产主义的更高阶段", "CH-GDGB-088"),
     # 《关于费尔巴哈的提纲》（D269）：6 个真范畴各连两条边，出处都取提纲原文
-    ("C-对象性活动", "C-实践", "equivalent", "把人的活动当作客观的、感性的活动去理解，就是当作实践去理解", "CH-MLTH-001"),
-    ("C-对象性活动", "C-直观", "opposes", "感性不是被动直观，而是实践的、人类感性的活动", "CH-MLTH-005"),
+    ("C-对象性活动", "C-实践", "equivalent", "把人的活动当作客观的、感性的活动去理解，就是当作实践去理解", "CH-MLTH-002"),
+    ("C-对象性活动", "C-直观", "opposes", "感性不是被动直观，而是实践的、人类感性的活动", "CH-MLTH-002"),
     ("C-世俗基础", "C-实践", "derives", "世俗基础自身要在实践中被革命化地改造", "CH-MLTH-004"),
-    ("C-矛盾", "C-世俗基础", "derives", "世俗基础的自我分裂与自我矛盾只能用矛盾来说明", "CH-MLTH-004"),
-    ("C-市民社会", "C-人类社会", "opposes", "旧唯物主义的立脚点是市民社会，新唯物主义的立脚点是人类社会", "CH-MLTH-009"),
-    ("C-市民社会", "C-人的本质", "derives", "市民社会里的物质交往关系构成人的现实本质", "CH-DYZT-053"),
-    ("C-市民社会", "C-立脚点", "determines", "旧唯物主义把立脚点放在市民社会", "CH-MLTH-009"),
-    ("C-人类社会", "C-立脚点", "determines", "新唯物主义把立脚点放在人类社会或社会化了的人类", "CH-MLTH-009"),
+    ("C-矛盾", "C-世俗基础", "derives", "世俗基础的自我分裂与自我矛盾只能用矛盾来说明", "CH-MLTH-009"),
+    ("C-市民社会", "C-人类社会", "opposes", "旧唯物主义的立脚点是市民社会，新唯物主义的立脚点是人类社会", "CH-MLTH-020"),
+    ("C-市民社会", "C-人的本质", "derives", "市民社会里的物质交往关系构成人的现实本质", "CH-DYZT-055"),
+    ("C-市民社会", "C-立脚点", "determines", "旧唯物主义把立脚点放在市民社会", "CH-MLTH-020"),
+    ("C-人类社会", "C-立脚点", "determines", "新唯物主义把立脚点放在人类社会或社会化了的人类", "CH-MLTH-022"),
     ("C-实践", "C-改变世界", "determines", "实践就是改变世界，问题在于改变世界", "CH-DZJX-024"),
-    ("C-改变世界", "C-认识", "opposes", "哲学家只是用不同方式解释世界，问题在于改变世界", "CH-DZ-079"),
+    ("C-改变世界", "C-认识", "opposes", "哲学家只是用不同方式解释世界，问题在于改变世界", "CH-DZJX-002"),
     # D272 全节点审计（65 个概念逐个过）补漏：只收「原文同句讲了这两端、且现有五种
     # 关系类型贴得上」的边；讲得通但类型对不上的（如「唯物主义」与「辩证法」、
     # 「无产阶级」与「阶级斗争」）不打补丁 —— 前者靠说明迁就会污染图例含义。
@@ -1134,25 +1134,25 @@ _RELATIONS: tuple[tuple, ...] = (
     # 3) 认识论与两大阵营的接口：主观主义就是唯心主义在认识路线上的表现。
     #    CH-WP-367「因果性问题上的主观主义路线就是哲学唯心主义」
     ("C-主观主义", "C-唯心主义", "form_of",
-     "主观主义是唯心主义在认识路线上的表现", "CH-WP-367"),
+     "主观主义是唯心主义在认识路线上的表现", "CH-WP-904"),
     # 4) 辩证法与形而上学的分歧落在「承认不承认矛盾」上 —— 形而上学此前只连了辩证法一条边。
     #    CH-DZJX-092「承认不承认矛盾是事物发展的动力，这是唯物辩证法和形而上学的根本分歧」
     ("C-形而上学", "C-矛盾", "opposes",
      "形而上学不揭露矛盾而要掩盖矛盾，辩证法以矛盾为研究对象", "CH-DZJX-092"),
     # 5) 政治经济学缺的上游环节：生产力 → 私有制；商品生产 → 资本主义生产方式。
     #    CH-YYL-320「生产力的发展导致私有制的出现」
-    ("C-生产力", "C-私有制", "determines", "生产力的发展导致私有制的出现", "CH-YYL-320"),
+    ("C-生产力", "C-私有制", "determines", "生产力的发展导致私有制的出现", "CH-YYL-329"),
     #    CH-ZBL-464「商品生产和商品流通是资本主义生产方式的一般前提」
     ("C-生产方式", "C-商品", "derives",
-     "资本主义生产方式以商品生产和商品流通为一般前提", "CH-ZBL-464"),
+     "资本主义生产方式以商品生产和商品流通为一般前提", "CH-ZBL-804"),
     # 6) 科学社会主义的三条性质判定。
     #    CH-KCJJ-046「巴黎公社是无产阶级专政」——公社此前连不到无产阶级专政，也连不到无产阶级。
     ("C-巴黎公社", "C-无产阶级专政", "form_of",
-     "巴黎公社是无产阶级专政的第一次尝试与一种形式", "CH-KCJJ-046"),
+     "巴黎公社是无产阶级专政的第一次尝试与一种形式", "CH-KCJJ-027"),
     #    CH-XFCA-006「无产阶级领导的、以工农联盟为基础的人民民主专政」
     ("C-人民民主专政", "C-工农联盟", "derives", "人民民主专政以工农联盟为基础", "CH-XFCA-006"),
     #    CH-LTYX-017「新民主主义革命的敌人是帝国主义、封建势力」
-    ("C-新民主主义", "C-帝国主义", "opposes", "新民主主义革命的敌人是帝国主义", "CH-LTYX-017"),
+    ("C-新民主主义", "C-帝国主义", "opposes", "新民主主义革命的敌人是帝国主义", "CH-LTYX-019"),
     # D275 政治经济学 / 科学社会主义 主链（用户实报：这两个分类的知识点散、类内
     # 连不起来）。规则同前：只收「原文这句话确实讲了这两端」的边，出处取双端同现
     # 的分片；定义是教学口径，边注只说原文讲了什么。
@@ -1169,7 +1169,7 @@ _RELATIONS: tuple[tuple, ...] = (
      "CH-DG-159"),
     # CH-SYZ-707「劳动产品……作为一个……可让渡出去的使用价值存在……是商品」
     ("C-使用价值", "C-商品", "form_of", "使用价值是商品的自然属性，是商品交换价值的承担者",
-     "CH-SYZ-707"),
+     "CH-SYZ-915"),
     # CH-DG-117「金属货币不是同其他商品一样的商品，而是交换工具」
     ("C-货币", "C-商品", "derives", "货币从商品世界中分离出来充当一般等价物与交换工具",
      "CH-DG-117"),
@@ -1181,7 +1181,7 @@ _RELATIONS: tuple[tuple, ...] = (
      "CH-GZJG-078"),
     # CH-FDL-041「劳动力作为商品在商品市场上所具有的全部价值」
     ("C-劳动力", "C-商品", "form_of", "劳动力在资本主义条件下成为在市场上买卖的商品",
-     "CH-FDL-041"),
+     "CH-FDL2-040"),
     # CH-DZJX-291「按劳动的质量和数量来分配」
     ("C-按劳分配", "C-劳动", "derives", "按劳分配以劳动为唯一尺度，多劳多得、少劳少得",
      "CH-DZJX-291"),
@@ -1193,7 +1193,7 @@ _RELATIONS: tuple[tuple, ...] = (
      "CH-DGZY-222"),
     # CH-AEFT-251「经济危机是商品生产发展到一定阶段时必然时时发生的」
     ("C-经济危机", "C-商品", "derives", "经济危机是商品生产发展到一定阶段的必然产物",
-     "CH-AEFT-251"),
+     "CH-AEFT-003"),
     # —— 科学社会主义：改造 → 专政，建设 → 党的领导，国家的去向；
     # CH-NYHZ-017「建立了以工人阶级为首的人民民主专政，也就一定能够领导全国人民……
     # 基本上完成……社会主义改造」
@@ -1201,10 +1201,10 @@ _RELATIONS: tuple[tuple, ...] = (
      "CH-NYHZ-017"),
     # CH-LM-003「我国的六亿人民正在工人阶级和共产党的领导下，团结一致地进行着伟大的社会主义建设」
     ("C-社会主义建设", "C-党的领导", "derives", "社会主义建设在工人阶级和共产党的领导下进行",
-     "CH-LM-003"),
+     "CH-LM-060"),
     # CH-LLN-062「工人阶级的先锋队即工人阶级政党的领导作用」
     ("C-党的领导", "C-先锋队", "equivalent", "党的领导就是工人阶级先锋队（工人阶级政党）的领导作用",
-     "CH-LLN-062"),
+     "CH-LLN-066"),
     # CH-GJGM-204「国家会随着阶级的废除而废除……关于‘国家消亡’的论述」
     ("C-国家消亡", "C-国家", "derives", "国家消亡指国家随阶级废除而自行消亡，不是一天之内人为废除",
      "CH-GJGM-204"),
@@ -1220,13 +1220,13 @@ _RELATIONS: tuple[tuple, ...] = (
      "CH-DG-049"),
     # CH-SJJJ-171「金融资本……以经济上自给自足作为加强各自资本家集团垄断地位的手段」
     ("C-金融资本", "C-垄断", "derives", "金融资本以垄断地位为手段与目标，是垄断资本主义下的资本形态",
-     "CH-SJJJ-171"),
+     "CH-SJJJ-353"),
     # CH-SJJJ-246「资本输出不过是大国的垄断企业对新的投资范围的攫取和垄断化」
     ("C-资本输出", "C-垄断", "derives", "资本输出是大国垄断企业对新投资范围的攫取与垄断化",
-     "CH-SJJJ-246"),
+     "CH-SJJJ-079"),
     # CH-LM-003「我国的六亿人民……团结一致地进行着伟大的社会主义建设」
     ("C-社会主义建设", "C-人民群众", "derives", "社会主义建设依靠亿万人民群众，人民是建设的主体",
-     "CH-LM-003"),
+     "CH-LM-009"),
     # CH-LM-018「上层建筑……对于我国社会主义改造的胜利……是和社会主义的经济基础即社会主义的
     # 生产关系相适应的」
     ("C-社会主义改造", "C-生产关系", "determines", "社会主义改造建立起社会主义的生产关系，上层建筑与之相适应",
@@ -1245,7 +1245,7 @@ _RELATIONS: tuple[tuple, ...] = (
      "CH-ZBL-222"),
     # CH-SJJJ-049「资本流动（资本输出）及其形式」
     ("C-资本输出", "C-资本", "derives", "资本输出是资本越过国界的流动形式，属于资本的一种运动形态",
-     "CH-SJJJ-049"),
+     "CH-SJJJ-133"),
     # CH-LNYJ-003「由于社会主义建设的成就，已经为过渡到更高的发展阶段——共产主义创造了物质的和精神的前提」
     ("C-共产主义", "C-社会主义建设", "derives", "共产主义以社会主义建设的成就为前提，是更高的发展阶段",
      "CH-LNYJ-003"),
@@ -1260,7 +1260,7 @@ _RELATIONS: tuple[tuple, ...] = (
     # 和既有概念同句对上；另 7 条是既有概念之间「最短路径 ≥3 跳、却有明确关系句」的对子。
     # CH-LM-003「在我们的面前有两类社会矛盾……这是性质完全不同的两类矛盾。」
     ("C-两类矛盾", "C-矛盾", "form_of", "两类矛盾是社会主义条件下两类性质不同的社会矛盾",
-     "CH-LM-003"),
+     "CH-LM-004"),
     # CH-JT-002「一定历史时代……社会制度，受着两种生产的制约」
     ("C-两种生产", "C-人类社会", "determines", "社会制度受两种生产及其发展阶段的制约",
      "CH-JT-002"),
@@ -1268,11 +1268,11 @@ _RELATIONS: tuple[tuple, ...] = (
     # 上层建筑和经济基础之间的矛盾。」
     ("C-社会主义社会的基本矛盾", "C-矛盾", "form_of",
      "社会主义社会的基本矛盾即生产关系与生产力、上层建筑与经济基础之间的矛盾",
-     "CH-LM-017"),
+     "CH-LM-002"),
     # CH-LM-017 同一句还讲了基本矛盾的构成（生产关系与生产力、上层建筑与经济基础）
     ("C-社会主义社会的基本矛盾", "C-生产关系", "derives",
      "基本矛盾的内容就是生产关系与生产力、上层建筑与经济基础又相适应又相矛盾",
-     "CH-LM-017"),
+     "CH-LM-018"),
     # CH-ZBL-183「我把这个增殖额或超过原价值的余额叫做剩余价值。」
     ("C-剩余价值", "C-价值", "derives", "剩余价值是超过原价值的余额，即价值的一部分",
      "CH-ZBL-183"),

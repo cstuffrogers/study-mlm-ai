@@ -132,7 +132,7 @@ def test_joint_government_caution_is_consistent():
     assert set(cautions) == {"sec_C_02", "sec_C_03"}, cautions.keys()
     assert len(set(cautions.values())) == 1, "《论联合政府》两章的 caution 说法不一致"
     body = next(iter(cautions.values()))
-    for kw in ("43 段", "节选", "毛选版", "一字未改"):
+    for kw in ("47 段", "节选", "毛选版", "一字未改"):
         assert kw in body, f"《论联合政府》的 caution 少了实测信息「{kw}」：{body[:80]}"
 
 _QUOTED = re.compile(r"[「『“]([^」』”]{1,})[」』”]")

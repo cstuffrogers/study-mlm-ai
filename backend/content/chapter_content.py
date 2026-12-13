@@ -924,7 +924,7 @@ ROUTE_NODES: dict[str, list[dict]] = {
     "sec_A_08": [
         {"id": "kn_a08_commodity", "name": "商品二因素与劳动二重性", "ability_dim": "political_economy", "exam_weight": 0.9, "definition": "商品是使用价值与价值的统一，劳动二重性是理解政治经济学的枢纽。", "source_chunk_id": "CH-ZBL-021"},
         {"id": "kn_a08_surplus", "name": "剩余价值的生产", "ability_dim": "political_economy", "exam_weight": 0.95, "definition": "资本家无偿占有工人剩余劳动创造的剩余价值，是资本主义剥削的本质。", "source_chunk_id": "CH-ZBL-365"},
-        {"id": "kn_a08_accumulation", "name": "资本主义积累的一般规律", "ability_dim": "political_economy", "exam_weight": 0.9, "definition": "积累导致财富与贫困两极积累，激化基本矛盾，最终『剥夺者被剥夺』。", "source_chunk_id": "CH-ZBL-908"},
+        {"id": "kn_a08_accumulation", "name": "资本主义积累的一般规律", "ability_dim": "political_economy", "exam_weight": 0.9, "definition": "积累导致财富与贫困两极积累，激化基本矛盾，最终『剥夺者被剥夺』。", "source_chunk_id": "CH-ZBL-1026"},
     ],
     "sec_A_09": [
         {"id": "kn_a09_smash", "name": "打碎旧国家机器", "ability_dim": "historical_materialism", "exam_weight": 0.95, "definition": "工人阶级不能简单掌握现成国家机器来达到自己的目的，必须打碎它。", "source_chunk_id": "CH-FLNZ-100"},
@@ -990,7 +990,7 @@ ROUTE_NODES: dict[str, list[dict]] = {
     "sec_A_14": [
         {"id": "kn_a14_unity", "name": "辩证唯物主义与历史唯物主义不可分割", "ability_dim": "historical_materialism", "exam_weight": 0.85,
          "definition": "马克思主义哲学是由一整块钢铁铸成的整体，去掉任一基本前提即离开客观真理。",
-         "source_chunk_id": "CH-DZJX-250"},
+         "source_chunk_id": "CH-DZJX-259"},
         {"id": "kn_a14_mode", "name": "生产方式是社会发展的决定力量", "ability_dim": "historical_materialism", "exam_weight": 0.95,
          "definition": "生产方式是社会发展变革的最后决定力量；生产力与生产关系的矛盾是一切社会形态的基本矛盾。",
          "source_chunk_id": "CH-DZJX-266"},

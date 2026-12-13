@@ -21,6 +21,7 @@ import re
 from functools import lru_cache
 
 from content.text_normalize import strip_cjk_gaps
+from content.text_loader import _is_chapter_head, is_heading_line
 
 logger = logging.getLogger(__name__)
 
@@ -1625,6 +1626,17 @@ def _build_book_chunks(meta: dict, paragraphs: list[dict]) -> list[dict]:
 
     for p in paragraphs:
         text = _clean_para(p.get("text", ""))
+        # 标题行单独成片（不并入正文）：阅读页目录需要标题行作为锚点，
+        # 并入正文会让前端整段检查超长、识别不到。标题行作为独立分片后，
+        # section 字段即标题本身，前端 headings 与按行检查双重命中。
+        if is_heading_line(text):
+            flush()
+            buf_chapter = (p.get("chapter_hint") or "").strip()
+            # 章标题行本身不设 section（它是章名不是节名）；节标题行把自身记为节名
+            buf_section = "" if _is_chapter_head(text) else text
+            buf = [text]
+            flush()
+            continue
         if len(text) < 15 or not _looks_like_prose(text):
             continue
         chapter = (p.get("chapter_hint") or "").strip()

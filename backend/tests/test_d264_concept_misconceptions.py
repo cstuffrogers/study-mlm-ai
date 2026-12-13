@@ -93,7 +93,7 @@ def test_concepts_without_data_carry_no_key():
     plain = cg.concept_with_misconceptions(cg.by_name("对立统一规律"))
     assert "misconceptions" not in plain
     with_data = cg.concept_with_misconceptions(cg.by_name("实践"))
-    assert with_data["misconceptions"]["chunk_id"] == "CH-WP-879"
+    assert with_data["misconceptions"]["chunk_id"] == "CH-WP-893"
 
 
 def test_exported_assets_match_backend():
@@ -113,7 +113,7 @@ def test_detail_exposes_misconceptions():
     detail = concept_graph_service.detail("实践")
     assert detail is not None
     m = detail["concept"]["misconceptions"]
-    assert m["chunk_id"] == "CH-WP-879"
+    assert m["chunk_id"] == "CH-WP-893"
     assert m["quote"].strip()
     plain = concept_graph_service.detail("对立统一规律")
     assert plain is not None

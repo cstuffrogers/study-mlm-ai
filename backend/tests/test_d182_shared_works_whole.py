@@ -102,31 +102,31 @@ def test_dazhongzhexue_keeps_all_twentyfour_sections():
 
 
 def test_dazhongzhexue_chapter_five_is_still_readable():
-    """第五章「思想和范畴」134 片整段留在库内，不因「本章无引用」被裁掉。"""
+    """第五章「思想和范畴」142 片整段留在库内，不因「本章无引用」被裁掉。"""
     ch5 = [c for c in _chunks(DZ)
            if (c.get("source_location") or "").startswith("第五章")]
-    assert len(ch5) == 134
-    assert ch5[0]["id"] == "CH-DZ-247"
-    assert ch5[-1]["id"] == "CH-DZ-380"
+    assert len(ch5) == 142
+    assert ch5[0]["id"] == "CH-DZ-267"
+    assert ch5[-1]["id"] == "CH-DZ-408"
 
 
 def test_dazhongzhexue_chunk_totals_unchanged():
-    """分片总数与字数：380 片 / 165,237 字符（历史上写成 398 / 390 都出现过）。
+    """分片总数与字数：408 片 / 165,452 字符（历史上写成 398 / 390 都出现过）。
 
-    字数比 D217 之前的 165,522 少 285——差的正好是净掉的 285 个着重号空格
-    （见 content/text_normalize.py），分片数 380 与 id 全未变。
+    D217 之后比此前少 285 个着重号空格（见 content/text_normalize.py）；
+    标题行独立成片后又多出 28 片标题与 215 个标题字符，总数 408 片。
     """
     chunks = _chunks(DZ)
-    assert len(chunks) == 380
-    assert sum(len(c["text"]) for c in chunks) == 165237
+    assert len(chunks) == 408
+    assert sum(len(c["text"]) for c in chunks) == 165452
 
 
 def test_gotha_programme_is_kept_whole():
-    """《哥达纲领批判》112 片整本保留：书信+序言 001–012、正文 013–102、注释 103–112。"""
+    """《哥达纲领批判》115 片整本保留：书信+序言 001–012、正文 013–105、注释 106–115。"""
     chunks = _chunks(GDGB)
-    assert len(chunks) == 112
+    assert len(chunks) == 115
     assert chunks[0]["id"] == "CH-GDGB-001"
-    assert chunks[-1]["id"] == "CH-GDGB-112"
+    assert chunks[-1]["id"] == "CH-GDGB-115"
 
 
 @pytest.mark.parametrize("chunk_id", ["CH-GDGB-044", "CH-GDGB-049", "CH-GDGB-050",

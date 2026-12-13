@@ -107,7 +107,7 @@ def test_capital_volume_one_stays_whole():
     # 第一处引用在第一章（全书第 21 段，「商品…是使用价值和交换价值 / 劳动的二重性…
     # 是理解政治经济学的枢纽」）：登记范围不会把入口往前挪一步——入口仍是全书第 1 段。
     assert refs[0] == pos["CH-ZBL-021"]
-    assert chunks[0]["source_location"].startswith("第一章")
+    assert chunks[refs[0]]["source_location"].startswith("第一章")
     # 要覆盖全部引用，范围必须一直伸到第二十三章（锚点 CH-ZBL-908 在资本主义积累
     # 的一般规律）；按章取整后是 0–1085 共 1086 片占全书 89%，只能把末尾
     # 第二十四章原始积累（1086–1220）切出去——收益为零，还藏掉全卷最出名的一章。
@@ -124,7 +124,7 @@ def test_b02_scope_is_first_five_chapters():
     want = ["第一章", "第二章", "第三章", "第四章", "第五章"]
     assert scope["chapters"] == want
     expect = [i for i, loc in enumerate(_locs(GJGM)) if loc.startswith(tuple(want))]
-    assert scope["chunk_count"] == len(expect) == 362
+    assert scope["chunk_count"] == len(expect) == 372
     ids = [c["id"] for c in _chunks(GJGM)]
     assert scope["first_chunk_id"] == ids[expect[0]]
     assert scope["last_chunk_id"] == ids[expect[-1]]
@@ -145,7 +145,7 @@ def test_b02_scope_leaves_out_only_chapter_six():
     )
     ch6_first, ch6_last = _chapter_first_last(GJGM, "第六章")
     assert (hi + 1, len(ids) - 1) == (ch6_first, ch6_last)
-    assert ch6_last - ch6_first + 1 == 77
+    assert ch6_last - ch6_first + 1 == 79
 
 
 # ── 通用：范围的首尾必须真的是某章的首片/末片 ───────────────────────────

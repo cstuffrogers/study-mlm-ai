@@ -156,14 +156,14 @@ def _scope_of(section_id: str, title_part: str) -> dict | None:
 @pytest.mark.parametrize(
     "section_id,title_part,chunks,first,last",
     [
-        ("sec_C_01", "国家与革命》第五章", 76, "CH-GJGM-294", "CH-GJGM-369"),
-        ("sec_C_06", "国家与革命》第一章", 53, "CH-GJGM-008", "CH-GJGM-060"),
-        ("sec_A_09", "国家与革命》第三章", 82, "CH-GJGM-113", "CH-GJGM-194"),
-        ("sec_B_06", "国家与革命》序言及第一章", 60, "CH-GJGM-001", "CH-GJGM-060"),
+        ("sec_C_01", "国家与革命》第五章", 78, "CH-GJGM-302", "CH-GJGM-379"),
+        ("sec_C_06", "国家与革命》第一章", 55, "CH-GJGM-008", "CH-GJGM-062"),
+        ("sec_A_09", "国家与革命》第三章", 84, "CH-GJGM-117", "CH-GJGM-200"),
+        ("sec_B_06", "国家与革命》序言及第一章", 62, "CH-GJGM-001", "CH-GJGM-062"),
         ("sec_A_08", "资本论》第一卷 第十一至十三章",
-         391, "CH-ZBL-407", "CH-ZBL-797"),
+         394, "CH-ZBL-475", "CH-ZBL-868"),
         ("sec_A_01", "唯物主义和经验批判主义》第二章",
-         142, "CH-WP-199", "CH-WP-340"),
+         143, "CH-WP-205", "CH-WP-347"),
     ],
 )
 def test_scoped_entries_point_into_the_real_chapter(section_id, title_part,
