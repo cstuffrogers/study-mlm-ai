@@ -117,6 +117,9 @@ class _Task {
   /// 连续播放失败次数：两次说明这台手机的播放器打不开这些 wav，如实报错别静默。
   int playFails = 0;
 
+  /// 有多少句是「兜底超时」收的尾（原生一直没回 done）——整页都这样说明没声音。
+  int timerEnds = 0;
+
   /// 有多少句根本没合成出音频（引擎返回空 / 文件是空的）。
   /// 整页都为 0 时不能「静悄悄念完」，那等于没声音也没提示。
   int noAudio = 0;
@@ -275,6 +278,12 @@ class SherpaEngine {
 
   /// 一句音频都没合成出来时，别「念完了」——那在用户侧等于没声音也没提示。
   void _finishIfSilent(_Task t) {
+    // 整页都是靠兜底超时收的尾：原生一句 done 都没回过 → 声音压根没出来。
+    // 这种「静悄悄翻到下一页」用户只会觉得没声音，必须说明。
+    if (t.sentences.isNotEmpty && t.timerEnds >= t.sentences.length) {
+      _finish(t, error: '本地语音包这一页一句都没播出来（手机的播放器一直没有回音）');
+      return;
+    }
     if (t.noAudio >= t.sentences.length) {
       _finish(t, error: '本地语音包念不出这一页（文字里没有它能念的字）');
       return;
@@ -417,6 +426,7 @@ class SherpaEngine {
     t.safety = Timer(Duration(milliseconds: est + 8000), () {
       if (identical(_task, t) && !t.finished && index == t.next) {
         debugPrint('本地语音包播放超时，跳过当前句');
+        t.timerEnds++;
         _advance(t);
       }
     });
