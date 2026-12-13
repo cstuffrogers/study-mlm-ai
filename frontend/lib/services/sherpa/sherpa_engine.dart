@@ -3,8 +3,9 @@
 // 结构：
 //   · 合成在独立 isolate 里跑（`Isolate.spawn`）——FFI 合成是同步阻塞调用，
 //     放主 isolate 会把 UI 冻住（点击无响应 = 用户以为 App 卡死）。
-//   · 播放交给安卓原生 MediaPlayer（通道 `xxmz/audio`），播完回 `done`，
-//     这样才能像系统 TTS 一样在「念完」时接下一段（连续朗读靠它）。
+//   · 播放交给安卓原生（通道 `xxmz/audio`：首选 AudioTrack 喂裸 PCM，
+//     MediaPlayer 兜底），播完回 `done`、播不出来回 `failed`，这样才能像系统 TTS
+//     一样在「念完」时接下一段（连续朗读靠它）。
 //   · 流水线：第 i 句在念的时候，后台已在合成 i+1，尽量减少句间空档。
 //
 // 性能红线：没有常驻 Timer/动画。唯一的定时器是每句一次的「兜底超时」
@@ -23,6 +24,22 @@ import 'wav_pcm16.dart';
 
 /// 播报通道（MainActivity.kt 里实现 play/stop，播完回 done）。
 const MethodChannel kSherpaAudioChannel = MethodChannel('xxmz/audio');
+
+/// 原生 `play` 的回执 → (播起来了没, 原因)。
+///
+/// 原生从 1.7.24 的 `Boolean` 改成 `{ok, reason, detail}`：`reason` 是给用户看的一句
+/// 中文（拼进「放不出声音：…」里），`detail` 是技术细节（进朗读诊断）。
+/// 老版本原生只会回 true/false，这里一并兼容。
+({bool ok, String reason}) parsePlayResult(Object? res) {
+  if (res is bool) return (ok: res, reason: '');
+  if (res is Map) {
+    final ok = res['ok'] == true;
+    final reason = '${res['reason'] ?? ''}'.trim();
+    return (ok: ok, reason: ok ? '' : reason);
+  }
+  if (res == null) return (ok: false, reason: '');
+  return (ok: false, reason: '');
+}
 
 /// 载入模型需要的全部路径（由 sherpa_platform 层按包目录算好）。
 class SherpaLoadSpec {
@@ -312,13 +329,15 @@ class SherpaEngine {
     t.playing = true;
     final index = t.next;
     kSherpaAudioChannel
-        .invokeMethod<bool>('play', <String, Object>{'path': path, 'id': t.id})
-        .then((ok) {
-      // 播放起不来（个别机型 MediaPlayer 打不开 PCM16/WAV）：跳过这句，别静默。
-      if (ok != true) _playFailed(t, index);
+        .invokeMethod<Object?>('play', <String, Object>{'path': path, 'id': t.id})
+        .then((Object? res) {
+      // 播放起不来（个别机型打不开这段音频）：原生会带一句原因回来（D287）。
+      final out = parsePlayResult(res);
+      if (out.ok) return;
+      _playFailed(t, index, out.reason);
     }).catchError((Object e) {
       debugPrint('本地语音包播放失败：$e');
-      _playFailed(t, index);
+      _playFailed(t, index, '这段音频没能交给手机播放（$e）');
     });
     // 兜底：按字数估算时长，超时还没收到 done 就自己往下走。
     t.safety?.cancel();
@@ -333,12 +352,14 @@ class SherpaEngine {
 
   /// 一句没播起来：跳过它继续；连续两句都播不出来就如实报错——
   /// 那说明这台手机的播放器打不开这些 wav，整页都会哑掉，不能再「默默跳过」。
-  void _playFailed(_Task t, int index) {
+  /// [reason] 是原生给的原因（D287），会拼进用户看的那句话里。
+  void _playFailed(_Task t, int index, [String reason = '']) {
     if (!identical(_task, t) || t.finished || t.stopped) return;
     if (index != t.next) return;
     t.playFails++;
     if (t.playFails >= 2) {
-      _finish(t, error: '本地语音包放不出声音（手机的音频播放器打不开这段音频）');
+      final tail = reason.isEmpty ? '' : '：$reason';
+      _finish(t, error: '本地语音包放不出声音$tail');
       return;
     }
     _advance(t);
@@ -400,6 +421,15 @@ class SherpaEngine {
         if (id != t.id) return null; // 旧播放器迟到的回调
         t.playFails = 0; // 这一句真播完了：失败计数重来
         _advance(t);
+      } else if (call.method == 'failed') {
+        // 播放器中途报错（兜底的 MediaPlayer 走这条）：别当「念完了」混过去。
+        final t = _task;
+        if (t == null || t.finished || t.stopped) return null;
+        final args = call.arguments;
+        final id = args is Map ? '${args['id'] ?? ''}' : '';
+        if (id.isNotEmpty && id != t.id) return null;
+        final reason = args is Map ? '${args['reason'] ?? ''}'.trim() : '';
+        _playFailed(t, t.next, reason);
       }
       return null;
     });

@@ -2,6 +2,8 @@ package com.weiwu.marxism_reader
 
 import android.content.Intent
 import android.media.AudioAttributes
+import android.media.AudioFormat
+import android.media.AudioTrack
 import android.media.MediaPlayer
 import android.net.Uri
 import android.os.Build
@@ -17,6 +19,9 @@ import androidx.core.content.FileProvider
 import io.flutter.plugin.common.MethodChannel
 import java.io.BufferedInputStream
 import java.io.File
+import java.io.RandomAccessFile
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.util.Locale
 import java.util.zip.ZipInputStream
 
@@ -56,7 +61,13 @@ class MainActivity : FlutterActivity() {
 
     /** 本地语音包（sherpa-onnx wav）的播放通道与播放器。 */
     private var sherpaAudio: MethodChannel? = null
+
+    /** 主力播放器：AudioTrack 直接喂 PCM16（不经过容器的解封装）。 */
+    private var sherpaTrack: AudioTrack? = null
+    /** 兜底播放器：系统的 media 框架解 WAV 容器。 */
     private var sherpaPlayer: MediaPlayer? = null
+    /** 播放代数：stop / 换句后旧的「播完了」回调不能再算数。 */
+    private var sherpaPlaySeq = 0
 
     /** 从文件导入语音包（SAF 选 zip + 流式解压）的通道与挂起的请求。 */
     private var voicePackCh: MethodChannel? = null
@@ -241,7 +252,8 @@ class MainActivity : FlutterActivity() {
 
         // ---- 本地语音包（sherpa-onnx）的播放通道 ----
         // 合成在 Dart 侧的独立 isolate 里做（FFI 同步阻塞，不能占主线程），
-        // 生成的 wav 交给这里的 MediaPlayer 播；播完回 `done`，Dart 侧才接下一句。
+        // 生成的 wav 交给这里播（首选 AudioTrack 喂裸 PCM，MediaPlayer 兜底）；
+        // 播完回 `done`、播不出来回 `failed`，Dart 侧才接下一句。
         // 为什么不用系统 TTS 播：很多手机**根本没有** TTS 引擎，这正是本功能的出发点。
         val audioCh = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "xxmz/audio")
         sherpaAudio = audioCh
@@ -250,7 +262,8 @@ class MainActivity : FlutterActivity() {
                 "play" -> {
                     val path = call.argument<String>("path") ?: ""
                     val id = call.argument<String>("id") ?: ""
-                    result.success(playSherpaAudio(path, id))
+                    @Suppress("UNCHECKED_CAST")
+                    result.success(playSherpaAudio(path, id) as Map<String, Any>)
                 }
                 "stop" -> {
                     stopSherpaAudio()
@@ -565,53 +578,216 @@ class MainActivity : FlutterActivity() {
     /**
      * 播放一段本地合成的 wav。
      *
-     * 三个易错点：
-     *  · MediaPlayer 必须显式 setAudioAttributes(SPEECH)，否则部分机型走通话音量、声音极小；
-     *  · 播完 / 出错都要回 `done`：Dart 侧的流水线靠它推进，漏一次就永久卡住；
-     *  · 上一段未播完时先 stop+release，否则同时开两个播放器会叠音。
+     * 为什么不是 MediaPlayer 一把梭（1.7.24 之前的做法）：WAV 要靠系统的 media 框架
+     * （Stagefright）去解封装，个别机型/ROM 上 `prepare()` 直接抛 IOException，于是每一句
+     * 都「打不开这段音频」，整页静音。AudioTrack 拿的是裸 PCM16，不经过容器解析，
+     * 只要采样率/声道对就能出声；所以先用它，MediaPlayer 只做兜底。
+     *
+     * @return `{ok: Boolean, engine: String?, reason: String?, detail: String?}`
+     *   —— 失败时 `reason` 是给用户看的一句中文，`detail` 是技术细节（只进朗读诊断）。
      */
-    private fun playSherpaAudio(path: String, id: String): Boolean {
+    private fun playSherpaAudio(path: String, id: String): Map<String, Any> {
         stopSherpaAudio()
-        if (path.isBlank()) return false
-        return try {
-            val file = File(path)
-            // 44 字节是 WAV 头的最小长度；比它还小说明文件没写完
-            if (!file.exists() || file.length() <= 44L) return false
-            val player = MediaPlayer()
-            player.setAudioAttributes(
+        if (path.isBlank()) {
+            return mapOf("ok" to false, "reason" to "没有给出要播放的音频", "detail" to "path blank")
+        }
+        val file = File(path)
+        if (!file.exists()) {
+            return mapOf(
+                "ok" to false,
+                "reason" to "这段语音没生成出来（音频文件不在）",
+                "detail" to "missing: $path",
+            )
+        }
+        // 44 字节是 WAV 头的最小长度；比它还小说明文件没写完
+        if (file.length() <= 44L) {
+            return mapOf(
+                "ok" to false,
+                "reason" to "这段语音是空的（没有声音数据）",
+                "detail" to "tiny: ${file.length()}B",
+            )
+        }
+        val seq = ++sherpaPlaySeq
+        var detail = ""
+        try {
+            val track = playWithAudioTrack(file, id, seq)
+            if (track != null) {
+                sherpaTrack = track
+                return mapOf("ok" to true, "engine" to "audiotrack")
+            }
+            detail = "audiotrack: unavailable (header/format)"
+        } catch (e: Throwable) {
+            detail = "audiotrack: " + describeError(e)
+        }
+        try {
+            playWithMediaPlayer(file, id, seq)
+            return mapOf("ok" to true, "engine" to "mediaplayer", "detail" to detail)
+        } catch (e: Throwable) {
+            return mapOf(
+                "ok" to false,
+                "reason" to "手机的音频播放器放不出这段语音",
+                "detail" to (detail + " | mediaplayer: " + describeError(e)),
+            )
+        }
+    }
+
+    /** 异常转一行技术描述（只进「朗读诊断」，不给用户看）。 */
+    private fun describeError(e: Throwable): String {
+        val msg = e.message ?: ""
+        return e.javaClass.simpleName + (if (msg.isBlank()) "" else ": " + msg)
+    }
+
+    /**
+     * AudioTrack 直接播 PCM16。返回 null 表示这段 wav 的头部不是我们能直接喂的格式
+     * （不是 PCM16 / 声道或采样率不支持），交给 MediaPlayer 兜底。
+     */
+    private fun playWithAudioTrack(file: File, id: String, seq: Int): AudioTrack? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return null
+        val head = ByteArray(44)
+        file.inputStream().use { ins ->
+            var read = 0
+            while (read < head.size) {
+                val n = ins.read(head, read, head.size - read)
+                if (n <= 0) return null
+                read += n
+            }
+        }
+        if (String(head, 0, 4, Charsets.US_ASCII) != "RIFF") return null
+        if (String(head, 8, 4, Charsets.US_ASCII) != "WAVE") return null
+        val bb = ByteBuffer.wrap(head).order(ByteOrder.LITTLE_ENDIAN)
+        val channels = bb.getShort(22).toInt()
+        val sampleRate = bb.getInt(24)
+        val bits = bb.getShort(34).toInt()
+        if (channels != 1 && channels != 2) return null
+        if (sampleRate < 8000 || sampleRate > 96000) return null
+        if (bits != 16) return null
+        val pcmLen = (file.length() - 44L).toInt()
+        if (pcmLen <= 0) return null
+        val pcm = ByteArray(pcmLen)
+        RandomAccessFile(file, "r").use { raf ->
+            raf.seek(44L)
+            raf.readFully(pcm)
+        }
+        val mask = if (channels == 2) AudioFormat.CHANNEL_OUT_STEREO else AudioFormat.CHANNEL_OUT_MONO
+        val format = AudioFormat.Builder()
+            .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+            .setSampleRate(sampleRate)
+            .setChannelMask(mask)
+            .build()
+        val track = AudioTrack.Builder()
+            .setAudioAttributes(
                 AudioAttributes.Builder()
                     .setUsage(AudioAttributes.USAGE_MEDIA)
                     .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
                     .build()
             )
-            player.setDataSource(path)
-            player.setOnCompletionListener {
-                runOnUiThread { sherpaAudio?.invokeMethod("done", id) }
+            .setAudioFormat(format)
+            .setBufferSizeInBytes(pcm.size)
+            .setTransferMode(AudioTrack.MODE_STATIC)
+            .build()
+        if (track.state != AudioTrack.STATE_INITIALIZED) {
+            try {
+                track.release()
+            } catch (_: Exception) {
             }
-            player.setOnErrorListener { _, _, _ ->
-                // 解不开的 wav 不能静默：回 done 让上层跳过这句继续念
-                runOnUiThread { sherpaAudio?.invokeMethod("done", id) }
-                true
-            }
-            player.prepare()
-            player.start()
-            sherpaPlayer = player
-            true
-        } catch (e: Exception) {
-            false
+            return null
         }
+        val wrote = track.write(pcm, 0, pcm.size)
+        if (wrote <= 0) {
+            try {
+                track.release()
+            } catch (_: Exception) {
+            }
+            return null
+        }
+        track.play()
+        // MODE_STATIC 没有「播完」回调，按已播帧数轮询；seq 变了（stop/换句）就退出。
+        val frames = if (channels == 2) pcm.size / 4 else pcm.size / 2
+        val watcher = Thread {
+            try {
+                while (seq == sherpaPlaySeq) {
+                    if (track.playbackHeadPosition >= frames) {
+                        runOnUiThread {
+                            if (seq == sherpaPlaySeq) sherpaAudio?.invokeMethod("done", id)
+                        }
+                        return@Thread
+                    }
+                    Thread.sleep(60L)
+                }
+            } catch (_: Throwable) {
+            }
+        }
+        watcher.isDaemon = true
+        watcher.start()
+        return track
+    }
+
+    /** 兜底：交给系统 media 框架解 WAV。异步的 onError 也要如实上报（D286 口径）。 */
+    private fun playWithMediaPlayer(file: File, id: String, seq: Int) {
+        val player = MediaPlayer()
+        player.setAudioAttributes(
+            AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_MEDIA)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                .build()
+        )
+        player.setDataSource(file.absolutePath)
+        player.setOnCompletionListener {
+            runOnUiThread { if (seq == sherpaPlaySeq) sherpaAudio?.invokeMethod("done", id) }
+        }
+        player.setOnErrorListener { _, _, _ ->
+            runOnUiThread {
+                if (seq == sherpaPlaySeq) {
+                    sherpaAudio?.invokeMethod(
+                        "failed",
+                        mapOf(
+                            "id" to id,
+                            "reason" to "手机的音频播放器放不出这段语音",
+                            "detail" to "mediaplayer onError",
+                        ),
+                    )
+                }
+            }
+            true
+        }
+        player.prepare()
+        player.start()
+        sherpaPlayer = player
     }
 
     private fun stopSherpaAudio() {
-        val p = sherpaPlayer ?: return
-        sherpaPlayer = null
-        try {
-            p.stop()
-        } catch (_: Exception) {
+        sherpaPlaySeq++ // 让还在等「播完了」的回调/线程作废
+        val track = sherpaTrack
+        sherpaTrack = null
+        if (track != null) {
+            try {
+                track.pause()
+            } catch (_: Exception) {
+            }
+            try {
+                track.flush()
+            } catch (_: Exception) {
+            }
+            try {
+                track.stop()
+            } catch (_: Exception) {
+            }
+            try {
+                track.release()
+            } catch (_: Exception) {
+            }
         }
-        try {
-            p.release()
-        } catch (_: Exception) {
+        val p = sherpaPlayer
+        sherpaPlayer = null
+        if (p != null) {
+            try {
+                p.stop()
+            } catch (_: Exception) {
+            }
+            try {
+                p.release()
+            } catch (_: Exception) {
+            }
         }
     }
 
@@ -1056,7 +1232,7 @@ class MainActivity : FlutterActivity() {
         } catch (_: Exception) {
         }
         tts = null
-        // 本地语音包播放器：不 release 会泄漏一个 MediaPlayer（App 退出后仍占音频焦点）
+        // 本地语音包播放器：不 release 会泄漏播放器（App 退出后仍占音频焦点）
         stopSherpaAudio()
         sherpaAudio = null
         super.onDestroy()
