@@ -7,12 +7,14 @@
 //    只列引擎实际装了什么（语言显示名 + 内部名），把选择权交给用户。
 //  · 试听与正式朗读走同一条通道（ttsSpeak），所以听到的就是点喇叭后的效果。
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../services/cache_sweep.dart';
 import '../services/sherpa/sherpa_packs.dart';
 import '../services/sherpa/sherpa_progress.dart';
 import '../services/sherpa/sherpa_voice.dart';
 import '../services/tts.dart';
+import '../services/tts_diag.dart';
 import '../services/tts_settings.dart';
 import '../services/tts_voice_slots.dart';
 import '../theme/app_theme.dart';
@@ -189,6 +191,8 @@ class _TtsSettingsScreenState extends State<TtsSettingsScreen> {
             AnimatedEntrance(child: _noteCard()),
             const SizedBox(height: 12),
             AnimatedEntrance(child: _cacheCard()),
+            const SizedBox(height: 12),
+            AnimatedEntrance(child: _diagCard()),
           ],
         ),
       ),
@@ -410,6 +414,79 @@ class _TtsSettingsScreenState extends State<TtsSettingsScreen> {
           ),
         ),
       ]);
+
+  /// 「点了喇叭却没声音」的证据链（D286）。
+  ///
+  /// 只记时间、走了哪条路（本地语音包 / 系统引擎）、引擎有没有接任务、
+  /// 有没有真的开口、念完还是报错，**不记书里的正文**，只记字数。
+  Widget _diagCard() => ValueListenableBuilder<int>(
+        valueListenable: ttsDiagTick,
+        builder: (context, _, _) {
+          final lines = ttsDiagLines();
+          return _card('朗读诊断', '点了喇叭没声音时，把这里的内容复制出来就能定位原因', [
+            RichBold(
+              lines.isEmpty
+                  ? '还没有记录。点一次喇叭（或连续朗读）之后再回来看。\n'
+                      '记录的是时间、走哪条路、引擎有没有接任务和有没有真的开口，'
+                      '不包含书里的正文，只记字数。'
+                  : '最近 ${lines.length} 条（新的在下面）：时间 · 哪条路 · 引擎接没接 · 开没开口 · '
+                      '念完还是报错。不包含书里的正文，只记字数。',
+              style: const TextStyle(fontSize: 12, color: AppColors.ink400, height: 1.6),
+            ),
+            const SizedBox(height: 10),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: lines.isEmpty ? null : _showDiag,
+                icon: const Icon(Icons.bug_report_outlined, size: 18),
+                label: const Text('查看 / 复制朗读诊断'),
+              ),
+            ),
+          ]);
+        },
+      );
+
+  Future<void> _showDiag() async {
+    final lines = ttsDiagLines();
+    final body = lines.isEmpty ? '（还没有记录）' : lines.join('\n');
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('朗读诊断'),
+        content: SizedBox(
+          width: 420,
+          child: SingleChildScrollView(
+            child: SelectableText(
+              body,
+              style: const TextStyle(fontSize: 12, height: 1.5),
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () {
+              ttsDiagClear();
+              Navigator.of(ctx).pop();
+            },
+            child: const Text('清空'),
+          ),
+          TextButton(
+            onPressed: () async {
+              await Clipboard.setData(ClipboardData(text: body));
+              if (ctx.mounted) Navigator.of(ctx).pop();
+              if (!mounted) return;
+              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                content: Text('已复制，粘贴出来就能看'),
+                duration: Duration(seconds: 2),
+              ));
+            },
+            child: const Text('复制'),
+          ),
+          TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('关闭')),
+        ],
+      ),
+    );
+  }
 
   Future<void> _cleanAudio() async {
     ttsStop(); // 先停声，否则正在播的那一段可能被占用删不掉

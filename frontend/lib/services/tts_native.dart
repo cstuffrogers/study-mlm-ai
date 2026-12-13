@@ -17,6 +17,7 @@ import 'package:flutter/services.dart';
 
 import '../utils/speech_text.dart';
 import 'sherpa/sherpa_voice.dart';
+import 'tts_diag.dart';
 import 'tts_failure.dart';
 import 'tts_settings.dart';
 import 'tts_voice_slots.dart';
@@ -60,6 +61,9 @@ bool ttsAvailable() => _forceAvailable ?? Platform.isAndroid;
 @visibleForTesting
 void debugSetTtsAvailable(bool v) => _forceAvailable = v;
 
+/// 测试用：把「接了任务却没开口」的看门狗超时改短。
+void debugSetOpenWatchdogDelay(Duration d) => _openWatchdogDelay = d;
+
 bool ttsHasChineseVoice() => _hasChinese;
 bool ttsVoicesLoaded() => _ready;
 bool ttsNeuralReady() => false;
@@ -100,6 +104,15 @@ Future<void> ttsInit() async {
     _ch.setMethodCallHandler((call) async {
       // 原生引擎自己报「这段念不了」（例如引擎拒读 / 不支持的字符）：
       // 直接交给界面讲清楚，别让它表现成静音。
+      if (call.method == 'started') {
+        // 引擎真的开口了：撤掉看门狗，并把「出声了」记进诊断。
+        final id = call.arguments as String?;
+        if (id != null) {
+          _clearOpenWatchdog(id);
+          ttsDiag('开口 id=$id');
+        }
+        return null;
+      }
       if (call.method == 'failed') {
         final m = (call.arguments as Map?)?.cast<String, dynamic>();
         _failSpeak(
@@ -110,6 +123,10 @@ Future<void> ttsInit() async {
       }
       if (call.method == 'done') {
         final id = call.arguments as String?;
+        if (id != null) {
+          _clearOpenWatchdog(id);
+          ttsDiag('念完 id=$id');
+        }
         void Function()? cb;
         if (id != null) {
           cb = _doneById.remove(id);
@@ -210,10 +227,53 @@ Future<String?> _voiceForSlot(TtsVoiceSlot slot) async {
 
 /// 记一次「这次没出声」：清掉高亮、丢掉一次性回调，把原因交给界面。
 void _failSpeak(String id, String message) {
+  _clearOpenWatchdog(id);
   _doneById.remove(id);
   if (ttsCurrent.value == id) ttsCurrent.value = null;
   debugPrint('朗读没出声：$message（id=$id）');
+  ttsDiag('失败 id=$id $message');
   ttsSpeakError.value = TtsFailure(id, message);
+}
+
+/// 「接了任务却没开口」的看门狗（D286）。
+///
+/// 安卓引擎遇到它念不出的字符时，可能 `speak()` 返回成功之后**什么都不做**：
+/// 不 onStart、不 onError、不 onDone —— 界面上的表现就是喇叭一直亮着、
+/// 一点声音都没有，用户连「为什么」都看不到（用户实报的原话就是这句）。
+/// 这里在投出任务后挂一个一次性定时器：引擎真开口（原生 `started` 回调）就撤掉，
+/// 8 秒还没开口就当作失败讲清楚，并清掉高亮的图标。
+///
+/// 只用一次性 Timer，开口/念完/失败立刻取消——没有常驻定时器（性能红线）。
+Timer? _openWatchdog;
+String? _watchdogId;
+
+/// 看门狗超时（测试里改成毫秒级）。
+Duration _openWatchdogDelay = const Duration(seconds: 8);
+
+void _armOpenWatchdog(String id) {
+  _cancelOpenWatchdog();
+  _watchdogId = id;
+  _openWatchdog = Timer(_openWatchdogDelay, () {
+    if (_watchdogId != id || ttsCurrent.value != id) return;
+    ttsDiag('8 秒没开口 id=$id');
+    _failSpeak(
+      id,
+      '手机朗读引擎接了任务却没出声：这段文字里有它念不出的字符。'
+      '可以在「语音包设置」里装一个本地语音包再试，'
+      '或者把「朗读诊断」里的内容发给我们',
+    );
+  });
+}
+
+void _clearOpenWatchdog(String id) {
+  if (_watchdogId != id) return;
+  _cancelOpenWatchdog();
+}
+
+void _cancelOpenWatchdog() {
+  _openWatchdog?.cancel();
+  _openWatchdog = null;
+  _watchdogId = null;
 }
 
 void ttsSpeak(
@@ -225,6 +285,8 @@ void ttsSpeak(
   // 导入的书（PDF/EPUB/MOBI 抽取）常带控制字符、BOM、`@@CHAPTER@@` 标记：
   // 安卓引擎遇到会整段拒读，用户听到的就是「一句都没有」。
   final body = sanitizeForSpeech(text);
+  ttsDiag('speak id=$id 原=${text.length}字 待念=${body.length}字 '
+      '路=${SherpaVoice.instance.canSpeakOffline ? '本地语音包' : '系统引擎'}');
   if (body.isEmpty) {
     _failSpeak(id, '这一段没有可朗读的文字');
     return;
@@ -255,6 +317,7 @@ void ttsSpeak(
     );
     // 选用的本地语音包不在盘上（被清理/装坏）时 speak() 直接返回 false，
     // 不会有任何回调 —— 不接住就是永远的静音。
+    ttsDiag('本地语音包已接下 id=$id accepted=$accepted');
     if (!accepted && ttsCurrent.value == id) {
       _failSpeak(id, '本地语音包没接住这段朗读，去「语音包设置」里重新安装一次');
     }
@@ -291,6 +354,10 @@ void ttsSpeak(
     }).then((ok) {
       if (ok != true && ttsCurrent.value == id) {
         _failSpeak(id, '手机朗读引擎没有接下这段朗读（可能没装中文语音包）');
+      } else if (ok == true) {
+        ttsDiag('系统引擎接下 id=$id');
+        // 接下了不等于会出声：引擎可能静默丢掉任务。等它真开口（started）。
+        _armOpenWatchdog(id);
       }
     }).catchError((Object e) {
       if (ttsCurrent.value == id) _failSpeak(id, '朗读通道出错：$e');
@@ -367,6 +434,7 @@ String? _appliedSlot;
 void ttsStop() {
   ttsCurrent.value = null;
   _doneById.clear();
+  _cancelOpenWatchdog();
   // 本地语音包可能正在念：两条路都要停，否则停完还在响
   SherpaVoice.instance.stop();
   if (!_inited) return;

@@ -100,6 +100,27 @@ class MainActivity : FlutterActivity() {
     /** 最近一次 speak 的分段与进度，暂停时据此算出剩余的原文。 */
     private var speakingChunks: List<String> = emptyList()
     private var speakingIndex = 0
+
+    /**
+     * 下一次要投给引擎的分段下标（分批投喂，见 enqueueBatch）。
+     */
+    private var queueNext = 0
+
+    /**
+     * 本批里最后一个被引擎接下的分段下标（有分段被拒时用它判断「本批念完了」）。
+     */
+    private var batchLastAccepted = -1
+
+    /**
+     * 一次投给引擎的分段数。
+     *
+     * 为什么不是一次全投：`splitForTts` 按 ~200 字切一段，一页长文 + 断点续播
+     * 可能一下投出几十段；个别引擎/机型对宿主队列长度有限制，超了会把多余的分段
+     * 悄悄丢掉（speak 返回成功，却既不 onStart 也不 onError），用户看到的就是
+     * 喇叭一直亮着、一点声音也没有（D286）。10 段 ≈ 2000 字，念完一批再投下一批，
+     * 队列永远是短的，听感上仍然连贯（本批最后一段念完才续投）。
+     */
+    private val ttsBatchSize = 10
     private var currentRate = 1.0f
 
     /** 最近一次 onStart 的时刻（ms）。用来区分「真的被外部打断」和「引擎自己接着念」。 */
@@ -803,6 +824,13 @@ class MainActivity : FlutterActivity() {
                         val idx = utteranceId?.substringAfterLast('#', "")?.toIntOrNull()
                         if (idx != null) speakingIndex = idx
                         lastStartMs = SystemClock.uptimeMillis()
+                        // 引擎真的开口了：告诉 Dart，好收掉「接了任务却没开口」的看门狗。
+                        // 以前只有 done / failed 两种回报，引擎静默丢任务时 Dart 侧
+                        // 完全看不出「一句都没念」，界面只能一直亮着图标（D286）。
+                        if (idx == 0 && utteranceId != null) {
+                            val taskId = utteranceId.substringBeforeLast('#')
+                            runOnUiThread { channel?.invokeMethod("started", taskId) }
+                        }
                         // 段界把音色补回来：一页是「多段排队」播的，通知声打断后
                         // 引擎可能把音色丢回默认，剩下的段就全用默认音念完（听感=变声）。
                         // 这里在**每段开口前**检查，只有真丢了才重设，不在朗读中途切音。
@@ -812,6 +840,8 @@ class MainActivity : FlutterActivity() {
                     override fun onDone(utteranceId: String?) {
                         // 只有「最后一段」播完才通知 Dart，避免逐段熄灭/重亮。
                         // 单段朗读的 id 就是 `...#0`，用完整 id 比对可以一并覆盖。
+                        // 分批投喂：这一批念完了、后面还有，就续投下一批（D286）。
+                        if (continueQueue(utteranceId)) return
                         val expected = lastUtteranceId ?: return
                         if (utteranceId != expected) return
                         lastUtteranceId = null
@@ -861,13 +891,27 @@ class MainActivity : FlutterActivity() {
         runOnUiThread { channel?.invokeMethod("done", id) }
     }
 
-    /** 引擎报错：只有错在「当前这条任务」上才收尾，别让上一条的残余错误把新的一页掐掉。 */
+    /**
+     * 引擎报错：只有错在「当前这条任务」上才收尾，别让上一条的残余错误把新的一页掐掉。
+     *
+     * 必须如实回 `failed`：以前这里回的是 done（当成「念完了」），于是引擎念不出来的
+     * 那一段表现为「图标熄灭、一句没听到、也没有任何提示」，用户只能报「不能发音」（D286）。
+     */
     private fun notifyFailed(utteranceId: String?) {
         val expected = lastUtteranceId ?: return
         if (utteranceId == null) return
         if (utteranceId.substringBeforeLast('#') != expected.substringBeforeLast('#')) return
         lastUtteranceId = null
-        notifyDone(expected)
+        val id = expected.substringBeforeLast('#')
+        runOnUiThread {
+            channel?.invokeMethod(
+                "failed",
+                mapOf(
+                    "id" to id,
+                    "message" to "手机朗读引擎念不出这段文字（可能含它不认识的字或符号）",
+                ),
+            )
+        }
     }
 
     private fun speakNow(text: String, id: String, rate: Float): Boolean {
@@ -896,22 +940,14 @@ class MainActivity : FlutterActivity() {
             }
             speakingChunks = chunks
             speakingIndex = 0
+            queueNext = 0
             lastUtteranceId = "$id#${chunks.size - 1}"
             val params = Bundle()
-            var firstRejected = false
-            for ((i, part) in chunks.withIndex()) {
-                val mode = if (i == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
-                // 引擎可能直接拒读（语种不支持 / 字符集不支持 / 语音数据没下完）：
-                // 返回 ERROR 时一句都不会出声，必须让 Dart 侧知道原因，
-                // 否则用户看到的就是「喇叭亮了又灭、没声音」（D285）。
-                if (engine.speak(part, mode, params, "$id#$i") == TextToSpeech.ERROR && i == 0) {
-                    firstRejected = true
-                }
-            }
-            if (firstRejected) {
+            if (!enqueueBatch(engine, id, params)) {
                 lastUtteranceId = null
                 speakingChunks = emptyList()
                 speakingIndex = 0
+                queueNext = 0
                 runOnUiThread {
                     channel?.invokeMethod(
                         "failed",
@@ -928,6 +964,59 @@ class MainActivity : FlutterActivity() {
             lastUtteranceId = null
             false
         }
+    }
+
+    /**
+     * 投一批分段给引擎（D286）。
+     *
+     * 一次投几十段时，个别引擎/机型会把超出队列容量的分段悄悄丢掉：`speak()` 返回成功，
+     * 却既不 onStart 也不 onError，用户看到的就是「喇叭一直亮着、一点声音都没有」。
+     * 这里一次只投 [ttsBatchSize] 段，本批最后一段念完（onDone）再投下一批，
+     * 队列永远是短的，念起来不会断。
+     *
+     * @return 本批是否至少有一段被引擎接下（false = 引擎拒读，调用方按失败上报）
+     */
+    private fun enqueueBatch(
+        engine: android.speech.tts.TextToSpeech,
+        id: String,
+        params: Bundle
+    ): Boolean {
+        val chunks = speakingChunks
+        if (queueNext >= chunks.size) return false
+        val from = queueNext
+        val to = minOf(chunks.size, from + ttsBatchSize)
+        queueNext = to
+        batchLastAccepted = -1
+        var accepted = 0
+        for (i in from until to) {
+            // 只有整段朗读的第一段 flush 掉旧队列，后面一律排队（分批也一样）
+            val mode = if (i == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
+            // 引擎可能直接拒读（语种不支持 / 字符集不支持 / 语音数据没下完）：
+            // 返回 ERROR 时一句都不会出声，必须让 Dart 侧知道原因，
+            // 否则用户看到的就是「喇叭亮了又灭、没声音」（D285）。
+            if (engine.speak(chunks[i], mode, params, "$id#$i") != TextToSpeech.ERROR) {
+                accepted++
+                batchLastAccepted = i
+            }
+        }
+        return accepted > 0
+    }
+
+    /**
+     * 本批最后一段念完时续投下一批；没有下一批（或已被停止）就返回 false，
+     * 交给 onDone 按「整页念完」收尾。
+     */
+    private fun continueQueue(utteranceId: String?): Boolean {
+        if (utteranceId == null) return false
+        if (lastUtteranceId == null) return false
+        if (speakingChunks.isEmpty()) return false
+        if (queueNext >= speakingChunks.size) return false
+        if (batchLastAccepted < 0) return false
+        val idx = utteranceId.substringAfterLast('#', "").toIntOrNull() ?: return false
+        if (idx != batchLastAccepted) return false
+        val engine = tts ?: return false
+        val taskId = utteranceId.substringBeforeLast('#')
+        return enqueueBatch(engine, taskId, Bundle())
     }
 
     /** 清掉暂停存档（新开一段朗读 / 停止 / 已续播后调用）。 */

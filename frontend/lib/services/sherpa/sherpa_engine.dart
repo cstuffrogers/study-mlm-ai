@@ -81,6 +81,12 @@ class _Task {
   bool stopped = false;
   bool finished = false;
   Timer? safety;
+
+  /// 「一句音频都没合成出来」的兜底计时器（见 speak()）。
+  Timer? stall;
+
+  /// 连续播放失败次数：两次说明这台手机的播放器打不开这些 wav，如实报错别静默。
+  int playFails = 0;
 }
 
 class SherpaEngine {
@@ -200,6 +206,8 @@ class SherpaEngine {
     final path = '${msg['path'] ?? ''}';
     if (index < 0 || path.isEmpty) return;
     t.wavs[index] = path;
+    t.stall?.cancel();
+    t.stall = null;
     if (!t.playing && t.next == index) _playNext(t);
   }
 
@@ -255,13 +263,31 @@ class SherpaEngine {
     );
     _task = task;
     busy.value = true;
+    // 兜底：合成线程一句 wav 都没吐出来（内存不足 / 模型文件不完整）时，
+    // 界面会一直停在「正在准备」、喇叭一直亮着，用户听到的就是「点了没声音」。
+    // 一句话合成通常 1~3 秒，25 秒还没有第一句就当失败讲清楚。
+    task.stall = Timer(const Duration(seconds: 25), () {
+      if (!identical(_task, task) || task.finished || task.stopped) return;
+      if (task.wavs.isNotEmpty) return;
+      debugPrint('本地语音包合成超时（25 秒没有一句音频）');
+      _finish(
+        task,
+        error: '本地语音包合成超时：可能是手机内存不够，或语音包文件不完整'
+            '（去「语音包设置」里重新装一次）',
+      );
+    });
     _pump(task);
   }
 
   void _pump(_Task t) {
     if (t.stopped || t.finished) return;
     final cmd = _cmd;
-    if (cmd == null) return;
+    if (cmd == null) {
+      // 合成线程没起来：以前这里直接 return，任务永远停在这一步（用户看到的就是
+      // 喇叭一直亮着、没声音、也没提示）。如实报错让用户去重装语音包。
+      _finish(t, error: '语音合成线程没起来，去「语音包设置」里重新装一次本地语音包');
+      return;
+    }
     // 只预取一句：内存里同时只有 1~2 个 wav，低端机不至于被 44.1k 音频撑爆。
     while (t.requested < t.sentences.length && t.requested <= t.next + 1) {
       final i = t.requested;
@@ -288,13 +314,11 @@ class SherpaEngine {
     kSherpaAudioChannel
         .invokeMethod<bool>('play', <String, Object>{'path': path, 'id': t.id})
         .then((ok) {
-      if (ok != true) {
-        // 播放起不来（个别机型 MediaPlayer 打不开 PCM16/WAV）：跳过这句，别静默。
-        if (identical(_task, t) && !t.finished && index == t.next) _advance(t);
-      }
+      // 播放起不来（个别机型 MediaPlayer 打不开 PCM16/WAV）：跳过这句，别静默。
+      if (ok != true) _playFailed(t, index);
     }).catchError((Object e) {
       debugPrint('本地语音包播放失败：$e');
-      if (identical(_task, t) && !t.finished && index == t.next) _advance(t);
+      _playFailed(t, index);
     });
     // 兜底：按字数估算时长，超时还没收到 done 就自己往下走。
     t.safety?.cancel();
@@ -305,6 +329,19 @@ class SherpaEngine {
         _advance(t);
       }
     });
+  }
+
+  /// 一句没播起来：跳过它继续；连续两句都播不出来就如实报错——
+  /// 那说明这台手机的播放器打不开这些 wav，整页都会哑掉，不能再「默默跳过」。
+  void _playFailed(_Task t, int index) {
+    if (!identical(_task, t) || t.finished || t.stopped) return;
+    if (index != t.next) return;
+    t.playFails++;
+    if (t.playFails >= 2) {
+      _finish(t, error: '本地语音包放不出声音（手机的音频播放器打不开这段音频）');
+      return;
+    }
+    _advance(t);
   }
 
   void _advance(_Task t) {
@@ -326,6 +363,8 @@ class SherpaEngine {
     t.finished = true;
     t.safety?.cancel();
     t.safety = null;
+    t.stall?.cancel();
+    t.stall = null;
     busy.value = false;
     if (error != null) {
       t.onError(error);
@@ -342,6 +381,8 @@ class SherpaEngine {
       t.finished = true;
       t.safety?.cancel();
       t.safety = null;
+      t.stall?.cancel();
+      t.stall = null;
     }
     _task = null;
     busy.value = false;
@@ -357,6 +398,7 @@ class SherpaEngine {
         final t = _task;
         if (t == null || t.finished || t.stopped || t.playing == false) return null;
         if (id != t.id) return null; // 旧播放器迟到的回调
+        t.playFails = 0; // 这一句真播完了：失败计数重来
         _advance(t);
       }
       return null;

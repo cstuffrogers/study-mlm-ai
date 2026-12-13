@@ -160,7 +160,7 @@ class _FakeBackend implements SherpaBackend {
 /// 那里用真实小屏 + 逐屏滚动来验。
 Future<void> _pumpScreen(
   WidgetTester tester, {
-  Size size = const Size(400, 2600),
+  Size size = const Size(400, 3400),
   double scale = 1.0,
 }) async {
   tester.view.physicalSize = size * 3;

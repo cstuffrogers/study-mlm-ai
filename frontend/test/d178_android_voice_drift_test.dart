@@ -92,7 +92,9 @@ void main() {
     test('D173 的「开口前先切音」仍在（没被这版改回去）', () {
       final speak = slice(kt, 'private fun speakNow(', 'private fun clearPaused');
       final iVoice = speak.indexOf('applyVoice(voiceName ?: "")');
-      final iStack = speak.indexOf('engine.speak(part, mode, params');
+      // D286 把它挪进了分批投喂的 enqueueBatch：speakNow → enqueueBatch → engine.speak，
+      // 同一通道 FIFO 的保证不变，门禁跟着认调用点。
+      final iStack = speak.indexOf('enqueueBatch(engine, id, params)');
       expect(iVoice, greaterThan(0));
       expect(iVoice, lessThan(iStack), reason: 'setVoice 必须排在 speak 之前（同通道 FIFO）');
     });

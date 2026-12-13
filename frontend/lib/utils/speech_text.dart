@@ -38,6 +38,26 @@ final RegExp _speechSpace =
 /// 连续半角空格压成一个。
 final RegExp _speechGap = RegExp(r' {2,}');
 
+/// 「念得出来」的字符白名单。
+///
+/// 导入的书是用户自己的 PDF/EPUB/DOCX/MOBI，抽取层常带 emoji、私用区字形、
+/// 数学符号、带圈数字、制表符方块……这些字符会让安卓引擎**整段哑掉**：
+/// `speak()` 返回成功，却既不 onStart 也不 onError，用户看到的就是
+/// 「喇叭一直亮着、一点声音都没有」（只有导入的书这样，原著是我们自己清洗过的正文）。
+///
+/// 所以朗读这一路只保留「引擎念得出来」的字符：汉字、拉丁/希腊/西里尔字母、
+/// 数字、常用标点；其余一律换成空格——宁可少念一个符号，也不要整段不出声。
+final RegExp _speechUnspeakable = RegExp(
+  r'[^\u0020-\u007E'
+  r'\u00A1-\u024F'
+  r'\u0370-\u04FF'
+  r'\u2010-\u2027'
+  r'\u2030\u2032-\u2037\u20AC'
+  r'\u3001-\u303F'
+  r'\u4E00-\u9FFF\u3400-\u4DBF'
+  r'\uFF01-\uFF65]',
+);
+
 /// 朗读前把文本洗成「引擎一定吃得下」的样子：无控制字符、无零宽、空白归一。
 ///
 /// 换行/制表/全角空格一律变单个半角空格：引擎按空格断句不会出错，
@@ -47,6 +67,8 @@ String sanitizeForSpeech(String s) {
   if (s.isEmpty) return '';
   var out = s.replaceAll('@@CHAPTER@@', ' ');
   out = out.replaceAll(_speechJunk, ' ');
+  // 罕用字符（emoji / 私用区 / 数学符号 / 非 BMP 汉字）：引擎会整段哑掉，换成空格。
+  out = out.replaceAll(_speechUnspeakable, ' ');
   out = out.replaceAll(_speechSpace, ' ');
   // 一次 replaceAll 收不干净（4 个空格 → 2 个），用 + 量词直接压成 1 个。
   out = out.replaceAll(_speechGap, ' ');
