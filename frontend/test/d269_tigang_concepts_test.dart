@@ -21,12 +21,12 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   const tigang = {
-    '对象性活动': 'CH-MLTH-001',
-    '世俗基础': 'CH-MLTH-004',
-    '市民社会': 'CH-MLTH-009',
-    '人类社会': 'CH-MLTH-009',
-    '立脚点': 'CH-MLTH-009',
-    '改变世界': 'CH-MLTH-010',
+    '对象性活动': 'CH-MLTH-002',
+    '世俗基础': 'CH-MLTH-009',
+    '市民社会': 'CH-MLTH-020',
+    '人类社会': 'CH-MLTH-022',
+    '立脚点': 'CH-MLTH-022',
+    '改变世界': 'CH-MLTH-024',
   };
 
   setUpAll(() async {

@@ -134,9 +134,13 @@ void main() {
 
     test('paraIndexFor 定位到讲这个词的那段（找不到退 0）', () async {
       await OfflineContent.ensureChunksForWork('大众哲学');
-      final chunk = OfflineContent
-          .chunksOfWork('大众哲学')
-          .firstWhere((c) => '${c['text']}'.split(RegExp(r'\n+')).length >= 3);
+      // 标题独立成片后单段片占多数，取第一个正文至少两段的片。
+      final chunk = OfflineContent.chunksOfWork('大众哲学').firstWhere((c) =>
+          '${c['text']}'
+              .split(RegExp(r'\n+'))
+              .where((s) => s.trim().isNotEmpty)
+              .length >=
+          2);
       final cid = '${chunk['id']}';
       final paras = '${chunk['text']}'
           .replaceAll('\r', '')

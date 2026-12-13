@@ -79,7 +79,7 @@ void main() {
   });
 
   group('离线包里的范围字段', () {
-    test('sec_C_01《国家与革命》第五章 = 76 段，且首尾 id 都在该书分片里', () {
+    test('sec_C_01《国家与革命》第五章 = 78 段，且首尾 id 都在该书分片里', () {
       final dir = Directory('assets/offline/sections');
       final sec = jsonDecode(
               File('${dir.path}/sec_C_01.json').readAsStringSync())
@@ -89,14 +89,14 @@ void main() {
           .map((e) => e.cast<String, dynamic>())
           .firstWhere((e) => '${e['title']}'.contains('国家与革命》第五章'));
       final scope = (hit['scope'] as Map).cast<String, dynamic>();
-      expect(scope['chunk_count'], 76);
-      expect(scope['first_chunk_id'], 'CH-GJGM-294');
-      expect(scope['last_chunk_id'], 'CH-GJGM-369');
+      expect(scope['chunk_count'], 78);
+      expect(scope['first_chunk_id'], 'CH-GJGM-302');
+      expect(scope['last_chunk_id'], 'CH-GJGM-379');
       expect((scope['chapters'] as List), <String>['第五章']);
       expect('${scope['label']}', contains('第五章'));
     });
 
-    test('《资本论》第十一至十三章只取 391 段（全书 1221 段）', () {
+    test('《资本论》第十一至十三章只取 394 段（全书 1332 段）', () {
       final sec = jsonDecode(
               File('assets/offline/sections/sec_A_08.json').readAsStringSync())
           .cast<String, dynamic>();
@@ -104,8 +104,8 @@ void main() {
           .map((e) => (e as Map).cast<String, dynamic>());
       final hit = exts.firstWhere((e) => '${e['title']}'.contains('第十一至十三章'));
       final scope = (hit['scope'] as Map).cast<String, dynamic>();
-      expect(scope['chunk_count'], 391);
-      expect(hit['local_work_chunks'], greaterThan(391));
+      expect(scope['chunk_count'], 394);
+      expect(hit['local_work_chunks'], greaterThan(394));
     });
 
     test('裁不了的（节选本没有章标题）带定位提示，不是乾净整本', () {

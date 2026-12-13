@@ -29,6 +29,7 @@ import 'llm_config_screen.dart';
 import 'review_screen.dart';
 import 'tools_screen.dart';
 import 'badge_screen.dart';
+import 'imported_books_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -224,6 +225,11 @@ class _HomeScreenState extends State<HomeScreen> {
                           icon: Icons.insights_rounded,
                           onTap: () =>
                               _push(const AnalyticsDashboardScreen(routeId: 'route_A')),
+                        ),
+                        _HeaderAction(
+                          tooltip: '导入书籍',
+                          icon: Icons.library_add_outlined,
+                          onTap: () => _push(const ImportedBooksScreen()),
                         ),
                         _HeaderAction(
                           tooltip: '引导',

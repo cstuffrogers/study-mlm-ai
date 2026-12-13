@@ -18,6 +18,7 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../services/book_import/imported_books.dart';
 import 'local_db.dart';
 import 'local_store_keys.dart';
 import 'offline_content.dart';
@@ -242,6 +243,11 @@ class LocalNotes {
   /// 笔记所在段落的原文（导出时带上，否则「标签 + 想法」脱离上下文没法看）。
   static Future<String> paragraphText(String chunkId, int? para) async {
     if (chunkId.isEmpty) return '';
+    // 导入书籍的分片不在离线资产里，正文要单独取（否则笔记导出只剩标签没有原文）
+    if (chunkId.startsWith(LocalStoreKeys.importedWorkPrefix)) {
+      final c = await ImportedBooks.chunk(chunkId);
+      return '${c?['text'] ?? ''}'.trim();
+    }
     await OfflineContent.ensureChunkForId(chunkId);
     final c = OfflineContent.chunk(chunkId);
     if (c == null) return '';

@@ -26,7 +26,7 @@ import 'package:marxism_reader/theme/app_theme.dart';
 import 'helpers/offline_assets_guard.dart';
 
 const _work = '大众哲学';
-const _sec20Id = 'CH-DZ-282'; // 节二十「七十二变」的第一片
+const _sec20Id = 'CH-DZ-306'; // 节二十「七十二变」正文第一片（节标题 CH-DZ-305 单独成片）
 const _sec20Head = '二十 七十二变 ——现象和本质';
 const _sec18Head = '十八 再谈一次卖樱桃的事 ——思想的秘密'; // 正文首行自带节名
 
@@ -126,10 +126,10 @@ void main() {
       expect(find.text(_sec20Head), findsOneWidget);
     });
 
-    testWidgets('正文首行就是节名的分片：不再重复画标题', (tester) async {
-      await pump(tester, focus: 'CH-DZ-247');
+    testWidgets('标题独立成片：跳到它只画一次标题，不与正文重复', (tester) async {
+      await pump(tester, focus: 'CH-DZ-268');
       expect(tester.takeException(), isNull);
-      expect(find.text(_sec18Head), findsNothing);
+      expect(find.text(_sec18Head), findsOneWidget);
     });
   });
 }

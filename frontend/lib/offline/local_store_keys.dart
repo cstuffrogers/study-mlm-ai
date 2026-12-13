@@ -158,6 +158,31 @@ class LocalStoreKeys {
     return null;
   }
 
+  // —— 导入书籍（用户本地导入的外部书籍，非内置原著）——
+  /// 导入书籍元数据索引（JSON 列表，每条含 id/标题/作者/格式/章节数/字数/时间戳）。
+  ///
+  /// 只存元数据；正文另存 [importedBodyPrefix]，列表页不用把几十万字一起读出来。
+  static const String importedBooks = 'off_imported_books';
+
+  /// 导入书籍正文键前缀：`off_imp_body_<书 id>`，值是 `{"v":1,"chapters":[…]}`。
+  ///
+  /// 正文确实很长（几十万字），但只能放 SharedPreferences：网页版没有可写的
+  /// 用户目录，同一套代码要两端都能跑；安卓上存这个量级没问题（写作提交记录
+  /// 已有同量级先例）。导入时按平台上限校验体积，超限就明确拒绝。
+  static const String importedBodyPrefix = 'off_imp_body_';
+
+  /// 早期设计的正文目录名（每个文件一本 `<id>.txt`）。
+  ///
+  /// 现已不用：正文改走 [importedBodyPrefix]（网页版没有文件系统）。
+  /// 键名保留不删，防止老版本数据变成孤儿。
+  static const String importedBooksDir = 'imported_books';
+
+  /// 导入书籍进入原文阅读器时的著作键前缀：`imp:<书 id>`。
+  ///
+  /// 笔记/书签/划线/进度按这个键分书存储，与内置原著天然隔离；
+  /// 删除书籍时按该前缀清理阅读记录。
+  static const String importedWorkPrefix = 'imp:';
+
   // —— 跨文档冗余副本（独立键，不属于七份文档）——
   /// 大模型配置的**冗余副本**（JSON 字符串，与 settings 里的 llm_config 同构）。
   ///

@@ -11,13 +11,15 @@
 //   想深挖时才用  思想史脉络 / 写作训练 / 对话历史
 //   配置与说明    语音包 / 大模型 API / 本机数据 / 关于 / 法律与隐私  —— 装一次、偶尔调
 //
-// 只动顺序、不动入口：仍是 18 项（d256 门禁按 `_ToolItem('名字'` 数条目）。
+// 只动顺序、不动入口：仍是 19 项（d256 / d265 门禁按 `_ToolItem('名字'` 数条目）。
+// 「导入书籍」是与「原著浏览」并列的读入口（用户自己带进来的书），放在它下面。
 // 加/删功能时把新条目放进对应组，别打乱「越常用越靠上」这条线。
 import 'package:flutter/material.dart';
 import '../widgets/anim.dart';
 import '../theme/app_theme.dart';
 import 'analytics_dashboard.dart';
 import 'source_browser_screen.dart';
+import 'imported_books_screen.dart';
 import 'dialogue_history_screen.dart';
 import 'test_history_screen.dart';
 import 'data_backup_screen.dart';
@@ -58,6 +60,14 @@ class ToolsScreen extends StatelessWidget {
         Icons.menu_book,
         AppColors.brand,
         (_) => const SourceBrowserScreen(),
+      ),
+      _ToolItem(
+        '每天用',
+        '导入书籍',
+        '自己的书 · txt/epub/pdf/mobi · 与原著同样读法',
+        Icons.library_add_outlined,
+        AppColors.brandDeep,
+        (_) => const ImportedBooksScreen(),
       ),
       _ToolItem(
         '每天用',

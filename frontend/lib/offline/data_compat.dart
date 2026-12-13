@@ -12,6 +12,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config/app_meta.dart';
+import '../services/book_import/imported_books.dart';
 import '../services/llm_config_store.dart';
 import 'local_db.dart';
 import 'local_store_keys.dart';
@@ -20,7 +21,11 @@ class DataCompat {
   DataCompat._();
 
   /// 本机数据格式版本。升级时只在需要迁移时 +1。
-  static const int schema = 2;
+  ///
+  /// v3：备份里多了 `imported`（用户自己导入的书：元数据 + 正文）。
+  /// 加这一节不需要迁移本机老数据，但**必须**让 v2 客户端拒绝恢复 v3 备份，
+  /// 否则「恢复完书不见了」——v2 不认识这一节，会静默丢掉。
+  static const int schema = 3;
 
   static const int backupFormat = 1;
 
@@ -175,6 +180,8 @@ class DataCompat {
         LocalStoreKeys.writingDrafts: LocalDb.writingDrafts,
         LocalStoreKeys.writingSubmissions: LocalDb.writingSubmissions,
       },
+      // 用户自己导入的书：章节正文在本机、没有别处的副本，不带上等于丢书。
+      'imported': await ImportedBooks.exportForBackup(),
       'reader': (await _readerValues())
         ..removeWhere((k, v) => v == null || (v is String && v.isEmpty)),
       'tts': await _ttsValues(),
@@ -235,6 +242,12 @@ class DataCompat {
         n++;
       }
       counts['reader_keys'] = n;
+    }
+    final imported = parsed['imported'];
+    if (imported is Map) {
+      final n = await ImportedBooks.importFromBackup(
+          imported.cast<String, dynamic>());
+      if (n > 0) counts['imported_books'] = n;
     }
     final tts = parsed['tts'];
     if (tts is Map) {

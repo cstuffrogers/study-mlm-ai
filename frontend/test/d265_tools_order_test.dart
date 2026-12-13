@@ -5,7 +5,7 @@
 // 组内按学习闭环的先后（读 → 测 → 记 → 回顾 → 配置）。
 //
 // 这个门禁钉三件事：
-//  1. 入口数仍是 18 项，一个不多一个不少（d256 也数条目，这里再钉一次顺序）；
+//  1. 入口数仍是 19 项，一个不多一个不少（d256 也数条目，这里再钉一次顺序）；
 //  2. 顺序就是上面这套频率顺序——有人往中间随手插一条会立刻红；
 //  3. 界面真的按组渲染：五个组标题各出现一次，且「今日」在「原著浏览」上面。
 import 'dart:io';
@@ -17,7 +17,7 @@ import 'package:marxism_reader/theme/app_theme.dart';
 
 /// 频率顺序（从高到低）：组名 + 该组内的入口名。
 const _expected = <String, List<String>>{
-  '每天用': ['今日', '原著浏览', '学习计划'],
+  '每天用': ['今日', '原著浏览', '导入书籍', '学习计划'],
   '每次学完会点': ['错题本', '读书笔记', '概念词典'],
   '隔几天看一次': ['学习分析', '学习日历', '我的勋章', '同主题并读'],
   '想深挖时才用': ['思想史脉络', '写作训练', '对话历史'],
@@ -34,13 +34,13 @@ List<MapEntry<String, String>> _entries() {
 
 void main() {
   group('排序口径', () {
-    test('入口仍是 18 项，且顺序就是频率顺序', () {
+    test('入口仍是 19 项，且顺序就是频率顺序', () {
       final entries = _entries();
       final expectedFlat = [
         for (final g in _expected.entries)
           for (final title in g.value) MapEntry(g.key, title),
       ];
-      expect(entries.length, 18);
+      expect(entries.length, 19);
       expect(entries.map((e) => e.value).toList(),
           expectedFlat.map((e) => e.value).toList(),
           reason: '入口顺序被改动：越常用越靠上，别往中间随手插');
@@ -63,9 +63,9 @@ void main() {
       }
     });
 
-    test('每天都用的三个入口排在最前', () {
-      final titles = _entries().map((e) => e.value).take(3).toList();
-      expect(titles, ['今日', '原著浏览', '学习计划']);
+    test('每天都用的四个入口排在最前', () {
+      final titles = _entries().map((e) => e.value).take(4).toList();
+      expect(titles, ['今日', '原著浏览', '导入书籍', '学习计划']);
     });
   });
 

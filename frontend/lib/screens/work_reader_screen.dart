@@ -1,7 +1,7 @@
 // 本机原著「分页阅读器」——把已入库的原著正文按行精确分页（不是无限长的一页），
 // 提供市面阅读器常见功能：翻页 / 目录跳转 / 页码跳转 / 字号缩放 / 复制 / 划线标色
 // / 标签 / 笔记 / 书签 / 进度记忆（下次自动跳到上次页面）/ 会话（选区五模式 AI 精读，含「对话」）
-// / 页内查找（D278，Word 式「搜索定位」：输入关键词 → 命中处染底 → 上一处/下一处跳着看）。
+// / 页内查找（D278，Word 式「查找定位」：输入关键词 → 命中处染底 → 上一处/下一处跳着看）。
 //
 // 数据：GET /api/chunks/by_work/{work}（content_provider → book_chunks，内存）。
 // 分页：用 TextPainter 逐行测量，精确切到「填满可视区」的行，杜绝滚动与内容丢失。
@@ -514,7 +514,7 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
   /// 这本书在学习路线里出现在哪几章（离线索引 work_sections.json）。
   List<Map<String, dynamic>> _routeRows = const [];
 
-  // ── 页内查找（D278，Word 式「搜索定位」）──
+  // ── 页内查找（D278，Word 式「查找定位」）──
   /// 查找条是否展开。展开时 AppBar 的**标题位**让给输入框。
   ///
   /// 为什么不用 `AppBar.bottom` 另起一行：AppBar 一变高，body 可视高度就变小，
@@ -622,6 +622,13 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
 
   /// 分片正文里常把节标题当第一行（「一 哲学并不神秘——哲学与日常生活的关系」），
   /// 这种情况下再在段落上方画一遍标题就是重复，所以要认出来。
+  /// 这一段是不是「只有标题」的独立分片（后端把标题行单独成片）。
+  static bool _bodyIsOnlyHeading(String body, String head) {
+    if (!_bodyHasHeading(body, head)) return false;
+    String norm(String s) => s.replaceAll(RegExp(r'\s+'), '');
+    return norm(body).length <= norm(head).length + 2;
+  }
+
   static bool _bodyHasHeading(String body, String head) {
     String norm(String s) => s.replaceAll(RegExp(r'\s+'), '');
     final b = norm(body);
@@ -647,17 +654,37 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
       final ids = <String>[];
       final heads = <int, String>{};
       var lastSection = '';
+      // 标题行单独成片（D267 之后的后端结构）：这种片不进正文，交给下一段
+      // 的页首画标题，否则阅读时标题只是普通正文、跳到节首也看不到标题。
+      var pendingHead = '';
+      var pendingTitleIds = <String>[];
+      final titlePara = <String, int>{};
       for (final c in picked) {
         final t = (c['text'] ?? '').toString().replaceAll('\r', '').trim();
         if (t.isEmpty) continue;
         final sec = (c['section'] ?? '').toString().trim();
-        if (sec.isNotEmpty && sec != lastSection && !_bodyHasHeading(t, sec)) {
+        final cid = '${c['id'] ?? ''}';
+        if (sec.isNotEmpty && _bodyIsOnlyHeading(t, sec)) {
+          pendingHead = sec;
+          pendingTitleIds.add(cid);
+          lastSection = sec;
+          continue;
+        }
+        if (pendingHead.isNotEmpty) {
+          heads[list.length] = pendingHead;
+          // 直接跳到标题片时，落到它下面那一段正文，标题仍然画出来。
+          for (final id in pendingTitleIds) {
+            titlePara[id] = list.length;
+          }
+          pendingHead = '';
+          pendingTitleIds = <String>[];
+        } else if (sec.isNotEmpty && sec != lastSection && !_bodyHasHeading(t, sec)) {
           heads[list.length] = sec;
         }
         if (sec.isNotEmpty) lastSection = sec;
         list.add(t);
         texts.add(ReaderPaginator.displayText(t));
-        ids.add('${c['id'] ?? ''}');
+        ids.add(cid);
       }
       await _loadPrefs();
       // 「相关原文」跳转：按分片 id 找到段落下标（找不到则按常规进度打开）
@@ -665,7 +692,11 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
       int? focusPara;
       if (focus != null && focus.isNotEmpty) {
         final i = ids.indexOf(focus);
-        if (i >= 0) focusPara = i;
+        if (i >= 0) {
+          focusPara = i;
+        } else if (titlePara.containsKey(focus)) {
+          focusPara = titlePara[focus];
+        }
       }
       // 文本已重新加载，清掉该书的分页缓存，避免用旧文本的分页结果。
       _pageCache.removeWhere((k, _) => k.startsWith('$_cacheKeyBase|'));
@@ -1501,11 +1532,13 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
       initialChildSize: 0.7,
       minChildSize: 0.4,
       maxChildSize: 0.94,
-      builder: (_, controller) => Container(
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
-        ),
+      // 用 Material 而不是带背景色的 Container：ListTile 的水波纹只能画在最近的
+      // Material 上，外面套一层白底 Container 会把点击反馈整个盖住（调试版直接报
+      // 「ListTile background color or ink splashes may be invisible」）。
+      builder: (_, controller) => Material(
+        color: Colors.white,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
+        clipBehavior: Clip.antiAlias,
         child: Column(
           children: [
             Padding(
@@ -1574,7 +1607,7 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
     }
   }
 
-  // ─────────────────── 查找（D278：搜索定位） ───────────────────
+  // ─────────────────── 查找（D278：查找定位） ───────────────────
 
   void _openFind() {
     setState(() => _findOpen = true);
@@ -1978,7 +2011,7 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
                 hintStyle: TextStyle(fontSize: 14, color: AppColors.ink400),
               ),
               onChanged: _onFindChanged,
-              // 回车 / 键盘上的「搜索」＝只收集命中（计数 + 本页染色），
+              // 回车 / 键盘上的「查找」＝只收集命中（计数 + 本页染色），
               // **不跳页**；走动交给右侧箭头（D282）。
               onSubmitted: (v) {
                 _findDebounce?.cancel();

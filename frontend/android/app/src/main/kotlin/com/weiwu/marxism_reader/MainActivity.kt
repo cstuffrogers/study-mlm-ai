@@ -65,6 +65,12 @@ class MainActivity : FlutterActivity() {
     private var pendingPackMaxBytes: Long = 320L * 1024 * 1024
     private val pickPackRequest = 4711
 
+    /** 导入书籍（选本机文件）的通道与挂起请求。 */
+    private var importDocCh: MethodChannel? = null
+    private var pendingImportResult: MethodChannel.Result? = null
+    private var pendingImportMaxBytes: Long = 64L * 1024 * 1024
+    private val pickDocRequest = 4712
+
     /**
      * 本次朗读的**最后一段** utteranceId（形如 `reader-auto-work-3#7`）。
      *
@@ -261,6 +267,116 @@ class MainActivity : FlutterActivity() {
                 else -> result.notImplemented()
             }
         }
+
+        // ---- 导入书籍：系统文件选择器 ----
+        // 为什么走原生：安卓侧没有 Dart 的「选本机文件」实现，只能借 SAF；
+        // 网页版走 <input type=file>（见 import_pick_web.dart），两端各走各的路。
+        // 这里只负责把字节捞上来，解析（pdf/mobi/epub/docx）全在 Dart 层做。
+        val docCh = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "xxmz/import")
+        importDocCh = docCh
+        docCh.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "pickDocument" -> {
+                    val maxBytes = call.argument<Number>("maxBytes")?.toLong()
+                        ?: (64L * 1024 * 1024)
+                    if (pendingImportResult != null) {
+                        result.error("busy", "上一次选择还没结束，稍等一下", null)
+                    } else {
+                        pendingImportResult = result
+                        pendingImportMaxBytes = maxBytes
+                        startDocumentPicker()
+                    }
+                }
+                else -> result.notImplemented()
+            }
+        }
+    }
+
+    // ---- 导入书籍：系统文件选择器 ----
+
+    private fun startDocumentPicker() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+            // mobi / epub 在老文件管理器上报表的 MIME 五花八门，兜上 octet-stream，
+            // 否则用户在列表里根本看不到自己的书。
+            putExtra(
+                Intent.EXTRA_MIME_TYPES,
+                arrayOf(
+                    "text/plain",
+                    "text/html",
+                    "application/pdf",
+                    "application/epub+zip",
+                    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                    "application/octet-stream",
+                ),
+            )
+        }
+        try {
+            @Suppress("DEPRECATION")
+            startActivityForResult(intent, pickDocRequest)
+        } catch (e: Exception) {
+            finishDocPick(null, null, "打不开系统的文件选择器：${e.message}")
+        }
+    }
+
+    /**
+     * 读出用户选的文件：显示名 + 全部字节。
+     *
+     * 超过 [maxBytes] 立即中止：一本几百 MB 的扫描 PDF 整份读进内存会把低端机杀掉，
+     * 而这个上限只是为了拦住明显不合理的文件，正常电子书远小于它。
+     * 返回 (名字, 字节, 错误)，三者只有一个是「有效」的组合：字节非空即成功。
+     */
+    private fun readPickedDocument(uri: Uri, maxBytes: Long): Triple<String?, ByteArray?, String?> {
+        var name = "导入的书"
+        try {
+            contentResolver.query(uri, null, null, null, null)?.use { c ->
+                val i = c.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+                if (i >= 0 && c.moveToFirst()) {
+                    val v = c.getString(i)
+                    if (!v.isNullOrBlank()) name = v
+                }
+            }
+        } catch (_: Exception) {
+            // 拿不到显示名不影响导入：书名还可以从文件内容里取
+        }
+        return try {
+            val bytes = contentResolver.openInputStream(uri)?.use { input ->
+                val out = java.io.ByteArrayOutputStream()
+                val chunk = ByteArray(64 * 1024)
+                var total = 0L
+                while (true) {
+                    val n = input.read(chunk)
+                    if (n <= 0) break
+                    total += n
+                    if (total > maxBytes) {
+                        throw IllegalStateException(
+                            "文件太大（超过 ${maxBytes / 1024 / 1024} MB），先拆分再导入"
+                        )
+                    }
+                    out.write(chunk, 0, n)
+                }
+                out.toByteArray()
+            }
+            if (bytes == null) Triple(name, null, "读不到文件内容")
+            else Triple(name, bytes, null)
+        } catch (e: Exception) {
+            Triple(name, null, e.message ?: "读文件失败")
+        }
+    }
+
+    private fun finishDocPick(name: String?, bytes: ByteArray?, error: String?) {
+        val r = pendingImportResult ?: return
+        pendingImportResult = null
+        Handler(Looper.getMainLooper()).post {
+            when {
+                error != null -> r.error("io", error, null)
+                bytes == null -> r.success(null) // 用户取消：Dart 侧当作「没做」，不报错
+                else -> r.success(
+                    mapOf("name" to (name ?: "导入的书"), "bytes" to bytes, "size" to bytes.size)
+                )
+            }
+        }
     }
 
     // ---- 从文件导入语音包：系统文件选择器 + 解压 ----
@@ -389,6 +505,19 @@ class MainActivity : FlutterActivity() {
      */
     @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (requestCode == pickDocRequest) {
+            val uri = if (resultCode == RESULT_OK) data?.data else null
+            if (uri == null) {
+                finishDocPick(null, null, null)
+                return
+            }
+            val maxBytes = pendingImportMaxBytes
+            Thread {
+                val (name, bytes, err) = readPickedDocument(uri, maxBytes)
+                finishDocPick(name, bytes, err)
+            }.start()
+            return
+        }
         if (requestCode == pickPackRequest) {
             val uri = if (resultCode == RESULT_OK) data?.data else null
             if (uri == null) {

@@ -6,7 +6,7 @@
 // 也就是全页唯一的书本图标 = 「永远整本」。
 //
 // 本文件钉两件事：
-//   ① 真实的离线资产（assets/offline）按范围确实能裁到 86 / 160 段，且两段首尾相接；
+//   ① 真实的离线资产（assets/offline）按范围确实能裁到 93 / 173 段，且两段首尾相接；
 //   ② 入口源码不许再退回「整本」：AppBar 菜单、`_openReader` 必须带范围参数，
 //      延伸阅读卡片只在「同属本章主著作」时才套范围（否则会裁错书）。
 import 'dart:convert';
@@ -99,9 +99,9 @@ void main() {
       expect(whole, greaterThan(scoped),
           reason: '整本 $whole 页，范围 $scoped 页 —— 范围没生效');
       expect(scoped, greaterThan(0));
-      // 86/380 ≈ 0.23，允许排版差异，但必须明显小于整本
+      // 93/408 ≈ 0.23，允许排版差异，但必须明显小于整本
       expect(scoped, lessThan((whole * 0.6).ceil()),
-          reason: '范围只该含第一、二章（86 段），实际 $scoped/$whole 页');
+          reason: '范围只该含第一、二章（93 段），实际 $scoped/$whole 页');
       expect(find.textContaining('本章原文 · 第一章 绪论'), findsOneWidget,
           reason: '标题栏要说清读的是哪一段，读者才知道没在读全书');
     });
@@ -109,8 +109,8 @@ void main() {
 
   group('离线包真实数据：范围能裁出来', () {
     for (final c in const [
-      ('sec_A_00', 86, 'CH-DZ-001', 'CH-DZ-086'),
-      ('sec_A_01', 160, 'CH-DZ-087', 'CH-DZ-246'),
+      ('sec_A_00', 93, 'CH-DZ-001', 'CH-DZ-093'),
+      ('sec_A_01', 173, 'CH-DZ-094', 'CH-DZ-266'),
     ]) {
       test('${c.$1} → ${c.$2} 段（${c.$3} … ${c.$4}）', () {
         final sec = _json('assets/offline/sections/${c.$1}.json');
@@ -142,12 +142,12 @@ void main() {
           as Map;
       final a01 = scopeReaderChunks(
           all, (scope1['chapters'] as List).map((e) => '$e').toList());
-      expect(a00.length + a01.length, 246);
-      expect(a00.any((c) => c['id'] == 'CH-DZ-247'), isFalse);
+      expect(a00.length + a01.length, 266);
+      expect(a00.any((c) => c['id'] == 'CH-DZ-267'), isFalse);
       expect(a01.any((c) => c['id'] == 'CH-DZ-001'), isFalse);
       // id 连续不重叠
       expect({...a00.map((c) => c['id']), ...a01.map((c) => c['id'])}.length,
-          246);
+          266);
     });
   });
 

@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:marxism_reader/utils/extension_hint.dart';
 
 // D180：延伸阅读卡片两处纯计算。
-// 之前「阅读原文」直接开整本《资本论》第一卷（1221 段 / 35.9 万字），
+// 之前「阅读原文」直接开整本《资本论》第一卷（1332 段 / 35.9 万字），
 // 卡片上不写尺寸，读者会以为要通读；21 条的章节还会把页面撑成一面墙。
 void main() {
   group('原文规模提示', () {
@@ -74,11 +74,11 @@ void main() {
       }
     });
 
-    test('《资本论》第一卷条目必须报出 1221 段（否则提示不会出现）', () {
+    test('《资本论》第一卷条目必须报出 1332 段（否则提示不会出现）', () {
       final ext = (section('sec_A_08')['extensions'] as List).cast<Map>();
       final cap = ext.firstWhere(
           (e) => '${e['local_work']}' == '资本论（第一卷节选）');
-      expect(cap['local_work_chunks'], 1221);
+      expect(cap['local_work_chunks'], 1332);
       expect(cap['local_work_chunks'] as int >= kBigWorkChunks, isTrue);
     });
 
@@ -94,7 +94,7 @@ void main() {
     test('本章原文范围（D179）不会被这次改动弄丢', () {
       final a00 = section('sec_A_00')['source_links']['chapter'] as Map;
       expect(a00['scope'], isNotNull);
-      expect(a00['scope']['chunk_count'], 86);
+      expect(a00['scope']['chunk_count'], 93);
     });
   });
 }

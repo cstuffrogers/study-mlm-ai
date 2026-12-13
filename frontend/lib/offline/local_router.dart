@@ -1,7 +1,9 @@
 // 单机版本地路由器：把前端原来打到 FastAPI 的 /api/* 请求改由本机处理。
 // 返回值形状与后端保持一致，因此各 *Api 类与界面无需改动。
 import '../offline/local_db.dart';
+import '../offline/local_store_keys.dart';
 import '../offline/offline_content.dart';
+import '../services/book_import/imported_books.dart';
 import '../services/llm_client.dart';
 import '../services/llm_config_store.dart';
 import 'local_api_exception.dart';
@@ -392,6 +394,26 @@ class LocalRouter {
         'source': 'offline',
       };
     }
+    // 用户导入的书（著作键 `imp:<书 id>`）：正文不在离线资产里，走 ImportedBooks。
+    // 阅读器/笔记/提问都按同一套 /api/chunks 形状取数据，所以只要在这里接上，
+    // 上面那些页面一行都不用改。
+    final impPrefix = LocalStoreKeys.importedWorkPrefix;
+    if (rest.length > 2 && rest[1] == 'by_work' && rest[2].startsWith(impPrefix)) {
+      final work = rest[2];
+      final list = await ImportedBooks.chunksOf(work);
+      if (list.isEmpty) {
+        throw LocalApiException(404, '这本书已经不在了，可能已被删除');
+      }
+      final book = await ImportedBooks.findByWork(work);
+      return {
+        'work': work,
+        'work_name': book?.title ?? work,
+        'items': list,
+        'chunks': list,
+        'count': list.length,
+        'total': list.length,
+      };
+    }
     // /api/chunks/by_work/{work}
     if (rest.length > 2 && rest[1] == 'by_work') {
       // 只加载当前著作，首屏从全库 7MB 降到单著作几百 KB~1MB。
@@ -407,6 +429,14 @@ class LocalRouter {
         'count': list.length,
         'total': list.length,
       };
+    }
+    // 导入书的分片 id：`imp:<书 id>:<章>-<段>`
+    if (rest.length == 2 && rest[1].startsWith(impPrefix)) {
+      final c = await ImportedBooks.chunk(rest[1]);
+      if (c == null) {
+        return {'error': 'not_found', 'chunk_id': rest[1]};
+      }
+      return c;
     }
     // /api/chunks/{chunkId}
     if (rest.length == 2) {

@@ -151,24 +151,69 @@ class ReaderPaginator {
     flush();
     if (pages.isEmpty) pages.add(const ReaderPage('', []));
 
-    // 目录：以「短标题类」段落（未以句末标点结尾、长度适中）作为章节锚点
+    // 目录锚点：
+    // 1) 优先用内容资产登记的节标题（[headings]，权威标题，如《大众哲学》等）；
+    // 2) 其次识别原文里的章节标题行（第X章/篇/卷、一、、（一）、(1)、1、、A、、· 序言、
+    //    《书名》标题等编号格式），不把正文短句误判为标题；
+    // 3) 都不足 2 条时才回退为「每 20 页一个页码」。
     final toc = <TocEntry>[];
-    for (var p = 0; p < pages.length; p++) {
-      for (final pi in pages[p].paraIndexes) {
-        final t = paragraphs[pi].replaceAll('\n', ' ').trim();
-        if (t.isNotEmpty && t.length <= 32 && !t.endsWith('。') && !t.endsWith('，') && !t.endsWith('、') && !t.endsWith('：') && !t.endsWith('；')) {
-          toc.add(TocEntry(t.length > 26 ? '${t.substring(0, 26)}…' : t, p));
+    final seen = <String>{};
+    void addToc(String raw, int page) {
+      final t = raw.trim();
+      if (t.isEmpty || seen.contains(t)) return;
+      seen.add(t);
+      toc.add(TocEntry(t.length > 26 ? '${t.substring(0, 26)}…' : t, page));
+    }
+    for (final entry in headings.entries) {
+      final t = entry.value.trim();
+      if (t.isEmpty) continue;
+      final p = pages.indexWhere((pg) => pg.paraIndexes.contains(entry.key));
+      if (p >= 0) addToc(t, p);
+    }
+    if (toc.length < 2) {
+      for (var p = 0; p < pages.length; p++) {
+        for (final pi in pages[p].paraIndexes) {
+          // 标题行可能与正文合并在同一分片（旧数据），按行逐行检查。
+          for (final line in paragraphs[pi].split('\n')) {
+            final t = line.trim();
+            if (_isHeadingLine(t)) addToc(t, p);
+          }
         }
       }
     }
-    if (toc.length < 2) {
+    if (toc.isEmpty) {
       toc.clear();
+      seen.clear();
       for (var p = 0; p < pages.length; p += 20) {
         toc.add(TocEntry('第 ${p + 1} 页', p));
       }
     }
     return ReaderDoc(pages, toc);
   }
+
+  /// 判断一段文字是否是「章节标题行」。
+  ///
+  /// 覆盖中文原著常见编号格式：第X章/篇/卷、一、/二、、一　（数字编号）、
+  /// （一）、(1)、(a)、1、、A、、· 序言、《书名》标题。
+  /// 要求不以句末标点（。！？）结尾，避免把正文短句误判为标题。
+  static bool _isHeadingLine(String t) {
+    if (t.isEmpty || t.length > 40) return false;
+    if (t.endsWith('。') || t.endsWith('！') || t.endsWith('？')) return false;
+    return _headingPattern.hasMatch(t);
+  }
+
+  static final RegExp _headingPattern = RegExp(
+    r'^(?:'
+    r'第[一二三四五六七八九十百零〇0-9]+[章篇卷节]'
+    r'|[一二三四五六七八九十]+[、　 ]'
+    r'|（[一二三四五六七八九十0-9]+）'
+    r'|\([一二三四五六七八九十0-9a-zA-Z]+\)'
+    r'|[0-9]+、'
+    r'|[A-Z]、'
+    r'|·\s'
+    r'|《[^》]+》'
+    r')',
+  );
 
   /// 每页里各段在「整段渲染文字」中的起点：`pages[i] -> {段落下标: 起点}`。
   ///

@@ -13,6 +13,7 @@ import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../offline/data_compat.dart';
+import '../services/book_import/imported_books.dart';
 import '../services/backup_reminder.dart';
 import '../theme/app_theme.dart';
 import '../widgets/rich_bold.dart';
@@ -41,8 +42,10 @@ class _DataBackupScreenState extends State<DataBackupScreen> {
 
   Future<void> _refresh() async {
     final s = await DataCompat.stats();
+    // 导入的书单独计数：它们不在离线资产里，用户看不到就只能猜「还在不在」
+    final imported = (await ImportedBooks.list()).length;
     if (!mounted) return;
-    setState(() => _stats = s);
+    setState(() => _stats = {...s, 'imported_books': imported});
   }
 
   void _toast(String msg) {
@@ -140,7 +143,8 @@ class _DataBackupScreenState extends State<DataBackupScreen> {
       builder: (ctx) => AlertDialog(
         title: const Text('从备份恢复？'),
         content: const RichBold(
-          '会把备份里的对话、学习记录、学情、勋章、笔记、书签、阅读进度合并进来。\n\n'
+          '会把备份里的对话、学习记录、学情、勋章、笔记、书签、阅读进度、'
+          '自己导入的书合并进来。\n\n'
           '· 同名记录以备份为准；\n'
           '· 本机有、备份里没有的数据**不会被删除**；\n'
           '· 大模型 API Key：本机已配就保留本机现值；本机没配时才用备份里的。',
@@ -199,7 +203,8 @@ class _DataBackupScreenState extends State<DataBackupScreen> {
           _card(
             title: '升级不会清空这些数据',
             body: '应用内升级（覆盖安装新版本）不改动本机数据：包名与签名保持不变，'
-                '对话记录、学习记录、学情、勋章、原文笔记、阅读进度、大模型设置都会原样保留。\n\n'
+                '对话记录、学习记录、学情、勋章、原文笔记、阅读进度、导入的书、'
+                '大模型设置都会原样保留。\n\n'
                 '会丢数据的情况只有三种：卸载重装、换设备、清除应用数据。'
                 '这三种情况用下面的「备份」把数据搬过去。',
           ),
@@ -303,6 +308,7 @@ class _DataBackupScreenState extends State<DataBackupScreen> {
       ('划线', _stats['highlights'] ?? 0),
       ('书签', _stats['bookmarks'] ?? 0),
       ('读过的原著', _stats['read_works'] ?? 0),
+      ('导入的书', _stats['imported_books'] ?? 0),
     ];
     return Container(
       padding: const EdgeInsets.all(14),

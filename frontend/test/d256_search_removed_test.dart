@@ -26,12 +26,12 @@ void main() {
       expect(tools.contains("'全文搜索'"), isFalse,
           reason: '功能中心仍挂着全文搜索入口');
       // D265 起 `_ToolItem` 第一个参数是分组名，入口名在第二个位置：
-      // 这里仍只数「名字」，条数 18 与「原著浏览」还在都不变。
+      // 这里仍只数「名字」，条数与「原著浏览」还在都不变（新增入口要同步加数）。
       final items = RegExp(r"_ToolItem\(\s*'[^']+',\s*'([^']+)'")
           .allMatches(tools)
           .map((m) => m.group(1)!)
           .toList();
-      expect(items.length, 18, reason: '入口数应是 18 项，实际：$items');
+      expect(items.length, 19, reason: '入口数应是 19 项，实际：$items');
       expect(items.contains('原著浏览'), isTrue,
           reason: '原文核对改走原著浏览，入口不能也一起没了');
     });

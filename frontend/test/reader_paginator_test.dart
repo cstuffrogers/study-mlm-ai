@@ -91,6 +91,75 @@ void main() {
     expect(doc.toc, isNotEmpty);
   });
 
+  test('目录：识别「一、」编号标题（《共产党宣言》格式，不再回退成页码）', () {
+    final paras = <String>[
+      '一、资产者和无产者',
+      '这是正文段落内容。' * 30,
+      '二、无产者和共产党人',
+      '更多正文内容。' * 30,
+      '三、社会主义的和共产主义的文献',
+      '再一段正文。' * 30,
+    ];
+    final doc = ReaderPaginator.paginate(paragraphs: paras, width: 320, height: 400, style: style);
+    final titles = doc.toc.map((e) => e.title).toList();
+    expect(titles, contains('一、资产者和无产者'));
+    expect(titles, contains('二、无产者和共产党人'));
+    expect(titles, contains('三、社会主义的和共产主义的文献'));
+  });
+
+  test('目录：识别「（一）」纯编号行（《关于费尔巴哈的提纲》格式）', () {
+    final paras = <String>[
+      '（一）',
+      '从前的一切唯物主义的主要缺点是：对事物只是从客体的形式去理解。' * 5,
+      '（二）',
+      '人的思维是否具有客观的真理性，这并不是一个理论的问题。' * 5,
+    ];
+    final doc = ReaderPaginator.paginate(paragraphs: paras, width: 320, height: 400, style: style);
+    final titles = doc.toc.map((e) => e.title).toList();
+    expect(titles, contains('（一）'));
+    expect(titles, contains('（二）'));
+  });
+
+  test('目录：headings（登记的节标题）优先进入目录', () {
+    final paras = List<String>.generate(20, (i) => '第$i段${'这是正文内容。' * 10}');
+    final doc = ReaderPaginator.paginate(
+      paragraphs: paras,
+      width: 320,
+      height: 400,
+      style: style,
+      headings: const {0: '一 开篇', 10: '二 中段'},
+    );
+    final titles = doc.toc.map((e) => e.title).toList();
+    expect(titles, contains('一 开篇'));
+    expect(titles, contains('二 中段'));
+  });
+
+  test('目录：正文短行（作者、年份）不误入，无标题时回退页码', () {
+    final paras = <String>[
+      '马克思 恩格斯',
+      '（1848年）',
+      '人名索引',
+      '这是正文段落内容。' * 30,
+      '又一段正文内容。' * 30,
+    ];
+    final doc = ReaderPaginator.paginate(paragraphs: paras, width: 320, height: 400, style: style);
+    final titles = doc.toc.map((e) => e.title).toList();
+    expect(doc.toc, isNotEmpty);
+    expect(titles.every((t) => t.startsWith('第 ')), isTrue,
+        reason: '没有章节标题时应回退为页码目录，不能收正文短行');
+  });
+
+  test('目录：同一标题只保留首次出现', () {
+    final paras = <String>[
+      '第一章 绪论',
+      '这是正文段落内容。' * 30,
+      '第一章 绪论',
+      '更多正文。' * 30,
+    ];
+    final doc = ReaderPaginator.paginate(paragraphs: paras, width: 320, height: 400, style: style);
+    expect(doc.toc.where((e) => e.title == '第一章 绪论').length, 1);
+  });
+
   test('空输入返回一页空页', () {
     final doc = ReaderPaginator.paginate(paragraphs: const [], width: 300, height: 400, style: style);
     expect(doc.pages.length, 1);

@@ -41,7 +41,10 @@ void main() {
     await LocalDb.ensure();
     // 语料必须在真实异步区加载：widget 测试体里 await rootBundle 会挂住。
     await OfflineContent.ensureChunks();
-    chunkId = '${OfflineContent.chunksOfWork(work).first['id']}';
+    // 标题行现在也单独成片，第一片可能只有七八个字；取第一段够长的正文片。
+    final body = OfflineContent.chunksOfWork(work)
+        .firstWhere((c) => '${c['text']}'.length >= 60);
+    chunkId = '${body['id']}';
     final text = await LocalNotes.paragraphText(chunkId, 0);
     expect(text.length, greaterThanOrEqualTo(20), reason: '第一段要够长才切得出检索词');
     // 取一段连续汉字当检索词：必然真出现，且 4 字够独特
