@@ -72,6 +72,7 @@ class BrandTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -97,7 +98,7 @@ class BrandTitle extends StatelessWidget {
                 child: Container(
                   width: 3,
                   height: 3,
-                  decoration: const BoxDecoration(
+                  decoration: BoxDecoration(
                     color: AppColors.gold,
                     shape: BoxShape.circle,
                   ),

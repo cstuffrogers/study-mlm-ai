@@ -10,6 +10,7 @@ class MotivationBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     final frust = (state['frustration'] as Map?)?.cast<String, dynamic>() ?? {};
     final level = frust['level'] ?? 'low';
     final drivers = (frust['drivers'] as List?) ?? const [];
@@ -22,10 +23,10 @@ class MotivationBanner extends StatelessWidget {
             ? AppColors.warning
             : AppColors.success;
     final grad = level == 'high'
-        ? const [Color(0xFFFEF2F2), Color(0xFFFFF1F2)]
+        ? [AppColors.dangerSoft, AppColors.dangerSoft]
         : level == 'mid'
-            ? const [Color(0xFFFFFBEB), Color(0xFFFEF3C7)]
-            : const [Color(0xFFF0FDF4), Color(0xFFECFDF5)];
+            ? [AppColors.warningSoft, AppColors.warningSoft]
+            : [AppColors.successSoft, AppColors.successSoft];
     final icon = level == 'high'
         ? Icons.favorite
         : level == 'mid'
@@ -67,12 +68,12 @@ class MotivationBanner extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(
                           horizontal: 8, vertical: 3),
                       decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.7),
+                        color: AppColors.card.withValues(alpha: 0.7),
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: Text(
                           '贯通 ${state['mastered']} 点 · 连续 ${state['streak_days'] ?? 0} 天',
-                          style: const TextStyle(
+                          style: TextStyle(
                               fontSize: 11, color: AppColors.ink500)),
                     ),
                   ),
@@ -81,15 +82,15 @@ class MotivationBanner extends StatelessWidget {
           ]),
           const SizedBox(height: 8),
           Text('${state['encouragement'] ?? ''}',
-              style: const TextStyle(fontSize: 13, height: 1.5, color: AppColors.ink700)),
+              style: TextStyle(fontSize: 13, height: 1.5, color: AppColors.ink700)),
           if (drivers.isNotEmpty) ...[
             const SizedBox(height: 6),
             Row(children: [
-              const Icon(Icons.info_outline, size: 13, color: Color(0xFFB45309)),
+              Icon(Icons.info_outline, size: 13, color: AppColors.warning),
               const SizedBox(width: 4),
               Expanded(
                 child: Text('注意：${drivers.join('；')}',
-                    style: const TextStyle(fontSize: 11, color: Color(0xFFB45309))),
+                    style: TextStyle(fontSize: 11, color: AppColors.warning)),
               ),
             ]),
           ],
@@ -120,15 +121,15 @@ class MotivationBanner extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
               decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.8),
+                color: AppColors.card.withValues(alpha: 0.8),
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Row(children: [
-                const Icon(Icons.arrow_forward_rounded, size: 16, color: AppColors.brand),
+                Icon(Icons.arrow_forward_rounded, size: 16, color: AppColors.brand),
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text('${nextBest['label'] ?? ''}',
-                      style: const TextStyle(
+                      style: TextStyle(
                           fontSize: 12, color: AppColors.ink900, fontWeight: FontWeight.w600)),
                 ),
                 if (onAction != null)
@@ -145,7 +146,7 @@ class MotivationBanner extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.only(left: 12, top: 4),
                 child: Text('${nextBest['reason']}',
-                    style: const TextStyle(fontSize: 11, color: AppColors.ink400)),
+                    style: TextStyle(fontSize: 11, color: AppColors.ink400)),
               ),
           ],
         ],
@@ -166,7 +167,7 @@ class MotivationBanner extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 6),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.55),
+        color: AppColors.card.withValues(alpha: 0.55),
         borderRadius: BorderRadius.circular(10),
         border: Border.all(color: AppColors.line),
       ),
@@ -211,7 +212,7 @@ class MotivationBanner extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: done ? color.withValues(alpha: 0.12) : Colors.white.withValues(alpha: 0.7),
+        color: done ? color.withValues(alpha: 0.12) : AppColors.card.withValues(alpha: 0.7),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: done ? color.withValues(alpha: 0.5) : AppColors.line),
       ),

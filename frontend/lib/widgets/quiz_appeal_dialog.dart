@@ -66,6 +66,7 @@ class _AppealDialogState extends State<_AppealDialog> {
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     return AlertDialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.hero)),
       titlePadding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
@@ -75,7 +76,7 @@ class _AppealDialogState extends State<_AppealDialog> {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min,
             children: [
               Text(widget.title,
-                  style: const TextStyle(fontSize: 12.5, color: AppColors.ink400)),
+                  style: TextStyle(fontSize: 12.5, color: AppColors.ink400)),
               if (widget.stem.trim().isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 6),
@@ -92,7 +93,7 @@ class _AppealDialogState extends State<_AppealDialog> {
                   color: AppColors.goldSoft,
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: const Text(
+                child: Text(
                   '申诉只做一件事：把这道题、你的作答和下面这段说明记录在本机，'
                   '方便你事后对照。它不会自动改分，本机也没有人工复核台。'
                   '如果你觉得答案或解析有误，先在卡片下方点「溯源 原文段落」核对原句。',
@@ -113,11 +114,11 @@ class _AppealDialogState extends State<_AppealDialog> {
                   fillColor: AppColors.surface,
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(color: AppColors.line),
+                    borderSide: BorderSide(color: AppColors.line),
                   ),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(color: AppColors.line),
+                    borderSide: BorderSide(color: AppColors.line),
                   ),
                 ),
                 onChanged: (_) {
@@ -128,7 +129,7 @@ class _AppealDialogState extends State<_AppealDialog> {
                 Padding(
                   padding: const EdgeInsets.only(top: 6),
                   child: Text(_error!,
-                      style: const TextStyle(fontSize: 12, color: AppColors.danger)),
+                      style: TextStyle(fontSize: 12, color: AppColors.danger)),
                 ),
             ]),
       ),

@@ -1,5 +1,6 @@
 // 掌握度徽章（五级统一色阶，T033）— 带小圆点与柔和底色的胶囊
 import 'package:flutter/material.dart';
+import '../theme/app_theme.dart';
 
 class MasteryStyle {
   final String label;
@@ -9,16 +10,16 @@ class MasteryStyle {
   static MasteryStyle of(String level) {
     switch (level) {
       case 'mastered':
-        return const MasteryStyle('贯通', Color(0xFF16A34A));
+        return MasteryStyle('贯通', AppColors.success);
       case 'proficient':
-        return const MasteryStyle('精通', Color(0xFFD4A017));
+        return MasteryStyle('精通', AppColors.gold);
       case 'familiar':
-        return const MasteryStyle('熟悉', Color(0xFFD97706));
+        return MasteryStyle('熟悉', AppColors.warning);
       case 'beginner':
-        return const MasteryStyle('初学', Color(0xFFEA580C));
+        return MasteryStyle('初学', AppColors.orange);
       case 'unseen':
       default:
-        return const MasteryStyle('未接触', Color(0xFF94A3B8));
+        return MasteryStyle('未接触', AppColors.ink400);
     }
   }
 }
@@ -32,6 +33,7 @@ class MasteryBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     final s = MasteryStyle.of(level);
     return Container(
       padding: EdgeInsets.symmetric(horizontal: dense ? 7 : 9, vertical: dense ? 3 : 4),

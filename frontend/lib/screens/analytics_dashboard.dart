@@ -32,12 +32,12 @@ const _levelLabels = {
   'mastered': '贯通',
 };
 
-const _levelColors = {
-  'unseen': Color(0xFF94A3B8),
-  'beginner': Color(0xFFEA580C),
-  'familiar': Color(0xFFD97706),
-  'proficient': Color(0xFFD4A017),
-  'mastered': Color(0xFF16A34A),
+Map<String, Color> get _levelColors => {
+  'unseen': AppColors.ink400,
+  'beginner': AppColors.orange,
+  'familiar': AppColors.warning,
+  'proficient': AppColors.gold,
+  'mastered': AppColors.success,
 };
 
 const _errLabels = {
@@ -129,6 +129,7 @@ class _AnalyticsDashboardScreenState extends State<AnalyticsDashboardScreen> {
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: Column(
@@ -216,13 +217,13 @@ class _AnalyticsDashboardScreenState extends State<AnalyticsDashboardScreen> {
                   SizedBox(
                     width: 24,
                     child: Text('$cnt', textAlign: TextAlign.right,
-                        style: const TextStyle(fontSize: 12, color: AppColors.ink500, fontWeight: FontWeight.w600)),
+                        style: TextStyle(fontSize: 12, color: AppColors.ink500, fontWeight: FontWeight.w600)),
                   ),
                 ]),
               );
             }),
             const SizedBox(height: 8),
-            const Text('五级按掌握度得分划分：未学 / 入门 / 熟悉 / 熟练 / 精通；'
+            Text('五级按掌握度得分划分：未学 / 入门 / 熟悉 / 熟练 / 精通；'
                 '得分由准确性、难度、稳定性、对话参与、费曼表达五项加权合成。',
                 style: TextStyle(fontSize: 11, height: 1.5, color: AppColors.ink400)),
           ]),
@@ -238,7 +239,7 @@ class _AnalyticsDashboardScreenState extends State<AnalyticsDashboardScreen> {
             _kv('累计作答', '${d['total_attempts'] ?? 0} 题'),
             _kv('平均得分', d['avg_score'] == null ? '—' : '${((d['avg_score'] as num) * 100).toStringAsFixed(0)}%'),
             const SizedBox(height: 8),
-            const Text('保持率按记忆半衰期衰减估算：距上次复习越久越低，到期积压会拉低健康度。',
+            Text('保持率按记忆半衰期衰减估算：距上次复习越久越低，到期积压会拉低健康度。',
                 style: TextStyle(fontSize: 11, height: 1.5, color: AppColors.ink400)),
           ]),
         ),
@@ -248,7 +249,7 @@ class _AnalyticsDashboardScreenState extends State<AnalyticsDashboardScreen> {
         AnimatedEntrance(
           delayMs: 180,
           child: _sectionCard('错因分布', errs.isEmpty
-              ? [const Text('暂无明显错误，继续保持', style: TextStyle(fontSize: 12, color: AppColors.ink500))]
+              ? [Text('暂无明显错误，继续保持', style: TextStyle(fontSize: 12, color: AppColors.ink500))]
               : errs.entries.map((e) {
                   final label = _errName(e.key);
                   return _kv(label, '${e.value} 次');
@@ -276,7 +277,7 @@ class _AnalyticsDashboardScreenState extends State<AnalyticsDashboardScreen> {
               );
             }),
             const SizedBox(height: 8),
-            const Text('维度得分 = 该维度已评估知识点的掌握度均值（未评估节点不记 0 分）。',
+            Text('维度得分 = 该维度已评估知识点的掌握度均值（未评估节点不记 0 分）。',
                 style: TextStyle(fontSize: 11, height: 1.5, color: AppColors.ink400)),
             const SizedBox(height: 12),
             // D239：短板看完不给「怎么补」的落点，等于只诊断不开方。
@@ -342,7 +343,7 @@ class _AnalyticsDashboardScreenState extends State<AnalyticsDashboardScreen> {
   Widget _categoryCard() {
     if (_categories.isEmpty) return const SizedBox.shrink();
     return _sectionCard('分类掌握', [
-      const Text(
+      Text(
         '把能对上概念的知识点按 6 个分类摊开：绿=已掌握，橙=在学，灰=还没开始。'
         '掌握度照旧记在知识点上，这里只做归并，不改分数。',
         style: TextStyle(fontSize: 12, height: 1.6, color: AppColors.ink500),
@@ -375,7 +376,7 @@ class _AnalyticsDashboardScreenState extends State<AnalyticsDashboardScreen> {
                     '${c['category'] ?? ''}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 12, color: AppColors.ink700),
+                    style: TextStyle(fontSize: 12, color: AppColors.ink700),
                   ),
                 ),
                 Expanded(
@@ -384,25 +385,25 @@ class _AnalyticsDashboardScreenState extends State<AnalyticsDashboardScreen> {
                     child: SizedBox(
                       height: 9,
                       child: n == 0
-                          ? const ColoredBox(color: AppColors.line)
+                          ? ColoredBox(color: AppColors.line)
                           : Row(
                               children: [
                                 if (m > 0)
                                   Expanded(
                                     flex: m,
-                                    child: const ColoredBox(
+                                    child: ColoredBox(
                                         color: AppColors.success),
                                   ),
                                 if (l > 0)
                                   Expanded(
                                     flex: l,
-                                    child: const ColoredBox(
+                                    child: ColoredBox(
                                         color: AppColors.warning),
                                   ),
                                 if (u > 0)
                                   Expanded(
                                     flex: u,
-                                    child: const ColoredBox(
+                                    child: ColoredBox(
                                         color: AppColors.ink400),
                                   ),
                               ],
@@ -418,7 +419,7 @@ class _AnalyticsDashboardScreenState extends State<AnalyticsDashboardScreen> {
                     textAlign: TextAlign.right,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
                         color: AppColors.ink500),
@@ -433,7 +434,7 @@ class _AnalyticsDashboardScreenState extends State<AnalyticsDashboardScreen> {
       Text(
         '知识点总数 $_catNodesTotal 条，其中 $_catClassified 条能对上概念并计入'
         '（同一条对上多个概念时只算一次）；其余 $_catUnmapped 条暂无对应概念。',
-        style: const TextStyle(fontSize: 11, height: 1.5, color: AppColors.ink400),
+        style: TextStyle(fontSize: 11, height: 1.5, color: AppColors.ink400),
       ),
     ]);
   }
@@ -448,14 +449,14 @@ class _AnalyticsDashboardScreenState extends State<AnalyticsDashboardScreen> {
           ),
           const SizedBox(width: 4),
           Text(label,
-              style: const TextStyle(fontSize: 11, color: AppColors.ink500)),
+              style: TextStyle(fontSize: 11, color: AppColors.ink500)),
         ],
       );
 
   /// 学习年报（A4）：把这一年已经发生的事数一遍，不新增功能中心入口。
   Widget _yearReviewCard() {
     return _sectionCard('这一年', [
-      const Text(
+      Text(
         '把这段时间的学习摊开看：学了多少天、最长连续多少天、做了多少题、'
         '写下多少笔记、掌握到哪一步。数字全部来自本机记录，不做估算。',
         style: TextStyle(fontSize: 12, height: 1.6, color: AppColors.ink500),
@@ -480,7 +481,7 @@ class _AnalyticsDashboardScreenState extends State<AnalyticsDashboardScreen> {
   /// 数据管理：本机数据清除入口（使用说明里承诺的「应用内可重置进度」）。
   Widget _dataManageCard() {
     return _sectionCard('数据管理', [
-      const Text(
+      Text(
         '学习进度、作答记录、掌握度、复习计划与学情信号都存于本机。'
         '如需清空重来，可重置学习进度（阅读笔记与原文标注不受影响，'
         '学习路线、字号与朗读设置、大模型 API 配置也会保留；操作不可恢复）。',
@@ -575,16 +576,16 @@ class _AnalyticsDashboardScreenState extends State<AnalyticsDashboardScreen> {
     return _sectionCard('复习参数自校准（FSRS）', [
       if (!available)
         Text('${fit['message'] ?? '样本不足，继续积累复习记录'}',
-            style: const TextStyle(fontSize: 12, color: AppColors.ink500))
+            style: TextStyle(fontSize: 12, color: AppColors.ink500))
       else ...[
         _kv('复习成功率', '${((fit['succ_rate'] ?? 0) * 100).toStringAsFixed(0)}%'),
         _kv('当前增益系数', '${cur['gain']}'),
         _kv('建议增益系数', '${sug['gain']}'),
         const SizedBox(height: 4),
-        Text('${fit['note'] ?? ''}', style: const TextStyle(fontSize: 12, color: AppColors.ink700)),
+        Text('${fit['note'] ?? ''}', style: TextStyle(fontSize: 12, color: AppColors.ink700)),
       ],
       const SizedBox(height: 4),
-      const Text('说明：基于你的真实复习日志估计记忆增益，仅给建议不自动改配置。',
+      Text('说明：基于你的真实复习日志估计记忆增益，仅给建议不自动改配置。',
           style: TextStyle(fontSize: 10, color: AppColors.ink400)),
     ]);
   }
@@ -602,7 +603,7 @@ class _AnalyticsDashboardScreenState extends State<AnalyticsDashboardScreen> {
                 : AppColors.danger;
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.card,
         borderRadius: BorderRadius.circular(AppRadius.card),
         border: Border.all(color: AppColors.line),
         boxShadow: AppShadows.soft,
@@ -628,13 +629,13 @@ class _AnalyticsDashboardScreenState extends State<AnalyticsDashboardScreen> {
             const Text('学习健康度', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
             const SizedBox(height: 4),
             Text('已评估 ${d['assessed_nodes'] ?? 0}/${d['total_nodes'] ?? 0} 个知识点 · 连续学习 ${d['streak_days'] ?? 0} 天',
-                style: const TextStyle(fontSize: 12, color: AppColors.ink700)),
+                style: TextStyle(fontSize: 12, color: AppColors.ink700)),
             const SizedBox(height: 4),
             Text(
                 hasData
                     ? '掌握面 40% · 长期保持 25% · 元认知校准 15% · 近期正确 20%（无数据的维度不计入，权重按剩余维度归一）'
                     : '还没有作答记录：先做一次章节测试，健康度就会开始计算（无数据的维度不计分）',
-                style: const TextStyle(fontSize: 11, color: AppColors.ink400, height: 1.4)),
+                style: TextStyle(fontSize: 11, color: AppColors.ink400, height: 1.4)),
           ]),
         ),
       ]),
@@ -675,7 +676,7 @@ class _AnalyticsDashboardScreenState extends State<AnalyticsDashboardScreen> {
   Widget _sectionCard(String title, List<Widget> children, {Widget? trailing}) {
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.card,
         borderRadius: BorderRadius.circular(AppRadius.card),
         border: Border.all(color: AppColors.line),
         boxShadow: AppShadows.soft,
@@ -706,7 +707,7 @@ class _AnalyticsDashboardScreenState extends State<AnalyticsDashboardScreen> {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(children: [
-        Text(k, style: const TextStyle(fontSize: 13, color: AppColors.ink500)),
+        Text(k, style: TextStyle(fontSize: 13, color: AppColors.ink500)),
         const Spacer(),
         Text(v, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
       ]),

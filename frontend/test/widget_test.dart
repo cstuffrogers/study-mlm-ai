@@ -28,8 +28,9 @@ void main() {
     expect(find.text('会话'), findsNothing);
     expect(find.byTooltip('引导'), findsOneWidget);
     expect(find.byTooltip('功能中心'), findsOneWidget);
-    expect(find.byTooltip('LLM 大模型 API 配置'), findsOneWidget);
-    expect(find.byTooltip('学习分析'), findsOneWidget);
+    expect(find.byTooltip('日/夜模式'), findsOneWidget);
+    expect(find.byTooltip('LLM 大模型 API 配置'), findsNothing);
+    expect(find.byTooltip('学习分析'), findsNothing);
     // 首页自身即选路线页 → 不再有「学习路线」自指按钮
     expect(find.byTooltip('学习路线'), findsNothing);
     // 首页无 FAB

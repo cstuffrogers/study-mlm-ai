@@ -167,7 +167,7 @@ class _ImportedBooksScreenState extends State<ImportedBooksScreen> {
           TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('取消')),
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('删除', style: TextStyle(color: AppColors.danger)),
+            child: Text('删除', style: TextStyle(color: AppColors.danger)),
           ),
         ],
       ),
@@ -195,7 +195,7 @@ class _ImportedBooksScreenState extends State<ImportedBooksScreen> {
       builder: (ctx) => SizedBox(
         height: MediaQuery.of(ctx).size.height * 0.72,
         child: Material(
-          color: Colors.white,
+          color: AppColors.card,
           clipBehavior: Clip.antiAlias,
           borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
           child: SafeArea(
@@ -205,13 +205,13 @@ class _ImportedBooksScreenState extends State<ImportedBooksScreen> {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(18, 16, 18, 4),
                   child: Text('《${book.title}》目录',
-                      style: const TextStyle(
+                      style: TextStyle(
                           fontSize: 15, fontWeight: FontWeight.w800, color: AppColors.ink700)),
                 ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(18, 0, 18, 8),
                   child: Text('共 ${chapters.length} 章 · 点一章直接跳到那里',
-                      style: const TextStyle(fontSize: 11.5, color: AppColors.ink400)),
+                      style: TextStyle(fontSize: 11.5, color: AppColors.ink400)),
                 ),
                 const Divider(height: 1),
                 Expanded(
@@ -224,10 +224,10 @@ class _ImportedBooksScreenState extends State<ImportedBooksScreen> {
                         chapters[i].title.isEmpty ? '第 ${i + 1} 章' : chapters[i].title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 14, color: AppColors.ink700),
+                        style: TextStyle(fontSize: 14, color: AppColors.ink700),
                       ),
                       subtitle: Text('${BookToc.paragraphs(chapters[i].text).length} 段',
-                          style: const TextStyle(fontSize: 11, color: AppColors.ink400)),
+                          style: TextStyle(fontSize: 11, color: AppColors.ink400)),
                       onTap: () {
                         Navigator.of(ctx).pop();
                         _open(book, focusChunkId: '${book.work}:$i-0');
@@ -258,6 +258,7 @@ class _ImportedBooksScreenState extends State<ImportedBooksScreen> {
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     return Scaffold(
       backgroundColor: AppColors.surface,
       appBar: AppBar(
@@ -278,7 +279,7 @@ class _ImportedBooksScreenState extends State<ImportedBooksScreen> {
                   ? Center(
                       child: Column(mainAxisSize: MainAxisSize.min, children: [
                       Text('读不出本机的书籍清单：$_error',
-                          style: const TextStyle(color: AppColors.ink500)),
+                          style: TextStyle(color: AppColors.ink500)),
                       const SizedBox(height: 10),
                       OutlinedButton(onPressed: _load, child: const Text('重试')),
                     ]))
@@ -297,7 +298,7 @@ class _ImportedBooksScreenState extends State<ImportedBooksScreen> {
                                 prefixIcon: const Icon(Icons.search_rounded, size: 20),
                                 isDense: true,
                                 filled: true,
-                                fillColor: Colors.white,
+                                fillColor: AppColors.card,
                                 border: OutlineInputBorder(
                                   borderRadius: BorderRadius.circular(12),
                                   borderSide: BorderSide.none,
@@ -330,10 +331,10 @@ class _ImportedBooksScreenState extends State<ImportedBooksScreen> {
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 20),
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: AppColors.card,
                       borderRadius: BorderRadius.circular(16),
                     ),
-                    child: const Column(mainAxisSize: MainAxisSize.min, children: [
+                    child: Column(mainAxisSize: MainAxisSize.min, children: [
                       SizedBox(
                           width: 26,
                           height: 26,
@@ -360,7 +361,7 @@ class _ImportedBooksScreenState extends State<ImportedBooksScreen> {
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(16),
         gradient: LinearGradient(
-          colors: [AppColors.brand.withValues(alpha: 0.08), Colors.white],
+          colors: [AppColors.brand.withValues(alpha: 0.08), AppColors.card],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
@@ -369,10 +370,10 @@ class _ImportedBooksScreenState extends State<ImportedBooksScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('把自己手里的书带进来读',
+          Text('把自己手里的书带进来读',
               style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppColors.ink900)),
           const SizedBox(height: 6),
-          const Text('支持 .txt .html .epub .docx .pdf .mobi。导入后能翻页、做笔记、收藏、划线、提问，'
+          Text('支持 .txt .html .epub .docx .pdf .mobi。导入后能翻页、做笔记、收藏、划线、提问，'
               '和内置原著一样的读法（没有「学习路线」，那是内置原著才有的）。',
               style: TextStyle(fontSize: 12, height: 1.6, color: AppColors.ink500)),
           const SizedBox(height: 10),
@@ -382,7 +383,7 @@ class _ImportedBooksScreenState extends State<ImportedBooksScreen> {
             label: const Text('从本机选一本书'),
           ),
           const SizedBox(height: 8),
-          const Text('提示：PDF 只能导入能直接复制文字的那种；扫描版、加了密的 PDF 复制不出文字，'
+          Text('提示：PDF 只能导入能直接复制文字的那种；扫描版、加了密的 PDF 复制不出文字，'
               '这里会明确告诉你，不会导成一本空书。',
               style: TextStyle(fontSize: 11, height: 1.5, color: AppColors.ink400)),
         ],
@@ -396,7 +397,7 @@ class _ImportedBooksScreenState extends State<ImportedBooksScreen> {
       child: Column(children: [
         Icon(Icons.auto_stories_outlined, size: 44, color: AppColors.ink400),
         const SizedBox(height: 10),
-        const Text('还没有导入过书',
+        Text('还没有导入过书',
             style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.ink500)),
         const SizedBox(height: 6),
         Text('点上面的「从本机选一本书」开始',
@@ -415,7 +416,7 @@ class _ImportedBooksScreenState extends State<ImportedBooksScreen> {
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.card,
         borderRadius: BorderRadius.circular(14),
         boxShadow: [
           BoxShadow(
@@ -456,13 +457,13 @@ class _ImportedBooksScreenState extends State<ImportedBooksScreen> {
                   Text(book.title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                           fontSize: 14.5, fontWeight: FontWeight.w700, color: AppColors.ink900)),
                   const SizedBox(height: 4),
                   Text(meta,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 11.5, color: AppColors.ink400)),
+                      style: TextStyle(fontSize: 11.5, color: AppColors.ink400)),
                   const SizedBox(height: 2),
                   Text('来自 ${book.fileName}',
                       maxLines: 1,
@@ -473,7 +474,7 @@ class _ImportedBooksScreenState extends State<ImportedBooksScreen> {
             ),
             PopupMenuButton<String>(
               tooltip: '更多',
-              icon: const Icon(Icons.more_vert_rounded, size: 20, color: AppColors.ink400),
+              icon: Icon(Icons.more_vert_rounded, size: 20, color: AppColors.ink400),
               onSelected: (v) {
                 switch (v) {
                   case 'toc':
@@ -525,7 +526,9 @@ class _RenameDialogState extends State<_RenameDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
+  Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
+    return AlertDialog(
         title: const Text('修改书籍信息'),
         content: Column(mainAxisSize: MainAxisSize.min, children: [
           TextField(
@@ -553,4 +556,5 @@ class _RenameDialogState extends State<_RenameDialog> {
               child: const Text('保存')),
         ],
       );
+  }
 }

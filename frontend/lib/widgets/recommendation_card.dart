@@ -45,16 +45,17 @@ class RecommendationCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     return Container(
       padding: EdgeInsets.all(compact ? 14 : 16),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFFFDF1EF), Color(0xFFFBF1DA)],
+        gradient: LinearGradient(
+          colors: [AppColors.warmSoft, AppColors.goldSoft],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
         borderRadius: BorderRadius.circular(AppRadius.card),
-        border: Border.all(color: const Color(0xFFF3C9C6)),
+        border: Border.all(color: AppColors.dangerLine),
         boxShadow: [
           BoxShadow(
             color: AppColors.brand.withValues(alpha: 0.10),
@@ -86,13 +87,13 @@ class RecommendationCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(children: [
-                  const Icon(Icons.auto_awesome, size: 12, color: AppColors.brand),
+                  Icon(Icons.auto_awesome, size: 12, color: AppColors.brand),
                   const SizedBox(width: 4),
                   Flexible(
                     child: Text('今日推荐 · $_tag',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                             fontSize: 12,
                             color: AppColors.brand,
                             fontWeight: FontWeight.w700)),
@@ -100,7 +101,7 @@ class RecommendationCard extends StatelessWidget {
                 ]),
                 const SizedBox(height: 4),
                 Text(rec.reason,
-                    style: const TextStyle(fontSize: 14, color: AppColors.ink900, height: 1.4)),
+                    style: TextStyle(fontSize: 14, color: AppColors.ink900, height: 1.4)),
               ],
             ),
           ),

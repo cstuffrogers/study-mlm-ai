@@ -4,8 +4,11 @@
 // 首屏信息过载；现在首页只负责「选哪条路线」，章节与「深入学习 / 查看原文」
 // 交给路线地图页（screens/route_map.dart），动线变成 选路线 → 看章节 → 进章节。
 //
-// 头部入口（四个，等等）：功能中心 / LLM 大模型 API 配置 / 学习分析 / 使用说明。
+// 头部入口：我的勋章 / 功能中心 / 日·夜模式 / 导入书籍 / 使用说明。
+// 大模型 API 配置与学习分析已从首页移到「功能中心」，首页只留常用入口；
 // 「学习路线」按钮已去掉——首页本身就是选路线页，留着是自指跳转。
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -23,9 +26,7 @@ import '../widgets/brand_title.dart';
 import '../widgets/guide_dialog.dart';
 import '../widgets/route_cards.dart';
 import '../widgets/sync_notice.dart';
-import 'analytics_dashboard.dart';
 import 'data_backup_screen.dart';
-import 'llm_config_screen.dart';
 import 'review_screen.dart';
 import 'tools_screen.dart';
 import 'badge_screen.dart';
@@ -64,6 +65,9 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
+    // 独立挂载本页（测试/局部预览）时也把全局模式偏好读进来。
+    unawaited(AppThemeMode.instance.load());
+    AppThemeMode.instance.addListener(_onThemeModeChanged);
     _loadUnseenBadges();
     _loadLastBackupTs();
     _loadToday();
@@ -71,6 +75,16 @@ class _HomeScreenState extends State<HomeScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context.read<SyncController>().flush();
     });
+  }
+
+  void _onThemeModeChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    AppThemeMode.instance.removeListener(_onThemeModeChanged);
+    super.dispose();
   }
 
   /// 读上次备份时间：决定首页要不要弹「该备份了」提醒。
@@ -160,7 +174,9 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     final sync = context.watch<SyncController>();
+    final dark = AppThemeMode.instance.isDark;
     return Scaffold(
       body: SafeArea(
         child: Column(
@@ -216,15 +232,11 @@ class _HomeScreenState extends State<HomeScreen> {
                           onTap: () => _push(const ToolsScreen()),
                         ),
                         _HeaderAction(
-                          tooltip: 'LLM 大模型 API 配置',
-                          icon: Icons.smart_toy_outlined,
-                          onTap: () => _push(const LlmConfigScreen()),
-                        ),
-                        _HeaderAction(
-                          tooltip: '学习分析',
-                          icon: Icons.insights_rounded,
-                          onTap: () =>
-                              _push(const AnalyticsDashboardScreen(routeId: 'route_A')),
+                          tooltip: '日/夜模式',
+                          icon: dark
+                              ? Icons.light_mode_rounded
+                              : Icons.dark_mode_rounded,
+                          onTap: () => AppThemeMode.instance.toggle(),
                         ),
                         _HeaderAction(
                           tooltip: '导入书籍',
@@ -300,6 +312,7 @@ class _TodayBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     return Material(
       color: AppColors.brandSoft,
       child: InkWell(
@@ -308,25 +321,25 @@ class _TodayBar extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(12, 6, 4, 6),
           child: Row(
             children: [
-              const Icon(Icons.today_outlined, size: 16, color: AppColors.brand),
+              Icon(Icons.today_outlined, size: 16, color: AppColors.brand),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   '今日 · $_summary',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 12, color: AppColors.ink700),
+                  style: TextStyle(fontSize: 12, color: AppColors.ink700),
                 ),
               ),
-              const Text('去看看',
+              Text('去看看',
                   style: TextStyle(fontSize: 12, color: AppColors.brand)),
-              const Icon(Icons.chevron_right_rounded,
+              Icon(Icons.chevron_right_rounded,
                   size: 16, color: AppColors.brand),
               if (onMute != null)
                 IconButton(
                   tooltip: '今天不再提醒',
                   visualDensity: VisualDensity.compact,
-                  icon: const Icon(Icons.close, size: 15, color: AppColors.ink400),
+                  icon: Icon(Icons.close, size: 15, color: AppColors.ink400),
                   onPressed: onMute,
                 ),
             ],
@@ -353,6 +366,7 @@ class _HeaderAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     return Padding(
       padding: const EdgeInsets.only(left: 2),
       child: Tooltip(
@@ -415,7 +429,8 @@ class _BackupReminderBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = const Color(0xFFB45309);
+    AppThemeMode.watch(context);
+    final color = AppColors.warning;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       color: color.withValues(alpha: 0.1),

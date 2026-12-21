@@ -48,6 +48,7 @@ class _ImitationScreenState extends State<ImitationScreen> {
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     return Scaffold(
       appBar: AppBar(title: const Text('学着怎么说')),
       body: AuroraBackground(
@@ -72,7 +73,7 @@ class _ImitationScreenState extends State<ImitationScreen> {
 
   Widget _empty() => ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
-        children: const [
+        children: [
           Text(
             '本机数据待更新：这一页要用到「真实句式」资产，当前版本里没读到。',
             style: TextStyle(fontSize: 12.5, height: 1.7, color: AppColors.ink500),
@@ -91,13 +92,13 @@ class _ImitationScreenState extends State<ImitationScreen> {
         border: Border.all(color: AppColors.brand.withValues(alpha: 0.18)),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('照着真句子练骨架',
+        Text('照着真句子练骨架',
             style: TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.w700,
                 color: AppColors.ink900)),
         const SizedBox(height: 6),
-        const Text(
+        Text(
           '每一条都先给你一句原著里的原话，再拆出它的骨架，然后请你用同一个骨架'
           '写一句自己的话。这是结构练习：不评思想深度，也不给你打分。',
           style: TextStyle(fontSize: 12, height: 1.6, color: AppColors.ink700),
@@ -105,7 +106,7 @@ class _ImitationScreenState extends State<ImitationScreen> {
         if (done > 0) ...[
           const SizedBox(height: 8),
           Text('已写 $done 句，其中 $aligned 句三项都对',
-              style: const TextStyle(fontSize: 11.5, color: AppColors.ink500)),
+              style: TextStyle(fontSize: 11.5, color: AppColors.ink500)),
         ],
       ]),
     );
@@ -125,35 +126,35 @@ class _ImitationScreenState extends State<ImitationScreen> {
         Row(children: [
           Expanded(
             child: Text('${p['name'] ?? ''}',
-                style: const TextStyle(
+                style: TextStyle(
                     fontSize: 14.5,
                     fontWeight: FontWeight.w700,
                     color: AppColors.ink900)),
           ),
           if (n > 0)
             Text('写过 $n 句',
-                style: const TextStyle(fontSize: 11, color: AppColors.ink400)),
+                style: TextStyle(fontSize: 11, color: AppColors.ink400)),
         ]),
         const SizedBox(height: 4),
         Text('${p['tip'] ?? ''}',
-            style: const TextStyle(
+            style: TextStyle(
                 fontSize: 11.5, height: 1.5, color: AppColors.ink500)),
         const SizedBox(height: 10),
         Container(
           width: double.infinity,
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
-            color: const Color(0xFFFBF7F5),
+            color: AppColors.surface,
             borderRadius: BorderRadius.circular(AppRadius.chip),
           ),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text('「${p['example'] ?? ''}」',
-                style: const TextStyle(
+                style: TextStyle(
                     fontSize: 12.5, height: 1.75, color: AppColors.ink700)),
             const SizedBox(height: 4),
             Text(
               '${p['work'] ?? ''}${'${p['section'] ?? ''}'.isEmpty ? '' : ' · ${p['section']}'}',
-              style: const TextStyle(fontSize: 10.5, color: AppColors.ink400),
+              style: TextStyle(fontSize: 10.5, color: AppColors.ink400),
             ),
           ]),
         ),
@@ -166,7 +167,7 @@ class _ImitationScreenState extends State<ImitationScreen> {
               borderRadius: BorderRadius.circular(6),
             ),
             child: Text(skeleton.join('……'),
-                style: const TextStyle(
+                style: TextStyle(
                     fontSize: 11.5,
                     fontWeight: FontWeight.w600,
                     color: AppColors.brand)),
@@ -258,6 +259,7 @@ class _ImitationPracticeScreenState extends State<ImitationPracticeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     final p = _pattern;
     return Scaffold(
       appBar: AppBar(title: Text('${p?['name'] ?? '学着怎么说'}')),
@@ -321,18 +323,18 @@ class _ImitationPracticeScreenState extends State<ImitationPracticeScreen> {
         border: Border.all(color: AppColors.line),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('原著原话',
+        Text('原著原话',
             style: TextStyle(fontSize: 11, color: AppColors.ink400)),
         const SizedBox(height: 6),
         Text('「${p['example'] ?? ''}」',
-            style: const TextStyle(
+            style: TextStyle(
                 fontSize: 13.5, height: 1.8, color: AppColors.ink900)),
         const SizedBox(height: 6),
         Row(children: [
           Expanded(
             child: Text(
               '${p['work'] ?? ''}${'${p['section'] ?? ''}'.isEmpty ? '' : ' · ${p['section']}'}',
-              style: const TextStyle(fontSize: 10.5, color: AppColors.ink400),
+              style: TextStyle(fontSize: 10.5, color: AppColors.ink400),
             ),
           ),
           TextButton(
@@ -353,7 +355,7 @@ class _ImitationPracticeScreenState extends State<ImitationPracticeScreen> {
             borderRadius: BorderRadius.circular(6),
           ),
           child: Text('骨架：${skeleton.join('……')}',
-              style: const TextStyle(
+              style: TextStyle(
                   fontSize: 11.5,
                   fontWeight: FontWeight.w600,
                   color: AppColors.brand)),
@@ -370,7 +372,7 @@ class _ImitationPracticeScreenState extends State<ImitationPracticeScreen> {
           borderRadius: BorderRadius.circular(AppRadius.card),
         ),
         child: Text('${p['task'] ?? ''}',
-            style: const TextStyle(
+            style: TextStyle(
                 fontSize: 12.5, height: 1.7, color: AppColors.ink700)),
       );
 
@@ -389,7 +391,7 @@ class _ImitationPracticeScreenState extends State<ImitationPracticeScreen> {
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text('结构对齐 $passed / ${checks.length}',
-            style: const TextStyle(
+            style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w700,
                 color: AppColors.ink900)),
@@ -409,7 +411,7 @@ class _ImitationPracticeScreenState extends State<ImitationPracticeScreen> {
               Expanded(
                 child: RichText(
                   text: TextSpan(
-                    style: const TextStyle(
+                    style: TextStyle(
                         fontSize: 12, height: 1.5, color: AppColors.ink700),
                     children: [
                       TextSpan(
@@ -423,7 +425,7 @@ class _ImitationPracticeScreenState extends State<ImitationPracticeScreen> {
             ]),
           ),
         const SizedBox(height: 6),
-        const Text('这是结构练习，不评你的思想深度；写顺了就换个句式再练。',
+        Text('这是结构练习，不评你的思想深度；写顺了就换个句式再练。',
             style: TextStyle(fontSize: 11, height: 1.6, color: AppColors.ink400)),
       ]),
     );
@@ -439,7 +441,7 @@ class _ImitationPracticeScreenState extends State<ImitationPracticeScreen> {
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('这一条写过 ${_history.length} 句',
-              style: const TextStyle(
+              style: TextStyle(
                   fontSize: 13, fontWeight: FontWeight.w600,
                   color: AppColors.ink900)),
           const SizedBox(height: 8),
@@ -448,7 +450,7 @@ class _ImitationPracticeScreenState extends State<ImitationPracticeScreen> {
               padding: const EdgeInsets.only(bottom: 8),
               child: Text(
                 '· ${h['text'] ?? ''}',
-                style: const TextStyle(
+                style: TextStyle(
                     fontSize: 12, height: 1.6, color: AppColors.ink500),
               ),
             ),

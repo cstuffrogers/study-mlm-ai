@@ -110,6 +110,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     return Scaffold(
       appBar: AppBar(
         title: const Text('今日'),
@@ -181,13 +182,13 @@ class _ReviewScreenState extends State<ReviewScreen> {
         children: [
           Row(
             children: [
-              const Icon(Icons.event_available_rounded,
+              Icon(Icons.event_available_rounded,
                   size: 18, color: AppColors.brand),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   n == 0 ? '今天没有到期的复习' : '待复习 $n 个知识点',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w600,
                     color: AppColors.ink900,
@@ -196,7 +197,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
               ),
               if (n > 0)
                 Text('约 $minutes 分钟',
-                    style: const TextStyle(
+                    style: TextStyle(
                         fontSize: 12, color: AppColors.ink500)),
             ],
           ),
@@ -205,14 +206,14 @@ class _ReviewScreenState extends State<ReviewScreen> {
             n == 0
                 ? '按记忆曲线排的队已经清空了。去学新内容，或看看学情分析。'
                 : '顺序按「忘得最快」排在前面。凭印象自评就行，不用翻原文。',
-            style: const TextStyle(
+            style: TextStyle(
                 fontSize: 12, height: 1.5, color: AppColors.ink700),
           ),
           if (facts.isNotEmpty) ...[
             const SizedBox(height: 8),
             Text(
               facts.join(' · '),
-              style: const TextStyle(
+              style: TextStyle(
                   fontSize: 12, height: 1.5, color: AppColors.ink500),
             ),
           ],
@@ -235,13 +236,13 @@ class _ReviewScreenState extends State<ReviewScreen> {
         children: [
           Row(
             children: [
-              const Icon(Icons.casino_outlined,
+              Icon(Icons.casino_outlined,
                   size: 18, color: AppColors.brandDeep),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   '这句在哪本书里',
-                  style: const TextStyle(
+                  style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w600,
                       color: AppColors.ink900),
@@ -250,7 +251,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
             ],
           ),
           const SizedBox(height: 6),
-          const Text(
+          Text(
             '十句原著原话，猜它出自哪部著作。答完能点进去读那一段，不排名、不上传。',
             style: TextStyle(fontSize: 12, height: 1.5, color: AppColors.ink500),
           ),
@@ -281,13 +282,13 @@ class _ReviewScreenState extends State<ReviewScreen> {
         children: [
           Row(
             children: [
-              const Icon(Icons.replay_circle_filled_outlined,
+              Icon(Icons.replay_circle_filled_outlined,
                   size: 18, color: AppColors.info),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   '错题重练 $_retryCount 道',
-                  style: const TextStyle(
+                  style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w600,
                       color: AppColors.ink900),
@@ -296,7 +297,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
             ],
           ),
           const SizedBox(height: 6),
-          const Text(
+          Text(
             '这些是你在错题本里挂到今天的题。重练在错题本里按章开始，'
             '不混进上面的复习队列。',
             style: TextStyle(
@@ -335,14 +336,14 @@ class _ReviewScreenState extends State<ReviewScreen> {
         children: [
           Row(
             children: [
-              const Icon(Icons.event_available, size: 18, color: AppColors.success),
+              Icon(Icons.event_available, size: 18, color: AppColors.success),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   title.isEmpty ? '计划待打卡' : '计划待打卡 · $title',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w600,
                       color: AppColors.ink900),
@@ -353,7 +354,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
           const SizedBox(height: 6),
           Text(
             streak > 0 ? '已经连续 $streak 天。' : '今天还没打卡。',
-            style: const TextStyle(
+            style: TextStyle(
                 fontSize: 12, height: 1.5, color: AppColors.ink700),
           ),
           const SizedBox(height: 10),
@@ -397,7 +398,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
       ),
       child: Column(
         children: [
-          const Text(
+          Text(
             '今天没有非做不可的事',
             style: TextStyle(
                 fontSize: 15,
@@ -405,7 +406,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
                 color: AppColors.ink900),
           ),
           const SizedBox(height: 6),
-          const Text(
+          Text(
             '想再练一遍可以刷新队列；学新内容从路线图进。',
             textAlign: TextAlign.center,
             style: TextStyle(

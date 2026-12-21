@@ -83,7 +83,7 @@ class _ReviewCardState extends State<ReviewCard> {
           content: Text(text, style: const TextStyle(fontSize: 13)),
           behavior: SnackBarBehavior.floating,
           duration: const Duration(seconds: 3),
-          backgroundColor: error ? AppColors.danger : const Color(0xFFB45309),
+          backgroundColor: error ? AppColors.danger : AppColors.warning,
         ),
       );
   }
@@ -123,22 +123,23 @@ class _ReviewCardState extends State<ReviewCard> {
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     final due = _due;
     final consol = _consolidate;
     if (due.isEmpty && consol.isEmpty) return const SizedBox.shrink();
 
     return Container(
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFFFFFBEB), Color(0xFFFFF7ED)],
+        gradient: LinearGradient(
+          colors: [AppColors.warningSoft, AppColors.warningSoft],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
         borderRadius: BorderRadius.circular(AppRadius.card),
-        border: Border.all(color: const Color(0xFFFDE68A)),
+        border: Border.all(color: AppColors.warningLine),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFFD97706).withValues(alpha: 0.08),
+            color: AppColors.warning.withValues(alpha: 0.08),
             blurRadius: 16,
             offset: const Offset(0, 6),
           ),
@@ -153,31 +154,31 @@ class _ReviewCardState extends State<ReviewCard> {
                 width: 30,
                 height: 30,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFD97706).withValues(alpha: 0.15),
+                  color: AppColors.warning.withValues(alpha: 0.15),
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.refresh,
                   size: 18,
-                  color: Color(0xFFD97706),
+                  color: AppColors.warning,
                 ),
               ),
               const SizedBox(width: 8),
-              const Text(
+              Text(
                 '到期复习',
                 style: TextStyle(
                   fontWeight: FontWeight.w800,
-                  color: Color(0xFFB45309),
+                  color: AppColors.warning,
                   fontSize: 14,
                 ),
               ),
               const Spacer(),
               // 「到期」只数真到期的条目（原先把交错巩固也算进去，数字对不上）
               if (due.isNotEmpty)
-                _badge('到期 ${due.length} 项', const Color(0xFFB45309)),
+                _badge('到期 ${due.length} 项', AppColors.warning),
               if (consol.isNotEmpty) ...[
                 const SizedBox(width: 6),
-                _badge('建议巩固 ${consol.length} 项', const Color(0xFF0369A1)),
+                _badge('建议巩固 ${consol.length} 项', AppColors.infoInk),
               ],
             ],
           ),
@@ -186,9 +187,9 @@ class _ReviewCardState extends State<ReviewCard> {
             due.isNotEmpty
                 ? '到期 ${due.length} 个知识点：点「还记得 / 忘了」做一次自评，系统据此排下次复习时间。'
                 : '这些知识点已掌握，做几道跨章混合题能显著延长记忆。',
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 12,
-              color: Color(0xFF78350F),
+              color: AppColors.warning,
               height: 1.5,
             ),
           ),
@@ -208,7 +209,7 @@ class _ReviewCardState extends State<ReviewCard> {
   Widget _badge(String text, Color color) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
     decoration: BoxDecoration(
-      color: Colors.white.withValues(alpha: 0.7),
+      color: AppColors.card.withValues(alpha: 0.7),
       borderRadius: BorderRadius.circular(20),
     ),
     child: Text(
@@ -221,9 +222,9 @@ class _ReviewCardState extends State<ReviewCard> {
     padding: const EdgeInsets.only(top: 10, bottom: 2),
     child: Text(
       text,
-      style: const TextStyle(
+      style: TextStyle(
         fontSize: 11,
-        color: Color(0xFF92400E),
+        color: AppColors.warning,
         fontWeight: FontWeight.w700,
         letterSpacing: 0.2,
       ),
@@ -238,7 +239,7 @@ class _ReviewCardState extends State<ReviewCard> {
     margin: const EdgeInsets.only(top: 8),
     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
     decoration: BoxDecoration(
-      color: Colors.white.withValues(alpha: 0.72),
+      color: AppColors.card.withValues(alpha: 0.72),
       borderRadius: BorderRadius.circular(12),
     ),
     child: Row(
@@ -252,10 +253,10 @@ class _ReviewCardState extends State<ReviewCard> {
                 it.name,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
-                  color: Color(0xFF7C2D12),
+                  color: AppColors.warning,
                 ),
               ),
               const SizedBox(height: 2),
@@ -263,7 +264,7 @@ class _ReviewCardState extends State<ReviewCard> {
                 it.kind == 'interleave'
                     ? '已掌握、不到期；进本章测试做几道题巩固'
                     : '已隔 ${it.elapsedDays.toStringAsFixed(0)} 天 · 保持率 ${(it.retention * 100).toStringAsFixed(0)}%',
-                style: const TextStyle(fontSize: 11, color: Color(0xFF9A3412)),
+                style: TextStyle(fontSize: 11, color: AppColors.warning),
               ),
             ],
           ),
@@ -282,14 +283,14 @@ class _ReviewCardState extends State<ReviewCard> {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (busy)
-            const Padding(
+            Padding(
               padding: EdgeInsets.symmetric(horizontal: 10),
               child: SizedBox(
                 width: 14,
                 height: 14,
                 child: CircularProgressIndicator(
                   strokeWidth: 2,
-                  color: Color(0xFFB45309),
+                  color: AppColors.warning,
                 ),
               ),
             ),
@@ -328,21 +329,21 @@ class _ReviewCardState extends State<ReviewCard> {
       tag: Container(
         padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
         decoration: BoxDecoration(
-          color: const Color(0xFFE0F2FE),
+          color: AppColors.infoSoft,
           borderRadius: BorderRadius.circular(6),
         ),
-        child: const Text(
+        child: Text(
           '交错巩固',
           style: TextStyle(
             fontSize: 10,
-            color: Color(0xFF0369A1),
+            color: AppColors.infoInk,
             fontWeight: FontWeight.w600,
           ),
         ),
       ),
       trailing: TextButton(
         style: TextButton.styleFrom(
-          foregroundColor: const Color(0xFF0369A1),
+          foregroundColor: AppColors.infoInk,
           padding: const EdgeInsets.symmetric(horizontal: 8),
           minimumSize: Size.zero,
         ),

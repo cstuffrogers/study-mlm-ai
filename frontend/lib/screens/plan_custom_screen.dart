@@ -76,6 +76,7 @@ class _PlanCustomScreenState extends State<PlanCustomScreen> {
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     final picked = _pickedInOrder;
     final weeks = (picked.length / _perWeek).ceil();
     return Scaffold(
@@ -93,7 +94,7 @@ class _PlanCustomScreenState extends State<PlanCustomScreen> {
                       const SizedBox(height: 10),
                       for (final g in _groups) _workGroup(g),
                       const SizedBox(height: 4),
-                      const Text(
+                      Text(
                         '生成的计划按上面的顺序排周，最后一周放剩下的章节；'
                         '之后可以在学习计划页打卡、调整状态。',
                         style: TextStyle(
@@ -133,8 +134,8 @@ class _PlanCustomScreenState extends State<PlanCustomScreen> {
               color: on ? Colors.white : AppColors.ink700,
             ),
             selectedColor: AppColors.brand,
-            backgroundColor: Colors.white,
-            side: const BorderSide(color: AppColors.line),
+            backgroundColor: AppColors.card,
+            side: BorderSide(color: AppColors.line),
           );
         },
       ),
@@ -155,7 +156,7 @@ class _PlanCustomScreenState extends State<PlanCustomScreen> {
         Row(children: [
           Expanded(
             child: Text('已选 $n 章${n == 0 ? '' : ' · 约 $weeks 周'}',
-                style: const TextStyle(
+                style: TextStyle(
                     fontSize: 13.5,
                     fontWeight: FontWeight.w700,
                     color: AppColors.ink900)),
@@ -175,7 +176,7 @@ class _PlanCustomScreenState extends State<PlanCustomScreen> {
         const SizedBox(height: 10),
         Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-          const Text('每周学',
+          Text('每周学',
               style: TextStyle(fontSize: 12, color: AppColors.ink500)),
           IconButton(
             tooltip: '少一章',
@@ -186,7 +187,7 @@ class _PlanCustomScreenState extends State<PlanCustomScreen> {
             visualDensity: VisualDensity.compact,
           ),
           Text('$_perWeek 章',
-              style: const TextStyle(
+              style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
                   color: AppColors.ink900)),
@@ -230,7 +231,7 @@ class _PlanCustomScreenState extends State<PlanCustomScreen> {
         clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.card),
-          side: const BorderSide(color: AppColors.line),
+          side: BorderSide(color: AppColors.line),
         ),
         child: Theme(
         data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
@@ -238,13 +239,13 @@ class _PlanCustomScreenState extends State<PlanCustomScreen> {
           tilePadding: const EdgeInsets.symmetric(horizontal: 12),
           childrenPadding: const EdgeInsets.only(bottom: 6),
           title: Text('${g['work']}',
-              style: const TextStyle(
+              style: TextStyle(
                   fontSize: 13.5,
                   fontWeight: FontWeight.w700,
                   color: AppColors.ink900)),
           subtitle: Text(
             chosen == 0 ? '${items.length} 章' : '已选 $chosen / ${items.length} 章',
-            style: const TextStyle(fontSize: 11, color: AppColors.ink500),
+            style: TextStyle(fontSize: 11, color: AppColors.ink500),
           ),
           children: [
             for (final s in items)
@@ -261,7 +262,7 @@ class _PlanCustomScreenState extends State<PlanCustomScreen> {
                 dense: true,
                 controlAffinity: ListTileControlAffinity.leading,
                 title: Text('${s['title'] ?? s['id']}',
-                    style: const TextStyle(fontSize: 12.5, color: AppColors.ink700)),
+                    style: TextStyle(fontSize: 12.5, color: AppColors.ink700)),
               ),
           ],
           ),
@@ -275,15 +276,15 @@ class _PlanCustomScreenState extends State<PlanCustomScreen> {
       top: false,
       child: Container(
         padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
-        decoration: const BoxDecoration(
-          color: Colors.white,
+        decoration: BoxDecoration(
+          color: AppColors.card,
           border: Border(top: BorderSide(color: AppColors.line)),
         ),
         child: Row(children: [
           Expanded(
             child: Text(
               n == 0 ? '先勾几章' : '$n 章 · 约 $weeks 周',
-              style: const TextStyle(fontSize: 12, color: AppColors.ink500),
+              style: TextStyle(fontSize: 12, color: AppColors.ink500),
             ),
           ),
           FilledButton.icon(

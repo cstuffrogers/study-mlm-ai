@@ -26,6 +26,7 @@ class _StanceNoteChipState extends State<StanceNoteChip> {
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     if (widget.notes.isEmpty) return const SizedBox.shrink();
     final terms = widget.notes
         .map((n) => (n['term'] ?? '').trim())
@@ -46,13 +47,13 @@ class _StanceNoteChipState extends State<StanceNoteChip> {
           InkWell(
             onTap: () => setState(() => _open = !_open),
             child: Row(children: [
-              const Icon(Icons.rule_rounded, size: 13, color: AppColors.warning),
+              Icon(Icons.rule_rounded, size: 13, color: AppColors.warning),
               const SizedBox(width: 5),
               Expanded(
                 child: Text(
                   '立场待核 ${widget.notes.length} 处'
                   '${terms.isEmpty ? '' : ' · ${terms.take(3).join('、')}'}',
-                  style: const TextStyle(
+                  style: TextStyle(
                       fontSize: 11,
                       color: AppColors.warning,
                       fontWeight: FontWeight.w600),
@@ -69,12 +70,12 @@ class _StanceNoteChipState extends State<StanceNoteChip> {
                 padding: const EdgeInsets.only(bottom: 3),
                 child: Text(
                   '· ${n['reason'] ?? ''}',
-                  style: const TextStyle(
+                  style: TextStyle(
                       fontSize: 11, height: 1.45, color: AppColors.ink500),
                 ),
               ),
             const SizedBox(height: 2),
-            const Text(
+            Text(
               '这只是提示，回答已正常展示。若你要的正是批判它，把该说法写进引号或'
               '「有人说……」即可，不算你的立场。',
               style: TextStyle(fontSize: 10.5, height: 1.4, color: AppColors.ink400),

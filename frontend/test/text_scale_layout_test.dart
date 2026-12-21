@@ -54,7 +54,7 @@ void main() {
     await OfflineContent.ensureChunks();
   });
 
-  testWidgets('首页：放大字号 + 状态栏 40 时不溢出，头部四个入口都在', (tester) async {
+  testWidgets('首页：放大字号 + 状态栏 40 时不溢出，头部五个入口都在', (tester) async {
     await _pump(
       tester,
       MultiProvider(
@@ -66,7 +66,7 @@ void main() {
       ),
     );
     expect(tester.takeException(), isNull);
-    for (final tip in ['功能中心', 'LLM 大模型 API 配置', '学习分析', '引导']) {
+    for (final tip in ['我的勋章', '功能中心', '日/夜模式', '导入书籍', '引导']) {
       expect(find.byTooltip(tip), findsOneWidget);
     }
   });

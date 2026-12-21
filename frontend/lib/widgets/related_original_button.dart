@@ -240,12 +240,13 @@ class _RelatedOriginalsScreenState extends State<RelatedOriginalsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     return Scaffold(
-      backgroundColor: const Color(0xFFFBF7F5),
+      backgroundColor: AppColors.surface,
       appBar: AppBar(
         title: Text(stripChunkCodes(widget.title),
             style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-        backgroundColor: const Color(0xFFFBF7F5),
+        backgroundColor: AppColors.surface,
         elevation: 0,
       ),
       body: LayoutBuilder(
@@ -304,7 +305,7 @@ class _RelatedOriginalsScreenState extends State<RelatedOriginalsScreen> {
           child: Text(
             '相关原文片段（关键词检索，非逐条权威溯源）· 点任一条可跳到正文对应位置',
             textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 13, color: AppColors.ink400, height: 1.4),
+            style: TextStyle(fontSize: 13, color: AppColors.ink400, height: 1.4),
           ),
         ),
       ),
@@ -326,6 +327,7 @@ class _RelatedTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     final d = detail ?? const <String, dynamic>{};
     final hasDetail = d.isNotEmpty;
     final source = (d['source'] ?? '').toString();
@@ -335,7 +337,7 @@ class _RelatedTile extends StatelessWidget {
     final isOriginal = source.isNotEmpty && layer == 1;
 
     return Material(
-      color: Colors.white,
+      color: AppColors.card,
       borderRadius: BorderRadius.circular(14),
       child: InkWell(
         borderRadius: BorderRadius.circular(14),
@@ -355,7 +357,7 @@ class _RelatedTile extends StatelessWidget {
                   borderRadius: BorderRadius.circular(5),
                 ),
                 child: Text('$index',
-                    style: const TextStyle(
+                    style: TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w800,
                         color: AppColors.brandDeep)),
@@ -373,11 +375,11 @@ class _RelatedTile extends StatelessWidget {
                 ),
               ),
               Text(isOriginal ? '跳到原文' : '查看片段',
-                  style: const TextStyle(fontSize: 13.5, color: AppColors.brand)),
-              const Icon(Icons.chevron_right, size: 17, color: AppColors.ink400),
+                  style: TextStyle(fontSize: 13.5, color: AppColors.brand)),
+              Icon(Icons.chevron_right, size: 17, color: AppColors.ink400),
             ]),
             if (!hasDetail)
-              const Padding(
+              Padding(
                 padding: EdgeInsets.only(top: 6),
                 child: Text('正在读取原文…',
                     style: TextStyle(fontSize: 13, color: AppColors.ink400)),
@@ -399,7 +401,7 @@ class _RelatedTile extends StatelessWidget {
         shown,
         maxLines: 4,
         overflow: TextOverflow.ellipsis,
-        style: const TextStyle(
+        style: TextStyle(
             fontSize: 16.5, color: AppColors.ink700, height: 1.65),
       ),
     );
@@ -429,6 +431,7 @@ class RelatedOriginalButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     if (chunkIds.isEmpty) return const SizedBox.shrink();
     return OutlinedButton.icon(
       icon: Icon(Icons.link, size: compact ? 13 : 14),

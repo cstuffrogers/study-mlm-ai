@@ -1,5 +1,6 @@
 // 跨设备续学提示 + 离线暂存提示（T052）
 import 'package:flutter/material.dart';
+import '../theme/app_theme.dart';
 
 class SyncNotice extends StatelessWidget {
   final String message;
@@ -10,7 +11,8 @@ class SyncNotice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = offline ? const Color(0xFFB45309) : const Color(0xFFC8161D);
+    AppThemeMode.watch(context);
+    final color = offline ? AppColors.warning : AppColors.brand;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       color: color.withValues(alpha: 0.1),

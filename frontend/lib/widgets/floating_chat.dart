@@ -46,6 +46,7 @@ class _MovableBoxState extends State<MovableBox> {
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     return Positioned(
       left: _pos.dx,
       top: _pos.dy,
@@ -171,6 +172,7 @@ class _FloatingChatState extends State<FloatingChat> {
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     // 键盘弹起时必须把浮窗抬到键盘上方：浮窗挂在 Overlay 里，不参与
     // Scaffold 的 resizeToAvoidBottomInset，旧实现于是一直停在原位——
     // 输入框被键盘压住，用户看不到自己正在打的字（用户实报）。
@@ -197,7 +199,7 @@ class _FloatingChatState extends State<FloatingChat> {
       width: widget.size.width,
       height: panelH,
       child: Material(
-        color: Colors.white,
+        color: AppColors.card,
         elevation: 14,
         borderRadius: BorderRadius.circular(18),
         clipBehavior: Clip.antiAlias,
@@ -213,18 +215,18 @@ class _FloatingChatState extends State<FloatingChat> {
                           Container(
                             width: 56,
                             height: 56,
-                            decoration: const BoxDecoration(
+                            decoration: BoxDecoration(
                                 color: AppColors.brandSoft, shape: BoxShape.circle),
-                            child: const Icon(Icons.touch_app_outlined,
+                            child: Icon(Icons.touch_app_outlined,
                                 size: 26, color: AppColors.brand),
                           ),
                           const SizedBox(height: 10),
-                          const Text('拖动标题栏可移动 · 选中原文唤起 AI',
+                          Text('拖动标题栏可移动 · 选中原文唤起 AI',
                               textAlign: TextAlign.center,
                               style: TextStyle(color: AppColors.ink400, fontSize: 12)),
                           if (widget.onOpenLlmConfig != null) ...[
                             const SizedBox(height: 6),
-                            const Text('当前为本机检索引擎：回答是原文逐字摘录，不是模型生成。',
+                            Text('当前为本机检索引擎：回答是原文逐字摘录，不是模型生成。',
                                 textAlign: TextAlign.center,
                                 style: TextStyle(color: AppColors.ink400, fontSize: 11.5)),
                             TextButton(
@@ -264,7 +266,7 @@ class _FloatingChatState extends State<FloatingChat> {
       onPanUpdate: (d) => setState(() => _pos = _clamp(_pos + d.delta)),
       child: Container(
         padding: const EdgeInsets.fromLTRB(12, 8, 6, 8),
-        decoration: const BoxDecoration(gradient: AppColors.heroGradient),
+        decoration: BoxDecoration(gradient: AppColors.heroGradient),
         child: Row(
           children: [
             const Icon(Icons.drag_indicator, size: 18, color: Colors.white70),
@@ -405,37 +407,37 @@ class _FloatingChatState extends State<FloatingChat> {
           Container(
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: const Color(0xFFFEF2F2),
-              border: Border.all(color: const Color(0xFFFECACA)),
+              color: AppColors.dangerSoft,
+              border: Border.all(color: AppColors.dangerLine),
               borderRadius: BorderRadius.circular(8),
             ),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Row(children: [
-                Icon(Icons.block, color: Color(0xFFE11D48), size: 15),
+              Row(children: [
+                Icon(Icons.block, color: AppColors.danger, size: 15),
                 SizedBox(width: 4),
                 Text('防偏离拦截',
                     style: TextStyle(
-                        color: Color(0xFFB91C1C),
+                        color: AppColors.info,
                         fontWeight: FontWeight.bold,
                         fontSize: 12)),
               ]),
               const SizedBox(height: 3),
               Text(t.content,
-                  style: const TextStyle(color: Color(0xFF7F1D1D), fontSize: 12.5)),
+                  style: TextStyle(color: AppColors.info, fontSize: 12.5)),
               if (t.blockedReason != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 3),
                   child: Text('原因: ${t.blockedReason}',
-                      style: const TextStyle(fontSize: 10.5, color: Color(0xFFB91C1C))),
+                      style: TextStyle(fontSize: 10.5, color: AppColors.info)),
                 ),
               if (t.allowCriticalReading)
-                const Padding(
+                Padding(
                   padding: EdgeInsets.only(top: 6),
                   child: Text(
                       '↔ 可点标题栏「批判 开」开启批判性阅读，再点「重试」重新提问；'
                       '该开关会以指出错误的方式呈现非正统概念。',
                       style: TextStyle(fontSize: 10.5, height: 1.4,
-                          color: Color(0xFFB91C1C))),
+                          color: AppColors.info)),
                 ),
             ]),
           )
@@ -476,7 +478,7 @@ class _FloatingChatState extends State<FloatingChat> {
                   child: Text(_engineLabel(t.engine, t.engineNote),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                           fontSize: 10.5, color: AppColors.ink400)),
                 ),
               ],
@@ -542,7 +544,7 @@ class _FloatingChatState extends State<FloatingChat> {
         width: double.infinity,
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
         color: AppColors.brandSoft,
-        child: const Row(children: [
+        child: Row(children: [
           SizedBox(
             width: 14,
             height: 14,
@@ -560,15 +562,15 @@ class _FloatingChatState extends State<FloatingChat> {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      color: const Color(0xFFFEF2F2),
+      color: AppColors.dangerSoft,
       child: Row(children: [
-        const Icon(Icons.error_outline, size: 16, color: Color(0xFFB91C1C)),
+        Icon(Icons.error_outline, size: 16, color: AppColors.info),
         const SizedBox(width: 6),
         Expanded(
           child: Text(err,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 11.5, color: Color(0xFF7F1D1D))),
+              style: TextStyle(fontSize: 11.5, color: AppColors.info)),
         ),
         if (widget.onRetry != null)
           TextButton(
@@ -615,23 +617,23 @@ class _FloatingChatState extends State<FloatingChat> {
       margin: const EdgeInsets.fromLTRB(8, 6, 8, 0),
       padding: const EdgeInsets.fromLTRB(10, 4, 4, 4),
       decoration: BoxDecoration(
-        color: const Color(0xFFF1F5F9),
+        color: AppColors.hintBg,
         borderRadius: BorderRadius.circular(10),
         border: Border.all(color: AppColors.line),
       ),
       child: Row(children: [
-        const Icon(Icons.format_quote, size: 14, color: AppColors.ink500),
+        Icon(Icons.format_quote, size: 14, color: AppColors.ink500),
         const SizedBox(width: 6),
         Expanded(
           child: Text('已带入你选的原句，输入问题后一起发送：$preview',
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 11, color: AppColors.ink500, height: 1.4)),
+              style: TextStyle(fontSize: 11, color: AppColors.ink500, height: 1.4)),
         ),
         if (widget.onClearStaged != null)
           InkWell(
             onTap: widget.onClearStaged,
-            child: const Padding(
+            child: Padding(
               padding: EdgeInsets.all(4),
               child: Icon(Icons.close, size: 14, color: AppColors.ink500),
             ),
@@ -643,8 +645,8 @@ class _FloatingChatState extends State<FloatingChat> {
   Widget _inputBar() {
     return Container(
       padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
-      decoration: const BoxDecoration(
-        color: Colors.white,
+      decoration: BoxDecoration(
+        color: AppColors.card,
         border: Border(top: BorderSide(color: AppColors.line)),
       ),
       child: Row(children: [
@@ -673,7 +675,7 @@ class _FloatingChatState extends State<FloatingChat> {
         ),
         const SizedBox(width: 6),
         Container(
-          decoration: const BoxDecoration(
+          decoration: BoxDecoration(
               gradient: AppColors.brandGradient, shape: BoxShape.circle),
           child: IconButton(
             tooltip: '发送',

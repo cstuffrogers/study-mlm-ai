@@ -98,6 +98,7 @@ class _ProfileDashboardScreenState extends State<ProfileDashboardScreen> {
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: Column(
@@ -181,7 +182,7 @@ class _ProfileDashboardScreenState extends State<ProfileDashboardScreen> {
         AnimatedEntrance(
           child: Container(
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: AppColors.card,
               borderRadius: BorderRadius.circular(AppRadius.card),
               border: Border.all(color: AppColors.line),
               boxShadow: AppShadows.soft,
@@ -200,7 +201,7 @@ class _ProfileDashboardScreenState extends State<ProfileDashboardScreen> {
               const SizedBox(height: 10),
               RadarChart(values: radarValues, labels: _dimLabels, size: 240),
               const SizedBox(height: 8),
-              const Text('维度得分 = 该维度已评估知识点的掌握度均值（未评估维度不记 0 分）。',
+              Text('维度得分 = 该维度已评估知识点的掌握度均值（未评估维度不记 0 分）。',
                   style: TextStyle(fontSize: 11, height: 1.5, color: AppColors.ink400)),
             ]),
           ),
@@ -211,11 +212,11 @@ class _ProfileDashboardScreenState extends State<ProfileDashboardScreen> {
             delayMs: 80,
             child: Container(
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: AppColors.card,
                 borderRadius: BorderRadius.circular(AppRadius.card),
                 border: Border.all(color: AppColors.line),
               ),
-              child: const Padding(
+              child: Padding(
                 padding: EdgeInsets.all(28),
                 child: Column(children: [
                   Icon(Icons.auto_stories_outlined, size: 52, color: AppColors.ink400),
@@ -251,8 +252,8 @@ class _ProfileDashboardScreenState extends State<ProfileDashboardScreen> {
     final reinforce = (s['to_reinforce'] as List?) ?? const [];
     final nextStep = s['next_step'] ?? '';
     return GradientCard(
-      gradient: const LinearGradient(
-        colors: [Color(0xFFFDF1EF), Color(0xFFFBF1DA)],
+      gradient: LinearGradient(
+        colors: [AppColors.warmSoft, AppColors.goldSoft],
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
       ),
@@ -260,7 +261,7 @@ class _ProfileDashboardScreenState extends State<ProfileDashboardScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(children: const [
+          Row(children: [
             Icon(Icons.auto_awesome, size: 18, color: AppColors.brand),
             SizedBox(width: 6),
             Text('AI 学习总结', style: TextStyle(fontWeight: FontWeight.w800)),
@@ -274,23 +275,23 @@ class _ProfileDashboardScreenState extends State<ProfileDashboardScreen> {
           const SizedBox(height: 10),
           if (mastered.isNotEmpty)
             Text('已掌握 ${mastered.length} 项：${mastered.take(4).join('、')}',
-                style: const TextStyle(fontSize: 13, color: AppColors.success, height: 1.5)),
+                style: TextStyle(fontSize: 13, color: AppColors.success, height: 1.5)),
           if (reinforce.isNotEmpty)
             Text('待巩固 ${reinforce.length} 项：${reinforce.take(4).join('、')}',
-                style: const TextStyle(fontSize: 13, color: AppColors.danger, height: 1.5)),
+                style: TextStyle(fontSize: 13, color: AppColors.danger, height: 1.5)),
           const SizedBox(height: 8),
           Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.7),
+              color: AppColors.card.withValues(alpha: 0.7),
               borderRadius: BorderRadius.circular(10),
             ),
             child: Row(children: [
-              const Icon(Icons.arrow_forward_rounded, size: 16, color: AppColors.brand),
+              Icon(Icons.arrow_forward_rounded, size: 16, color: AppColors.brand),
               const SizedBox(width: 6),
               Expanded(
                 child: Text('下一步：$nextStep',
-                    style: const TextStyle(fontSize: 13, color: AppColors.ink700)),
+                    style: TextStyle(fontSize: 13, color: AppColors.ink700)),
               ),
             ]),
           ),
@@ -303,14 +304,14 @@ class _ProfileDashboardScreenState extends State<ProfileDashboardScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.card,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: color.withValues(alpha: 0.25)),
       ),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         Text(value, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: color)),
         const SizedBox(width: 6),
-        Text(label, style: const TextStyle(fontSize: 12, color: AppColors.ink500)),
+        Text(label, style: TextStyle(fontSize: 12, color: AppColors.ink500)),
       ]),
     );
   }

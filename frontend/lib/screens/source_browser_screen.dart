@@ -117,6 +117,7 @@ class _SourceBrowserScreenState extends State<SourceBrowserScreen> {
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     return Scaffold(
       backgroundColor: AppColors.surface,
       appBar: AppBar(title: const Text('原著浏览')),
@@ -124,7 +125,7 @@ class _SourceBrowserScreenState extends State<SourceBrowserScreen> {
           ? Center(
               child: Column(mainAxisSize: MainAxisSize.min, children: [
               Text('加载失败：$_error',
-                  style: const TextStyle(color: AppColors.ink500)),
+                  style: TextStyle(color: AppColors.ink500)),
               const SizedBox(height: 10),
               OutlinedButton(onPressed: _load, child: const Text('重试')),
             ]))
@@ -162,16 +163,16 @@ class _SourceBrowserScreenState extends State<SourceBrowserScreen> {
                     },
                   ),
             filled: true,
-            fillColor: Colors.white,
+            fillColor: AppColors.card,
             contentPadding:
                 const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(AppRadius.card),
-              borderSide: const BorderSide(color: AppColors.line),
+              borderSide: BorderSide(color: AppColors.line),
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(AppRadius.card),
-              borderSide: const BorderSide(color: AppColors.line),
+              borderSide: BorderSide(color: AppColors.line),
             ),
           ),
         ),
@@ -193,7 +194,7 @@ class _SourceBrowserScreenState extends State<SourceBrowserScreen> {
               ? '共 ${_works.length} 部著作 · 点书卡进入阅读'
               : '命中 ${hit.length} 部著作 · '
                   '${hit.fold<int>(0, (s, w) => s + _chunksOf(w))} 段原文',
-          style: const TextStyle(fontSize: 11.5, color: AppColors.ink400),
+          style: TextStyle(fontSize: 11.5, color: AppColors.ink400),
         ),
       ]),
     );
@@ -209,7 +210,7 @@ class _SourceBrowserScreenState extends State<SourceBrowserScreen> {
                 fontSize: 11.5, color: on ? Colors.white : AppColors.ink700)),
         selected: on,
         selectedColor: AppColors.brand,
-        backgroundColor: Colors.white,
+        backgroundColor: AppColors.card,
         visualDensity: VisualDensity.compact,
         materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
         onSelected: (_) => setState(() => _author = value),
@@ -222,10 +223,10 @@ class _SourceBrowserScreenState extends State<SourceBrowserScreen> {
     if (items.isEmpty) {
       return Center(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          const Icon(Icons.search_off_rounded, size: 34, color: AppColors.ink400),
+          Icon(Icons.search_off_rounded, size: 34, color: AppColors.ink400),
           const SizedBox(height: 8),
           Text('没有匹配「${_query.trim()}${_author.isEmpty ? '' : ' · $_author'}」的著作',
-              style: const TextStyle(color: AppColors.ink500, fontSize: 13)),
+              style: TextStyle(color: AppColors.ink500, fontSize: 13)),
           const SizedBox(height: 8),
           OutlinedButton(
             onPressed: () {
@@ -262,7 +263,7 @@ class _SourceBrowserScreenState extends State<SourceBrowserScreen> {
     // 也能被认出来有路径，而不是一堆找不到入口的名著。
     final secCount = OfflineContent.sectionsOfWork(name).length;
     return Material(
-      color: Colors.white,
+      color: AppColors.card,
       borderRadius: BorderRadius.circular(12),
       child: InkWell(
         borderRadius: BorderRadius.circular(12),
@@ -285,7 +286,7 @@ class _SourceBrowserScreenState extends State<SourceBrowserScreen> {
                     name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 14,
                       height: 1.2,
                       fontWeight: FontWeight.w600,
@@ -307,7 +308,7 @@ class _SourceBrowserScreenState extends State<SourceBrowserScreen> {
               ),
             ),
             const SizedBox(width: 6),
-            const Icon(Icons.chevron_right_rounded, size: 18, color: AppColors.ink400),
+            Icon(Icons.chevron_right_rounded, size: 18, color: AppColors.ink400),
           ]),
         ),
       ),
@@ -316,12 +317,12 @@ class _SourceBrowserScreenState extends State<SourceBrowserScreen> {
 
   /// 书脊色：按书名稳定取色（同一部书每次都是同一色，不随排序跳变）。
   /// 只在品牌红与中性暖调之间取，避免彩色杂牌感。
-  static const _accents = <Color>[
+  static List<Color> get _accents => [
     AppColors.brand,
-    Color(0xFF9E1520),
-    Color(0xFFB45309),
+    AppColors.brandDeep,
+    AppColors.warning,
     Color(0xFF88613D),
-    Color(0xFF6B5D59),
+    AppColors.ink500,
   ];
 
   Color _accentOf(String name) {

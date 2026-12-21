@@ -1,6 +1,7 @@
 // 红白人物像：把 pic/red 的红白图按著作著者贴到红色头部右侧。
 // 红底透明（PNG alpha），所以叠在任何红色渐变上都不会露出色块边。
 import 'package:flutter/material.dart';
+import '../theme/app_theme.dart';
 
 /// 著者 → 红白像。顺序即匹配优先级（马克思、恩格斯合著归到马克思）。
 const _authorArt = <(String, String)>[
@@ -65,6 +66,7 @@ class AuthorArt extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     final path = asset ?? authorArtFor(author);
     if (path == null) return const SizedBox.shrink();
     return IgnorePointer(

@@ -445,10 +445,11 @@ class _ChapterGuideScreenState extends State<ChapterGuideScreen> {
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     // 面板构造时捕获锚点快照：点击 chip 触发选区清空后，onAsk 仍拿到这段文本。
     final selectedText = _selected;
     return Scaffold(
-      backgroundColor: const Color(0xFFFBF7F5),
+      backgroundColor: AppColors.surface,
       appBar: AppBar(
         title: Text(
           widget.sectionTitle,
@@ -515,7 +516,7 @@ class _ChapterGuideScreenState extends State<ChapterGuideScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(
+              Icon(
                 Icons.error_outline,
                 color: AppColors.ink400,
                 size: 40,
@@ -524,7 +525,7 @@ class _ChapterGuideScreenState extends State<ChapterGuideScreen> {
               Text(
                 '加载导读失败：$_error',
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: AppColors.ink500),
+                style: TextStyle(color: AppColors.ink500),
               ),
               const SizedBox(height: 12),
               OutlinedButton(onPressed: _load, child: const Text('重试')),
@@ -535,7 +536,7 @@ class _ChapterGuideScreenState extends State<ChapterGuideScreen> {
     }
     final g = _guide ?? {};
     if (g.isEmpty) {
-      return const Center(
+      return Center(
         child: Text('该章暂无导读内容', style: TextStyle(color: AppColors.ink400)),
       );
     }
@@ -599,7 +600,7 @@ class _ChapterGuideScreenState extends State<ChapterGuideScreen> {
               padding: const EdgeInsets.only(top: 16),
               child: Text(
                 g['source_note'].toString(),
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12,
 color: AppColors.ink400,
 height: 1.5,
@@ -747,13 +748,13 @@ height: 1.5,
         children: [
           Row(
             children: [
-              const Icon(
+              Icon(
                 Icons.explore_rounded,
                 size: 17,
                 color: AppColors.brand,
               ),
               const SizedBox(width: 6),
-              const Text(
+              Text(
                 '学习导航',
                 style: TextStyle(
                   fontSize: 14,
@@ -818,7 +819,7 @@ height: 1.5,
               const SizedBox(height: 1),
               Text(
                 text,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13.5,
                   height: 1.5,
                   color: AppColors.ink700,
@@ -908,7 +909,7 @@ height: 1.5,
             borderRadius: BorderRadius.circular(6),
             border: Border.all(color: AppColors.line),
           ),
-          child: const Text('无链接',
+          child: Text('无链接',
               style: TextStyle(fontSize: 10.5, color: AppColors.ink400)),
         ),
       );
@@ -946,7 +947,7 @@ height: 1.5,
         Expanded(
           child: Text(
             t,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w800,
               color: AppColors.ink700,
@@ -961,7 +962,7 @@ height: 1.5,
     width: double.infinity,
     padding: const EdgeInsets.all(14),
     decoration: BoxDecoration(
-      color: Colors.white,
+      color: AppColors.card,
       borderRadius: BorderRadius.circular(AppRadius.card),
       border: Border.all(color: AppColors.line),
     ),
@@ -970,7 +971,7 @@ height: 1.5,
       children: [
         Text(
           text,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 16,
 height: 1.75,
             color: AppColors.ink700,
@@ -989,7 +990,7 @@ height: 1.75,
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.card,
         borderRadius: BorderRadius.circular(AppRadius.card),
         border: Border.all(color: AppColors.line),
       ),
@@ -1002,7 +1003,7 @@ height: 1.75,
               Expanded(
                 child: Text(
                   heading,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 15.5,
 fontWeight: FontWeight.w800,
                     color: AppColors.ink700,
@@ -1014,7 +1015,7 @@ fontWeight: FontWeight.w800,
           const SizedBox(height: 6),
           Text(
             body,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 16,
 height: 1.8,
               color: AppColors.ink700,
@@ -1044,7 +1045,7 @@ height: 1.8,
             children: [
               Text(
                 text,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 15.5,
 height: 1.6,
                   color: AppColors.ink700,
@@ -1062,7 +1063,7 @@ height: 1.6,
     margin: const EdgeInsets.only(bottom: 8),
     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
     decoration: BoxDecoration(
-      color: Colors.white,
+      color: AppColors.card,
       borderRadius: BorderRadius.circular(10),
       border: Border.all(color: AppColors.line),
     ),
@@ -1071,12 +1072,12 @@ height: 1.6,
       children: [
         Row(
           children: [
-            const Icon(Icons.hub_outlined, size: 16, color: AppColors.brand),
+            Icon(Icons.hub_outlined, size: 16, color: AppColors.brand),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
                 n['name']?.toString() ?? '',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w600,
                   color: AppColors.ink700,
@@ -1101,7 +1102,7 @@ height: 1.6,
               n['definition'].toString(),
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
+                style: TextStyle(
                 fontSize: 13,
                 height: 1.5,
                 color: AppColors.ink400,
@@ -1139,7 +1140,7 @@ height: 1.6,
               borderRadius: BorderRadius.circular(6),
               border: Border.all(color: AppColors.brand.withValues(alpha: 0.25)),
             ),
-            child: const Row(
+            child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Icon(Icons.hub_outlined, size: 12, color: AppColors.brand),
@@ -1189,7 +1190,7 @@ height: 1.6,
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
               child: Text(
                 '「$nodeName」在图谱里对应多个概念，选一个看',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w700,
                   color: AppColors.ink700,
@@ -1214,11 +1215,11 @@ height: 1.6,
   }
 
   // ==================== 延伸阅读（扩展读物·分档） ====================
-  static const _kindColor = <String, Color>{
-    'classic': Color(0xFF15803D), // 绿：经典原文
-    'historical': Color(0xFFB45309), // 橙：历史文献
-    'private': Color(0xFF1D4ED8), // 蓝：私人版本/民间理论（非官方）
-    'contested': Color(0xFFB91C1C), // 红：争议版本·仅供批判
+  static Map<String, Color> get _kindColor => {
+    'classic': AppColors.success, // 绿：经典原文
+    'historical': AppColors.warning, // 橙：历史文献
+    'private': AppColors.blue, // 蓝：私人版本/民间理论（非官方）
+    'contested': AppColors.info, // 红：争议版本·仅供批判
   };
   static const _kindLabel = <String, String>{
     'classic': '经典原文 / 权威文献',
@@ -1244,7 +1245,7 @@ height: 1.6,
 
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.card,
         borderRadius: BorderRadius.circular(AppRadius.card),
         border: Border.all(color: AppColors.line),
       ),
@@ -1254,13 +1255,13 @@ height: 1.6,
         children: [
           Row(
             children: [
-              const Icon(
+              Icon(
                 Icons.library_books_outlined,
                 size: 18,
                 color: AppColors.gold,
               ),
               const SizedBox(width: 8),
-              const Expanded(
+              Expanded(
                 child: Text(
                   '延伸阅读（选学·不计入掌握度）',
                   style: TextStyle(
@@ -1278,7 +1279,7 @@ fontWeight: FontWeight.w800,
             child: Text(
               '主线之外的可选读物，按正统性与敏感性分档标注；绿色可正面学、红色仅供批判。'
               '条目多时默认只摆前 $kExtensionFoldLimit 条，其余为备选。',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12.5,
                 height: 1.5,
                 color: AppColors.ink400,
@@ -1310,13 +1311,13 @@ fontWeight: FontWeight.w800,
                   minimumSize: const Size(0, 30),
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
-                icon: const Icon(Icons.expand_more_rounded,
+                icon: Icon(Icons.expand_more_rounded,
                     size: 16, color: AppColors.ink500),
                 label: Text(
                   // D184：本章条目最多 21 条（指引 7770 字 + 指向原文 1103 片），
                   // 默认只摆前 8 条，其余明说是「备选」，避免读成必读清单。
                   '展开其余 ${total - visible} 条（备选阅读，按需再看）',
-                  style: const TextStyle(
+                  style: TextStyle(
                       fontSize: 12.5, color: AppColors.ink500),
                 ),
                 onPressed: () => setState(() => _extShowAll = true),
@@ -1389,10 +1390,10 @@ color: color,
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: isContested ? const Color(0xFFFFF7F7) : const Color(0xFFFBFBFA),
+        color: isContested ? AppColors.warmSoft : AppColors.cardAlt,
         borderRadius: BorderRadius.circular(AppRadius.card),
         border: Border.all(
-          color: isContested ? const Color(0xFFFECACA) : AppColors.line,
+          color: isContested ? AppColors.dangerLine : AppColors.line,
         ),
       ),
       child: Column(
@@ -1404,7 +1405,7 @@ color: color,
             style: TextStyle(
               fontSize: 16,
 fontWeight: FontWeight.w800,
-color: isContested ? const Color(0xFF991B1B) : AppColors.ink700,
+color: isContested ? AppColors.danger : AppColors.ink700,
             ),
           ),
           if (author.isNotEmpty)
@@ -1412,14 +1413,14 @@ color: isContested ? const Color(0xFF991B1B) : AppColors.ink700,
               padding: const EdgeInsets.only(top: 2),
               child: Text(
                 author,
-                style: const TextStyle(fontSize: 13, color: AppColors.ink400),
+                style: TextStyle(fontSize: 13, color: AppColors.ink400),
               ),
             ),
           const SizedBox(height: 8),
           // 正文（自定义可选渲染：选中弹释义浮框，不弹系统复制条）
           _SelectableExtensionText(
             md: bodyMd,
-            baseStyle: const TextStyle(
+            baseStyle: TextStyle(
               fontSize: 15,
 height: 1.55,
 color: AppColors.ink700,
@@ -1435,7 +1436,7 @@ fontFamily: 'Deng',
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.tips_and_updates_outlined,
                     size: 14,
                     color: AppColors.gold,
@@ -1444,7 +1445,7 @@ fontFamily: 'Deng',
                   Expanded(
                     child: Text.rich(
                       TextSpan(
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 14,
                           height: 1.55,
                           color: AppColors.ink500,
@@ -1458,7 +1459,7 @@ fontFamily: 'Deng',
                           ),
                           ...extensionMarkupSpans(
                               howto,
-                              const TextStyle(
+                              TextStyle(
                               fontSize: 14,
                               height: 1.55,
                               color: AppColors.ink500,
@@ -1520,7 +1521,7 @@ fontFamily: 'Deng',
                   extScopeChunks,
                   extLabel,
                 ),
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12,
                   height: 1.45,
                   color: AppColors.ink400,
@@ -1536,7 +1537,7 @@ fontFamily: 'Deng',
                   int.tryParse('${m['local_work_chunks']}') ?? 0,
                   '${m['locate_hint']}',
                 ),
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12,
                   height: 1.45,
                   color: AppColors.ink400,
@@ -1552,7 +1553,7 @@ fontFamily: 'Deng',
                   int.tryParse('${m['local_work_chunks']}') ?? 0,
                   int.tryParse('${m['local_work_chars']}') ?? 0,
                 ),
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12,
                   height: 1.45,
                   color: AppColors.ink400,
@@ -1560,7 +1561,7 @@ fontFamily: 'Deng',
               ),
             ),
           if (localWork.isEmpty)
-            const Padding(
+            Padding(
               padding: EdgeInsets.only(left: 2, bottom: 2),
               child: Text(
                 '本馆未收这一篇的正文，仅作条目参考。',
@@ -1584,12 +1585,12 @@ fontFamily: 'Deng',
                   minimumSize: const Size(0, 30),
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
-                icon: const Icon(
+                icon: Icon(
                   Icons.menu_book_rounded,
                   size: 14,
                   color: AppColors.brand,
                 ),
-                label: const Text(
+                label: Text(
                   '阅读原文',
                   style: TextStyle(fontSize: 12.5, color: AppColors.brand),
                 ),
@@ -1633,12 +1634,12 @@ fontFamily: 'Deng',
                   minimumSize: const Size(0, 30),
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
-                icon: const Icon(
+                icon: Icon(
                   Icons.open_in_new,
                   size: 14,
                   color: AppColors.brand,
                 ),
-                label: const Text(
+                label: Text(
                   '阅读原文（权威文库）',
                   style: TextStyle(fontSize: 12.5, color: AppColors.brand),
                 ),
@@ -1766,6 +1767,7 @@ class _SelectableExtensionText extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     final lines = md.split('\n');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

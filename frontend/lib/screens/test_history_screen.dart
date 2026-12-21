@@ -71,10 +71,11 @@ class _TestHistoryScreenState extends State<TestHistoryScreen> {
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     final total = _data?['total'] ?? 0;
     final wrong = _data?['wrong'] ?? 0;
     return Scaffold(
-      backgroundColor: const Color(0xFFFBF7F5),
+      backgroundColor: AppColors.surface,
       appBar: AppBar(
         title: Text(widget.onlyWrongDefault ? '错题本' : '测试历史 / 错题本'),
         actions: [
@@ -94,7 +95,7 @@ class _TestHistoryScreenState extends State<TestHistoryScreen> {
     if (_loading) return const Center(child: CircularProgressIndicator());
     if (_error != null) {
       return Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Text('加载失败：$_error', style: const TextStyle(color: AppColors.ink500)),
+        Text('加载失败：$_error', style: TextStyle(color: AppColors.ink500)),
         const SizedBox(height: 10),
         OutlinedButton(onPressed: _load, child: const Text('重试')),
       ]));
@@ -115,7 +116,7 @@ class _TestHistoryScreenState extends State<TestHistoryScreen> {
       Expanded(
         child: rows.isEmpty
             ? Center(child: Text(_onlyWrong ? '暂无错题，继续保持！' : '暂无作答记录',
-                style: const TextStyle(color: AppColors.ink400)))
+                style: TextStyle(color: AppColors.ink400)))
             : ListView.builder(
                 padding: const EdgeInsets.fromLTRB(14, 4, 14, 20),
                 itemCount: rows.length,
@@ -129,14 +130,14 @@ class _TestHistoryScreenState extends State<TestHistoryScreen> {
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: AppColors.card,
             borderRadius: BorderRadius.circular(AppRadius.card),
             border: Border.all(color: AppColors.line),
           ),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(value, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: color)),
             const SizedBox(height: 2),
-            Text(label, style: const TextStyle(fontSize: 11.5, color: AppColors.ink400)),
+            Text(label, style: TextStyle(fontSize: 11.5, color: AppColors.ink400)),
           ]),
         ),
       );
@@ -147,12 +148,12 @@ class _TestHistoryScreenState extends State<TestHistoryScreen> {
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.card,
         borderRadius: BorderRadius.circular(AppRadius.card),
         border: Border.all(color: AppColors.line),
       ),
       child: Material(
-        color: Colors.white,
+        color: AppColors.card,
         child: Theme(
           data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
           child: ExpansionTile(
@@ -165,7 +166,7 @@ class _TestHistoryScreenState extends State<TestHistoryScreen> {
           ),
           title: Text(r['stem']?.toString() ?? '',
               maxLines: 2, overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: AppColors.ink700)),
+              style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: AppColors.ink700)),
           // 重练按钮不放折叠区里：错题本的使用场景就是「马上再来一遍」，
           // 要展开才看见按钮等于把回路又断了（D238）。
           subtitle: Row(children: [
@@ -173,7 +174,7 @@ class _TestHistoryScreenState extends State<TestHistoryScreen> {
               child: Text(
                   '${r['section_title'] ?? r['section_id']} · ${_typeLabel(r['type']?.toString() ?? '')} · 得分 ${(r['score'] as num?)?.toStringAsFixed(2) ?? '0'}',
                   maxLines: 1, overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 11, color: AppColors.ink400)),
+                  style: TextStyle(fontSize: 11, color: AppColors.ink400)),
             ),
             if (_canRetry(r))
               IconButton(
@@ -431,12 +432,12 @@ class _TestHistoryScreenState extends State<TestHistoryScreen> {
         border: Border.all(color: AppColors.brand.withValues(alpha: 0.18)),
       ),
       child: Row(children: [
-        const Icon(Icons.schedule_send_outlined, size: 18, color: AppColors.brand),
+        Icon(Icons.schedule_send_outlined, size: 18, color: AppColors.brand),
         const SizedBox(width: 8),
         Expanded(
           child: Text(
             '「明天再考我」到期 $_dueCount 道',
-            style: const TextStyle(
+            style: TextStyle(
                 fontSize: 12.5, color: AppColors.ink700, height: 1.4),
           ),
         ),
@@ -520,7 +521,7 @@ class _TestHistoryScreenState extends State<TestHistoryScreen> {
   Widget _kv(String k, String v, Color color) => Padding(
         padding: const EdgeInsets.only(top: 8),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(k, style: const TextStyle(fontSize: 11.5, color: AppColors.ink400, fontWeight: FontWeight.w600)),
+          Text(k, style: TextStyle(fontSize: 11.5, color: AppColors.ink400, fontWeight: FontWeight.w600)),
           const SizedBox(height: 3),
           Text(v, style: TextStyle(fontSize: 13.5, height: 1.6, color: color)),
         ]),

@@ -83,6 +83,7 @@ class _SheetSelectionAskState extends State<SheetSelectionAsk> {
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     return Stack(
       children: [
         Positioned.fill(
@@ -147,10 +148,11 @@ class _AskBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.card,
         borderRadius: BorderRadius.circular(14),
         boxShadow: AppShadows.soft,
         border: Border.all(color: AppColors.line),
@@ -192,7 +194,7 @@ class _AskBar extends StatelessWidget {
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           Icon(ic, size: 16, color: c),
           const SizedBox(width: 3),
-          Text(label, style: const TextStyle(fontSize: 9.5, color: AppColors.ink500)),
+          Text(label, style: TextStyle(fontSize: 9.5, color: AppColors.ink500)),
         ]),
       ),
     );

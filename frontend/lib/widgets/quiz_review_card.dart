@@ -87,6 +87,7 @@ class QuizReviewCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     final correct = _correct;
     final fb = (r['subjective_feedback'] as Map?)?.cast<String, dynamic>();
     final appFb = (r['application_feedback'] as Map?)?.cast<String, dynamic>();
@@ -102,7 +103,7 @@ class QuizReviewCard extends StatelessWidget {
           children: [
             Row(children: [
               Icon(correct ? Icons.check_circle : Icons.cancel,
-                  color: correct ? AppColors.success : const Color(0xFFDC2626), size: 18),
+                  color: correct ? AppColors.success : AppColors.danger, size: 18),
               const SizedBox(width: 6),
               Flexible(
                 child: Text(
@@ -115,14 +116,14 @@ class QuizReviewCard extends StatelessWidget {
                 ),
               ),
               if (r['exempt_marked'] == true)
-                const Padding(
+                Padding(
                   padding: EdgeInsets.only(left: 8),
                   child: Text('(错误诊断豁免)', style: TextStyle(fontSize: 11, color: AppColors.success)),
                 ),
               if (r['trial_only'] == true)
-                const Padding(
+                Padding(
                   padding: EdgeInsets.only(left: 8),
-                  child: Text('练习(未审)', style: TextStyle(fontSize: 11, color: Color(0xFFB45309))),
+                  child: Text('练习(未审)', style: TextStyle(fontSize: 11, color: AppColors.warning)),
                 ),
             ]),
             // 题干：先让学生看清「在问什么」，再谈对错
@@ -138,7 +139,7 @@ class QuizReviewCard extends StatelessWidget {
             _answerLine(
               '我的答案',
               mine.isEmpty ? '未作答' : mine,
-              correct ? AppColors.success : const Color(0xFFB91C1C),
+              correct ? AppColors.success : AppColors.info,
             ),
             if (_isChoice)
               _answerLine(
@@ -151,10 +152,10 @@ class QuizReviewCard extends StatelessWidget {
               Text('论证结构 ${((appFb['structure'] ?? 0) * 100).toStringAsFixed(0)}% · '
                   '概念运用 ${((appFb['concept_use'] ?? 0) * 100).toStringAsFixed(0)}% · '
                   '立场 ${((appFb['stance'] ?? 0) * 100).toStringAsFixed(0)}%',
-                  style: const TextStyle(fontSize: 12, color: Color(0xFF475569))),
+                  style: TextStyle(fontSize: 12, color: AppColors.ink700)),
               ...((appFb['suggestions'] as List?) ?? const []).map((s) => Padding(
                     padding: const EdgeInsets.only(top: 4),
-                    child: Text('· $s', style: const TextStyle(fontSize: 12, color: Color(0xFFB45309))),
+                    child: Text('· $s', style: TextStyle(fontSize: 12, color: AppColors.warning)),
                   )),
             ],
             if (fb != null) ...[
@@ -162,11 +163,11 @@ class QuizReviewCard extends StatelessWidget {
               Text('术语正统性 ${((fb['terminology_orthodoxy'] ?? 0) * 100).toStringAsFixed(0)}% · '
                   '逻辑 ${((fb['logic_coherence'] ?? 0) * 100).toStringAsFixed(0)}% · '
                   '概念层次 ${((fb['concept_layer'] ?? 0) * 100).toStringAsFixed(0)}%',
-                  style: const TextStyle(fontSize: 12, color: Color(0xFF475569))),
+                  style: TextStyle(fontSize: 12, color: AppColors.ink700)),
               _GradingSourceTag(src: fb['grading_source']),
               ...((fb['suggestions'] as List?) ?? const []).map((s) => Padding(
                     padding: const EdgeInsets.only(top: 4),
-                    child: Text('· $s', style: const TextStyle(fontSize: 12, color: Color(0xFFB45309))),
+                    child: Text('· $s', style: TextStyle(fontSize: 12, color: AppColors.warning)),
                   )),
             ],
             if (explanation.isNotEmpty) ...[
@@ -179,15 +180,15 @@ class QuizReviewCard extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.only(top: 6),
                 child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  const Padding(
+                  Padding(
                     padding: EdgeInsets.only(top: 2),
-                    child: Icon(Icons.error_outline, size: 14, color: Color(0xFFB91C1C)),
+                    child: Icon(Icons.error_outline, size: 14, color: AppColors.info),
                   ),
                   const SizedBox(width: 4),
                   Expanded(
                     child: Text('错因：${quizReviewErrorLabelOrFallback(r, correct)}',
-                        style: const TextStyle(
-                            fontSize: 12, color: Color(0xFFB91C1C), fontWeight: FontWeight.w600)),
+                        style: TextStyle(
+                            fontSize: 12, color: AppColors.info, fontWeight: FontWeight.w600)),
                   ),
                 ]),
               ),
@@ -195,7 +196,7 @@ class QuizReviewCard extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.only(top: 2, left: 18),
                   child: Text(quizReviewErrorReason(r),
-                      style: const TextStyle(fontSize: 12, height: 1.5, color: Color(0xFF7F1D1D))),
+                      style: TextStyle(fontSize: 12, height: 1.5, color: AppColors.info)),
                 ),
             ],
             if ('${r['source_chunk_id'] ?? ''}'.isNotEmpty)
@@ -217,7 +218,7 @@ class QuizReviewCard extends StatelessWidget {
                 child: Align(
                   alignment: Alignment.centerLeft,
                   child: appealed
-                      ? const Row(mainAxisSize: MainAxisSize.min, children: [
+                      ? Row(mainAxisSize: MainAxisSize.min, children: [
                           Icon(Icons.flag_outlined, size: 14, color: AppColors.warning),
                           SizedBox(width: 4),
                           Text('已申诉 · 待复核（不会自动改分）',
@@ -248,7 +249,7 @@ class QuizReviewCard extends StatelessWidget {
           SizedBox(
             width: 62,
             child: Text('$label：',
-                style: const TextStyle(fontSize: 12.5, color: AppColors.ink400)),
+                style: TextStyle(fontSize: 12.5, color: AppColors.ink400)),
           ),
           Expanded(
             child: Text(value,
@@ -311,6 +312,7 @@ class _GradingSourceTag extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     final s = '${src ?? ''}';
     final label = switch (s) {
       'llm' => 'AI 语义精评',
@@ -325,7 +327,7 @@ class _GradingSourceTag extends StatelessWidget {
       child: Text(label,
           style: TextStyle(
               fontSize: 10,
-              color: s.startsWith('llm') ? const Color(0xFF2563EB) : const Color(0xFF6B7280))),
+              color: s.startsWith('llm') ? AppColors.infoInk : AppColors.ink500)),
     );
   }
 }

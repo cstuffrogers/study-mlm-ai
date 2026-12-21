@@ -139,6 +139,7 @@ class _DiagnosticTestScreenState extends State<DiagnosticTestScreen> {
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     if (_loading) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
@@ -225,7 +226,7 @@ class _DiagnosticTestScreenState extends State<DiagnosticTestScreen> {
                               children: [
                                 Text(
                                   '第 ${_index + 1} / ${_items.length} 题',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 12,
                                     color: AppColors.ink500,
                                     fontWeight: FontWeight.w600,
@@ -234,7 +235,7 @@ class _DiagnosticTestScreenState extends State<DiagnosticTestScreen> {
                                 const Spacer(),
                                 Text(
                                   '${((_index + 1) / _items.length * 100).toStringAsFixed(0)}%',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 12,
                                     color: AppColors.brand,
                                     fontWeight: FontWeight.w700,
@@ -251,7 +252,7 @@ class _DiagnosticTestScreenState extends State<DiagnosticTestScreen> {
                                 width: double.infinity,
                                 padding: const EdgeInsets.all(16),
                                 decoration: BoxDecoration(
-                                  color: Colors.white,
+                                  color: AppColors.card,
                                   borderRadius: BorderRadius.circular(AppRadius.card),
                                   border: Border.all(color: AppColors.line),
                                   boxShadow: AppShadows.soft,
@@ -452,13 +453,13 @@ class _DiagnosticTestScreenState extends State<DiagnosticTestScreen> {
                     child: Container(
                       padding: const EdgeInsets.all(18),
                       decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          colors: [Color(0xFFFDF1EF), Color(0xFFFBF1DA)],
+                        gradient: LinearGradient(
+                          colors: [AppColors.warmSoft, AppColors.goldSoft],
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
                         ),
                         borderRadius: BorderRadius.circular(AppRadius.hero),
-                        border: Border.all(color: const Color(0xFFF3C9C6)),
+                        border: Border.all(color: AppColors.dangerLine),
                       ),
                       child: Column(
                         children: [
@@ -566,7 +567,7 @@ class _DiagnosticTestScreenState extends State<DiagnosticTestScreen> {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.card,
         borderRadius: BorderRadius.circular(AppRadius.card),
         border: Border.all(color: AppColors.line),
       ),
@@ -596,7 +597,7 @@ class _DiagnosticTestScreenState extends State<DiagnosticTestScreen> {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Padding(
+          Padding(
             padding: EdgeInsets.only(top: 5),
             child: Icon(Icons.circle, size: 6, color: AppColors.ink400),
           ),
@@ -609,7 +610,7 @@ class _DiagnosticTestScreenState extends State<DiagnosticTestScreen> {
                 if (subtitle != null && subtitle.isNotEmpty)
                   Text(
                     subtitle,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11.5,
                       color: AppColors.ink400,
                     ),

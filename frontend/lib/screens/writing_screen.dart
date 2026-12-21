@@ -38,6 +38,7 @@ class _WritingScreenState extends State<WritingScreen> {
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     final prompts = LocalWriting.prompts;
     final stats = _loading ? const <String, dynamic>{} : LocalWriting.stats();
     final byPrompt = (stats['by_prompt'] as Map?) ?? const {};
@@ -68,7 +69,7 @@ class _WritingScreenState extends State<WritingScreen> {
                         _imitationEntry(),
                         const SizedBox(height: 14),
                         if (prompts.isEmpty)
-                          const Padding(
+                          Padding(
                             padding: EdgeInsets.symmetric(vertical: 40),
                             child: Center(
                               child: Text(
@@ -101,7 +102,7 @@ class _WritingScreenState extends State<WritingScreen> {
         color: AppColors.brandSoft,
         borderRadius: BorderRadius.circular(14),
       ),
-      child: const Text(
+      child: Text(
         '每题都写明「必须走到的几步」和立场红线。批改只看你有没有真的把这几步走完——'
         '不是看你写得像不像课本，也不奖励堆术语。',
         style: TextStyle(fontSize: 12.5, height: 1.65, color: AppColors.ink700),
@@ -114,7 +115,7 @@ class _WritingScreenState extends State<WritingScreen> {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Material(
-        color: Colors.white,
+        color: AppColors.card,
         borderRadius: BorderRadius.circular(16),
         child: InkWell(
           borderRadius: BorderRadius.circular(16),
@@ -127,25 +128,25 @@ class _WritingScreenState extends State<WritingScreen> {
               children: [
                 Row(
                   children: [
-                    const Icon(Icons.format_quote_rounded,
+                    Icon(Icons.format_quote_rounded,
                         size: 18, color: AppColors.brand),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         '学着怎么说',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 14.5,
                           fontWeight: FontWeight.w700,
                           color: AppColors.ink900,
                         ),
                       ),
                     ),
-                    const Icon(Icons.chevron_right_rounded,
+                    Icon(Icons.chevron_right_rounded,
                         size: 20, color: AppColors.ink400),
                   ],
                 ),
                 const SizedBox(height: 6),
-                const Text(
+                Text(
                   '每一条先给一句原著原话，再拆出它的骨架，请你用同一个骨架写一句自己的话。'
                   '只练结构，不评思想深度。',
                   style: TextStyle(
@@ -166,7 +167,7 @@ class _WritingScreenState extends State<WritingScreen> {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Material(
-        color: Colors.white,
+        color: AppColors.card,
         borderRadius: BorderRadius.circular(16),
         child: InkWell(
           borderRadius: BorderRadius.circular(16),
@@ -187,7 +188,7 @@ class _WritingScreenState extends State<WritingScreen> {
                     Expanded(
                       child: Text(
                         '${p['title']}',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.w800,
                           color: AppColors.ink900,
@@ -206,7 +207,7 @@ class _WritingScreenState extends State<WritingScreen> {
                         ),
                         child: Text(
                           '已写 $done 篇',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 11,
                             color: AppColors.ink700,
                           ),
@@ -219,7 +220,7 @@ class _WritingScreenState extends State<WritingScreen> {
                     padding: const EdgeInsets.only(top: 8),
                     child: Text(
                       '「${p['claim']}」',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12.5,
                         height: 1.6,
                         fontStyle: FontStyle.italic,
@@ -231,7 +232,7 @@ class _WritingScreenState extends State<WritingScreen> {
                   padding: const EdgeInsets.only(top: 8),
                   child: Text(
                     '${p['requirement']}',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12.5,
                       height: 1.6,
                       color: AppColors.ink500,
@@ -241,7 +242,7 @@ class _WritingScreenState extends State<WritingScreen> {
                 const SizedBox(height: 8),
                 Text(
                   '$moves 个必讲要点 · 不少于 $minChars 字',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11.5,
                     color: AppColors.ink400,
                   ),
@@ -321,6 +322,7 @@ class _WritingEditorScreenState extends State<WritingEditorScreen> {
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     final p = widget.prompt;
     final chars = _ctl.text.trim().length;
     final minChars = (p['min_chars'] as num?)?.toInt() ?? 0;
@@ -364,10 +366,10 @@ class _WritingEditorScreenState extends State<WritingEditorScreen> {
                       hintText: '按「原理 → 事例 → 结论」写，先说清对方的错在哪，再说清你的判断凭什么成立。',
                       hintStyle: const TextStyle(fontSize: 13),
                       filled: true,
-                      fillColor: Colors.white,
+                      fillColor: AppColors.card,
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(14),
-                        borderSide: const BorderSide(color: AppColors.line),
+                        borderSide: BorderSide(color: AppColors.line),
                       ),
                     ),
                   ),
@@ -386,7 +388,7 @@ class _WritingEditorScreenState extends State<WritingEditorScreen> {
                       label: const Text('提交批改'),
                     ),
                   ),
-                  const Padding(
+                  Padding(
                     padding: EdgeInsets.only(top: 6),
                     child: Text(
                       '批改在本机完成，草稿自动保存在本机，不会上传。',
@@ -399,7 +401,7 @@ class _WritingEditorScreenState extends State<WritingEditorScreen> {
                   ],
                   if (_showHistory && _history.isNotEmpty) ...[
                     const SizedBox(height: 16),
-                    const Text(
+                    Text(
                       '历次批改',
                       style: TextStyle(
                         fontSize: 15,
@@ -432,7 +434,7 @@ class _WritingEditorScreenState extends State<WritingEditorScreen> {
         children: [
           Text(
             '「$claim」',
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 13,
               height: 1.65,
               fontStyle: FontStyle.italic,
@@ -442,7 +444,7 @@ class _WritingEditorScreenState extends State<WritingEditorScreen> {
           const SizedBox(height: 6),
           Row(
             children: [
-              const Text(
+              Text(
                 '出处不明的判断请先核对原文 ',
                 style: TextStyle(fontSize: 11, color: AppColors.ink400),
               ),
@@ -453,7 +455,7 @@ class _WritingEditorScreenState extends State<WritingEditorScreen> {
                     builder: (_) => const SourceBrowserScreen(),
                   ),
                 ),
-                child: const Text(
+                child: Text(
                   '去原著浏览',
                   style: TextStyle(
                     fontSize: 11,
@@ -475,7 +477,7 @@ class _WritingEditorScreenState extends State<WritingEditorScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
+        Text(
           '必须走到',
           style: TextStyle(
             fontSize: 13,
@@ -489,7 +491,7 @@ class _WritingEditorScreenState extends State<WritingEditorScreen> {
             padding: const EdgeInsets.only(top: 2),
             child: Text(
               '${i + 1}. ${moves.elementAt(i)}',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12.5,
                 height: 1.55,
                 color: AppColors.ink700,
@@ -498,7 +500,7 @@ class _WritingEditorScreenState extends State<WritingEditorScreen> {
           ),
         if (stance.isNotEmpty) ...[
           const SizedBox(height: 8),
-          const Text(
+          Text(
             '立场红线',
             style: TextStyle(
               fontSize: 13,
@@ -512,7 +514,7 @@ class _WritingEditorScreenState extends State<WritingEditorScreen> {
               padding: const EdgeInsets.only(top: 2),
               child: Text(
                 '· $s',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12.5,
                   height: 1.55,
                   color: AppColors.ink700,
@@ -541,7 +543,7 @@ class _WritingEditorScreenState extends State<WritingEditorScreen> {
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.card,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: AppColors.line),
       ),
@@ -552,13 +554,13 @@ class _WritingEditorScreenState extends State<WritingEditorScreen> {
             children: [
               Text(
                 '${(total * 100).round()}',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 30,
                   fontWeight: FontWeight.w900,
                   color: AppColors.brandDeep,
                 ),
               ),
-              const Text(
+              Text(
                 ' 分',
                 style: TextStyle(fontSize: 13, color: AppColors.ink500),
               ),
@@ -569,7 +571,7 @@ class _WritingEditorScreenState extends State<WritingEditorScreen> {
                   color: AppColors.surface,
                   borderRadius: BorderRadius.circular(20),
                 ),
-                child: const Text(
+                child: Text(
                   '本机引擎批改',
                   style: TextStyle(fontSize: 11, color: AppColors.ink500),
                 ),
@@ -588,13 +590,13 @@ class _WritingEditorScreenState extends State<WritingEditorScreen> {
             Container(
               padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
               decoration: BoxDecoration(
-                color: const Color(0xFFFDECEC),
+                color: AppColors.dangerSoft,
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
+                  Text(
                     '立场与用法',
                     style: TextStyle(
                       fontSize: 12.5,
@@ -606,7 +608,7 @@ class _WritingEditorScreenState extends State<WritingEditorScreen> {
                   for (final i in issues)
                     Text(
                       '· $i',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
                         height: 1.55,
                         color: AppColors.ink700,
@@ -620,7 +622,7 @@ class _WritingEditorScreenState extends State<WritingEditorScreen> {
             const SizedBox(height: 10),
             Text(
               '用到的关键概念：${matched.join('、')}',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12,
                 height: 1.55,
                 color: AppColors.ink700,
@@ -629,7 +631,7 @@ class _WritingEditorScreenState extends State<WritingEditorScreen> {
           ],
           if (suggestions.isNotEmpty) ...[
             const SizedBox(height: 10),
-            const Text(
+            Text(
               '改进建议',
               style: TextStyle(
                 fontSize: 12.5,
@@ -641,7 +643,7 @@ class _WritingEditorScreenState extends State<WritingEditorScreen> {
             for (final s in suggestions)
               Text(
                 '· $s',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12.5,
                   height: 1.55,
                   color: AppColors.ink700,
@@ -650,7 +652,7 @@ class _WritingEditorScreenState extends State<WritingEditorScreen> {
           ],
           if (refs.isNotEmpty) ...[
             const SizedBox(height: 10),
-            const Text(
+            Text(
               '你写的和这些要点对得上（仅提示，不计分）',
               style: TextStyle(
                 fontSize: 12.5,
@@ -662,7 +664,7 @@ class _WritingEditorScreenState extends State<WritingEditorScreen> {
             for (final m in refs)
               Text(
                 '· ${m['point']}',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12,
                   height: 1.55,
                   color: AppColors.ink500,
@@ -683,7 +685,7 @@ class _WritingEditorScreenState extends State<WritingEditorScreen> {
             width: 66,
             child: Text(
               label,
-              style: const TextStyle(fontSize: 12.5, color: AppColors.ink700),
+              style: TextStyle(fontSize: 12.5, color: AppColors.ink700),
             ),
           ),
           Expanded(
@@ -705,7 +707,7 @@ class _WritingEditorScreenState extends State<WritingEditorScreen> {
             child: Text(
               '${(score * 100).round()} 分 · 占 ${(weight * 100).round()}%',
               textAlign: TextAlign.right,
-              style: const TextStyle(fontSize: 11, color: AppColors.ink400),
+              style: TextStyle(fontSize: 11, color: AppColors.ink400),
             ),
           ),
         ],
@@ -723,7 +725,7 @@ class _WritingEditorScreenState extends State<WritingEditorScreen> {
       child: Container(
         padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: AppColors.card,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(color: AppColors.line),
         ),
@@ -734,12 +736,12 @@ class _WritingEditorScreenState extends State<WritingEditorScreen> {
                 '第 ${h['version']} 版 · ${dt.month}/${dt.day} '
                 '${dt.hour.toString().padLeft(2, '0')}:'
                 '${dt.minute.toString().padLeft(2, '0')} · $chars 字',
-                style: const TextStyle(fontSize: 12, color: AppColors.ink700),
+                style: TextStyle(fontSize: 12, color: AppColors.ink700),
               ),
             ),
             Text(
               '${(total * 100).round()} 分',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12.5,
                 fontWeight: FontWeight.w800,
                 color: AppColors.brandDeep,

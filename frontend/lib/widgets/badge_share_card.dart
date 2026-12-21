@@ -54,6 +54,7 @@ class BadgeShareCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     return Container(
       width: 360,
       padding: const EdgeInsets.all(24),
@@ -69,7 +70,7 @@ class BadgeShareCard extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Icon(Icons.emoji_events_rounded,
+              Icon(Icons.emoji_events_rounded,
                   color: AppColors.gold, size: 28),
               Container(
                 padding: const EdgeInsets.symmetric(
@@ -113,7 +114,7 @@ class BadgeShareCard extends StatelessWidget {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const Icon(Icons.verified_rounded,
+                Icon(Icons.verified_rounded,
                     color: AppColors.gold, size: 32),
                 const SizedBox(width: 10),
                 Text(
@@ -126,7 +127,7 @@ class BadgeShareCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 10),
-                const Icon(Icons.emoji_events_rounded,
+                Icon(Icons.emoji_events_rounded,
                     color: AppColors.gold, size: 28),
               ],
             ),
@@ -241,6 +242,7 @@ class _BadgeTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(

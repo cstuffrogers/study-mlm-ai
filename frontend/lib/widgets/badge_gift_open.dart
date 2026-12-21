@@ -207,6 +207,7 @@ class _BadgeGiftOpenState extends State<BadgeGiftOpen>
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     final awards = widget.awards;
     final title = awards.isEmpty
         ? '恭喜达成'
@@ -375,6 +376,7 @@ class _Medal extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     final medal = Container(
       width: size,
       height: size,

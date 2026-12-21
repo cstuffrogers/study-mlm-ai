@@ -111,7 +111,7 @@ class _AboutScreenState extends State<AboutScreen> {
     final cur = currentChangelog;
     return _card('更新说明', [
       if (cur == null)
-        const Text(
+        Text(
           '本版本未登记更新说明（发布前会补）。',
           style: TextStyle(fontSize: 12, color: AppColors.ink400),
         )
@@ -125,7 +125,7 @@ class _AboutScreenState extends State<AboutScreen> {
             ),
             child: Text(
               'v${cur.version}',
-              style: const TextStyle(
+              style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
                   color: AppColors.brand),
@@ -133,17 +133,17 @@ class _AboutScreenState extends State<AboutScreen> {
           ),
           const SizedBox(width: 8),
           Text(cur.date,
-              style: const TextStyle(fontSize: 11.5, color: AppColors.ink400)),
+              style: TextStyle(fontSize: 11.5, color: AppColors.ink400)),
           const Spacer(),
           Text('共 ${cur.itemCount} 条',
-              style: const TextStyle(fontSize: 11.5, color: AppColors.ink400)),
+              style: TextStyle(fontSize: 11.5, color: AppColors.ink400)),
         ]),
         const SizedBox(height: 10),
         for (final g in cur.groups) ...[
           Padding(
             padding: const EdgeInsets.only(top: 6, bottom: 4),
             child: Text(g.title,
-                style: const TextStyle(
+                style: TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w700,
                     color: AppColors.ink700)),
@@ -154,7 +154,7 @@ class _AboutScreenState extends State<AboutScreen> {
               child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Padding(
+                    Padding(
                       padding: EdgeInsets.only(top: 6, right: 6),
                       child: SizedBox(
                         width: 4,
@@ -167,7 +167,7 @@ class _AboutScreenState extends State<AboutScreen> {
                     ),
                     Expanded(
                       child: RichBold(item,
-                          style: const TextStyle(
+                          style: TextStyle(
                               fontSize: 12.5,
                               height: 1.55,
                               color: AppColors.ink700)),
@@ -196,14 +196,14 @@ class _AboutScreenState extends State<AboutScreen> {
         margin: const EdgeInsets.only(bottom: 12),
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: AppColors.card,
           borderRadius: BorderRadius.circular(AppRadius.card),
           border: Border.all(color: AppColors.line),
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
-            child: Text(title, style: const TextStyle(
+            child: Text(title, style: TextStyle(
                 fontSize: 14.5, fontWeight: FontWeight.w800, color: AppColors.ink700)),
           ),
           ...children,
@@ -215,10 +215,10 @@ class _AboutScreenState extends State<AboutScreen> {
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           SizedBox(
             width: 96,
-            child: Text(label, style: const TextStyle(fontSize: 12, color: AppColors.ink400)),
+            child: Text(label, style: TextStyle(fontSize: 12, color: AppColors.ink400)),
           ),
           Expanded(
-            child: Text(value, style: const TextStyle(
+            child: Text(value, style: TextStyle(
                 fontSize: 12.5, height: 1.5, color: AppColors.ink700)),
           ),
           ?trailing,
@@ -242,7 +242,7 @@ class _AboutScreenState extends State<AboutScreen> {
           margin: const EdgeInsets.only(bottom: 12),
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: failed ? AppColors.brandSoft : Colors.white,
+            color: failed ? AppColors.brandSoft : AppColors.card,
             borderRadius: BorderRadius.circular(AppRadius.card),
             border: Border.all(color: AppColors.line),
           ),
@@ -257,7 +257,7 @@ class _AboutScreenState extends State<AboutScreen> {
                       ? '更新包没下成'
                       : '正在后台下载更新 ${s.version}'
                           '${s.percentLabel == null ? '' : ' · ${s.percentLabel}'}',
-                  style: const TextStyle(
+                  style: TextStyle(
                       fontSize: 12.5, fontWeight: FontWeight.w700, color: AppColors.ink700),
                 ),
               ),
@@ -287,6 +287,7 @@ class _AboutScreenState extends State<AboutScreen> {
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     final hasGithub = AppMeta.isValidUrl(AppMeta.githubUrl);
     final hasAuthor = AppMeta.author.trim().isNotEmpty;
 
@@ -327,7 +328,7 @@ class _AboutScreenState extends State<AboutScreen> {
               _row('包名', AppMeta.packageName),
               _row('技术栈', AppMeta.stack),
               _row('数据存放', AppMeta.localUrls),
-              const Padding(
+              Padding(
                 padding: EdgeInsets.only(top: 8),
                 child: Text(
                   '客户端版本随安装包发布；内容数据版本是安装包内置资料的版本号，两者编号体系不同。',
@@ -343,7 +344,7 @@ class _AboutScreenState extends State<AboutScreen> {
                   trailing: hasGithub
                       ? IconButton(
                           tooltip: '复制项目地址',
-                          icon: const Icon(Icons.copy_all_outlined, size: 18, color: AppColors.brand),
+                          icon: Icon(Icons.copy_all_outlined, size: 18, color: AppColors.brand),
                           onPressed: () => _copyGithub(context),
                           constraints: const BoxConstraints(),
                           padding: EdgeInsets.zero,
@@ -352,7 +353,7 @@ class _AboutScreenState extends State<AboutScreen> {
               _row('最新版本下载', AppMeta.releasesUrl.replaceFirst('https://', ''),
                   trailing: IconButton(
                     tooltip: '复制下载页地址',
-                    icon: const Icon(Icons.copy_all_outlined, size: 18, color: AppColors.brand),
+                    icon: Icon(Icons.copy_all_outlined, size: 18, color: AppColors.brand),
                     onPressed: () => _copyReleases(context),
                     constraints: const BoxConstraints(),
                     padding: EdgeInsets.zero,
@@ -361,7 +362,7 @@ class _AboutScreenState extends State<AboutScreen> {
                   '${_panUrl.replaceFirst('https://', '')}\n（提取码 $_panPwd）',
                   trailing: IconButton(
                     tooltip: '复制网盘链接与提取码',
-                    icon: const Icon(Icons.copy_all_outlined, size: 18, color: AppColors.brand),
+                    icon: Icon(Icons.copy_all_outlined, size: 18, color: AppColors.brand),
                     onPressed: () => _copyPan(context),
                     constraints: const BoxConstraints(),
                     padding: EdgeInsets.zero,
@@ -374,7 +375,7 @@ class _AboutScreenState extends State<AboutScreen> {
                 '均无隶属关系。仓库内 ${AppMeta.contentWorkCount} 部原著正文的著作权'
                 '不属于本项目，归各作者、译者与出版者；权利状态与异议处理见仓库根目录 '
                 '${AppMeta.contentNoticeDoc}。',
-                style: const TextStyle(fontSize: 11.5, height: 1.65, color: AppColors.ink500),
+                style: TextStyle(fontSize: 11.5, height: 1.65, color: AppColors.ink500),
               ),
               const SizedBox(height: 12),
               Wrap(spacing: 8, runSpacing: 8, children: [
@@ -410,7 +411,7 @@ class _AboutScreenState extends State<AboutScreen> {
             _changelogCard(),
 
             _card('关于本系统', [
-              const Text(
+              Text(
                 '正统马哲深度学习系统：三条学习路线、逐章精读、章节测验与学情分析。'
                 '章节正文随安装包内置，按段落切分、可逐段对照原著；'
                 '延伸阅读用不同颜色标注经典原文 / 历史文献 / 民间理论 / 争议版本，'
@@ -418,7 +419,7 @@ class _AboutScreenState extends State<AboutScreen> {
                 style: TextStyle(fontSize: 12.5, height: 1.65, color: AppColors.ink500),
               ),
               const SizedBox(height: 8),
-              const Text(
+              Text(
                 'Flutter 单机应用 · 无外部 CDN 与字体依赖；'
                 '安卓版不需要后端（本机引擎读书与测试），'
                 '网页版只有朗读合成一项走部署它的那台服务；'
@@ -447,7 +448,7 @@ class _AboutScreenState extends State<AboutScreen> {
               label: const Text('隐私政策 · 用户协议 · 免责声明'),
             ),
             const SizedBox(height: 8),
-            const Text(
+            Text(
               '项目地址与署名来自代码内置常量，客户端不提供修改入口；'
               '需要换仓库地址只能改源码后重新构建。',
               style: TextStyle(fontSize: 11.5, height: 1.6, color: AppColors.ink400),

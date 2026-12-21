@@ -13,11 +13,12 @@ class WeakPointCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 5),
       padding: const EdgeInsets.all(13),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.card,
         borderRadius: BorderRadius.circular(AppRadius.card),
         border: Border.all(color: AppColors.line),
         boxShadow: AppShadows.soft,
@@ -31,7 +32,7 @@ class WeakPointCard extends StatelessWidget {
               color: AppColors.danger.withValues(alpha: 0.08),
               borderRadius: BorderRadius.circular(11),
             ),
-            child: const Icon(Icons.report_gmailerrorred, color: AppColors.danger, size: 22),
+            child: Icon(Icons.report_gmailerrorred, color: AppColors.danger, size: 22),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -57,8 +58,8 @@ class WeakPointCard extends StatelessWidget {
                         minimumSize: Size.zero,
                       ),
                       onPressed: onDeepLearn,
-                      icon: const Icon(Icons.menu_book_outlined, size: 14, color: AppColors.brand),
-                      label: const Text('深入学习',
+                      icon: Icon(Icons.menu_book_outlined, size: 14, color: AppColors.brand),
+                      label: Text('深入学习',
                           style: TextStyle(fontSize: 11.5, color: AppColors.brand)),
                     ),
                   ),

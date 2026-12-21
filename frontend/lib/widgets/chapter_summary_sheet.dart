@@ -16,10 +16,11 @@ class ChapterSummarySheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-      decoration: const BoxDecoration(
-        color: Colors.white,
+      decoration: BoxDecoration(
+        color: AppColors.card,
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       child: Column(
@@ -48,7 +49,7 @@ class ChapterSummarySheet extends StatelessWidget {
             const Text('本章小结', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
           ]),
           const SizedBox(height: 16),
-          Row(children: const [
+          Row(children: [
             Icon(Icons.check_circle, size: 15, color: AppColors.success),
             SizedBox(width: 6),
             Text('要点', style: TextStyle(fontWeight: FontWeight.w700)),
@@ -57,7 +58,7 @@ class ChapterSummarySheet extends StatelessWidget {
           ...keyPoints.map((e) => Padding(
                 padding: const EdgeInsets.symmetric(vertical: 3),
                 child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  const Padding(
+                  Padding(
                     padding: EdgeInsets.only(top: 2),
                     child: Icon(Icons.check_circle_outline, size: 16, color: AppColors.success),
                   ),
@@ -67,7 +68,7 @@ class ChapterSummarySheet extends StatelessWidget {
               )),
           if (toReinforce.isNotEmpty) ...[
             const SizedBox(height: 16),
-            Row(children: const [
+            Row(children: [
               Icon(Icons.error_outline, size: 15, color: AppColors.danger),
               SizedBox(width: 6),
               Text('待巩固', style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.danger)),
@@ -76,9 +77,9 @@ class ChapterSummarySheet extends StatelessWidget {
             ...toReinforce.map((e) => Padding(
                   padding: const EdgeInsets.symmetric(vertical: 3),
                   child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    const Padding(
+                    Padding(
                       padding: EdgeInsets.only(top: 2),
-                      child: Icon(Icons.error_outline, size: 16, color: Color(0xFFEF4444)),
+                      child: Icon(Icons.error_outline, size: 16, color: AppColors.danger),
                     ),
                     const SizedBox(width: 8),
                     Expanded(child: Text(e, style: const TextStyle(fontSize: 13, height: 1.5))),

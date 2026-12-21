@@ -12,13 +12,13 @@ import '../theme/app_theme.dart';
 import '../widgets/anim.dart';
 import 'work_reader_screen.dart';
 
-const _categoryColors = <String, Color>{
-  '唯物论': Color(0xFFC8161D),
-  '辩证法': Color(0xFF7A0E13),
-  '认识论': Color(0xFFD4A017),
-  '历史观': Color(0xFF16A34A),
-  '政治经济学': Color(0xFF1D4ED8),
-  '科学社会主义': Color(0xFF9333EA),
+Map<String, Color> get _categoryColors => {
+  '唯物论': AppColors.brand,
+  '辩证法': AppColors.brandDeep,
+  '认识论': AppColors.gold,
+  '历史观': AppColors.success,
+  '政治经济学': AppColors.blue,
+  '科学社会主义': AppColors.purple,
 };
 
 class ConceptPathScreen extends StatefulWidget {
@@ -90,6 +90,7 @@ class _ConceptPathScreenState extends State<ConceptPathScreen> {
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: Column(
@@ -151,7 +152,7 @@ class _ConceptPathScreenState extends State<ConceptPathScreen> {
             onTap: _busy ? null : () => _pick(asTarget: false),
           ),
         ),
-        const Padding(
+        Padding(
           padding: EdgeInsets.symmetric(horizontal: 8),
           child: Icon(Icons.arrow_forward, size: 16, color: AppColors.ink400),
         ),
@@ -187,7 +188,7 @@ class _ConceptPathScreenState extends State<ConceptPathScreen> {
           children: [
             Text(
               label,
-              style: const TextStyle(fontSize: 11.5, color: AppColors.ink400),
+              style: TextStyle(fontSize: 11.5, color: AppColors.ink400),
             ),
             const SizedBox(height: 4),
             Row(
@@ -204,7 +205,7 @@ class _ConceptPathScreenState extends State<ConceptPathScreen> {
                     ),
                   ),
                 ),
-                const Icon(
+                Icon(
                   Icons.expand_more,
                   size: 18,
                   color: AppColors.ink400,
@@ -233,7 +234,7 @@ class _ConceptPathScreenState extends State<ConceptPathScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
+            Text(
               '这两个概念之间还没有连上的依据',
               style: TextStyle(
                 fontSize: 14,
@@ -256,7 +257,7 @@ class _ConceptPathScreenState extends State<ConceptPathScreen> {
       );
     }
     if (steps.isEmpty) {
-      return const Text(
+      return Text(
         '这是同一个概念，不必查链路。',
         style: TextStyle(fontSize: 12.5, color: AppColors.ink500),
       );
@@ -266,7 +267,7 @@ class _ConceptPathScreenState extends State<ConceptPathScreen> {
       children: [
         Text(
           '共 ${steps.length} 步 · 每步都能读原文核对',
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.w700,
             color: AppColors.ink500,
@@ -322,7 +323,7 @@ class _ConceptPathScreenState extends State<ConceptPathScreen> {
                 Expanded(
                   child: Text(
                     '${head['name'] ?? ''} → ${tail['name'] ?? ''}',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 14,
                       height: 1.5,
                       fontWeight: FontWeight.w800,
@@ -354,7 +355,7 @@ class _ConceptPathScreenState extends State<ConceptPathScreen> {
               const SizedBox(height: 8),
               Text(
                 note,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12.5,
                   height: 1.7,
                   color: AppColors.ink700,
@@ -363,7 +364,7 @@ class _ConceptPathScreenState extends State<ConceptPathScreen> {
             ],
             const SizedBox(height: 10),
             if (quote.isEmpty)
-              const Text(
+              Text(
                 '这一步的原文句子本机暂时截不到，只保留关系本身。',
                 style: TextStyle(fontSize: 11.5, color: AppColors.ink400),
               )
@@ -379,7 +380,7 @@ class _ConceptPathScreenState extends State<ConceptPathScreen> {
                   children: [
                     Text(
                       '原文：$quote',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12.5,
                         height: 1.7,
                         color: AppColors.ink900,
@@ -394,7 +395,7 @@ class _ConceptPathScreenState extends State<ConceptPathScreen> {
                               '$work · ${loc['section'] ?? ''}',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 11,
                                 color: AppColors.ink400,
                               ),
@@ -412,7 +413,7 @@ class _ConceptPathScreenState extends State<ConceptPathScreen> {
                                   ),
                                 ),
                               ),
-                              child: const Text(
+                              child: Text(
                                 '读原文',
                                 style: TextStyle(
                                   fontSize: 11.5,
@@ -482,12 +483,13 @@ class _ConceptPickerState extends State<_ConceptPicker> {
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     return DraggableScrollableSheet(
       initialChildSize: 0.72,
       minChildSize: 0.4,
       maxChildSize: 0.94,
       builder: (context, scroll) => Container(
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           color: AppColors.surface,
           borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
         ),
@@ -514,14 +516,14 @@ class _ConceptPickerState extends State<_ConceptPicker> {
                   prefixIcon: const Icon(Icons.search, size: 18),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(AppRadius.chip),
-                    borderSide: const BorderSide(color: AppColors.line),
+                    borderSide: BorderSide(color: AppColors.line),
                   ),
                 ),
               ),
             ),
             Expanded(
               child: _items.isEmpty
-                  ? const Center(
+                  ? Center(
                       child: Text(
                         '没有匹配的概念',
                         style: TextStyle(
@@ -543,7 +545,7 @@ class _ConceptPickerState extends State<_ConceptPicker> {
                           dense: true,
                           title: Text(
                             '${c['name']}',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.w700,
                               color: AppColors.ink900,

@@ -81,11 +81,12 @@ class _NoteQuoteSheetState extends State<NoteQuoteSheet> {
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     final h = MediaQuery.of(context).size.height;
     return Container(
       constraints: BoxConstraints(maxHeight: h * 0.8),
-      decoration: const BoxDecoration(
-        color: Colors.white,
+      decoration: BoxDecoration(
+        color: AppColors.card,
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       child: SafeArea(
@@ -111,7 +112,7 @@ class _NoteQuoteSheetState extends State<NoteQuoteSheet> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
+                        Text(
                           '这条笔记的原文',
                           style: TextStyle(
                             fontSize: 15,
@@ -124,7 +125,7 @@ class _NoteQuoteSheetState extends State<NoteQuoteSheet> {
                           widget.work.isEmpty ? '未标注著作' : widget.work,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12.5,
                             fontWeight: FontWeight.w700,
                             color: AppColors.brandDeep,
@@ -153,7 +154,7 @@ class _NoteQuoteSheetState extends State<NoteQuoteSheet> {
                       const SizedBox(height: 14),
                       Row(
                         children: [
-                          const Text(
+                          Text(
                             '我的笔记',
                             style: TextStyle(
                               fontSize: 12,
@@ -174,7 +175,7 @@ class _NoteQuoteSheetState extends State<NoteQuoteSheet> {
                               ),
                               child: Text(
                                 widget.tag,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 11,
                                   color: AppColors.ink700,
                                 ),
@@ -187,7 +188,7 @@ class _NoteQuoteSheetState extends State<NoteQuoteSheet> {
                         const SizedBox(height: 6),
                         SelectableText(
                           widget.note,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 14,
                             height: 1.55,
                             color: AppColors.ink700,
@@ -259,7 +260,7 @@ class _NoteQuoteSheetState extends State<NoteQuoteSheet> {
           color: AppColors.goldSoft,
           borderRadius: BorderRadius.circular(12),
         ),
-        child: const Text(
+        child: Text(
           '这条笔记没有记下原文出处，只能看自己的想法。',
           style: TextStyle(fontSize: 13, color: AppColors.ink700, height: 1.5),
         ),
@@ -280,7 +281,7 @@ class _NoteQuoteSheetState extends State<NoteQuoteSheet> {
         children: [
           SelectableText(
             _quote,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 15,
               height: 1.7,
               color: AppColors.ink900,

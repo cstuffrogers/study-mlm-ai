@@ -116,7 +116,7 @@ class _UpdateHostState extends State<UpdateHost> {
                   value: p,
                   minHeight: 4,
                   backgroundColor: Colors.white24,
-                  valueColor: const AlwaysStoppedAnimation<Color>(AppColors.gold),
+                  valueColor: AlwaysStoppedAnimation<Color>(AppColors.gold),
                 ),
               ),
               const SizedBox(height: 4),

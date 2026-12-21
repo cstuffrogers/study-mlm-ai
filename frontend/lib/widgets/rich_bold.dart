@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../theme/app_theme.dart';
 
 /// 极简粗体标记渲染：`**xxx**` 渲染为加粗，其余原样显示。
 ///
@@ -21,6 +22,7 @@ class RichBold extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     final base = style ?? DefaultTextStyle.of(context).style;
     final parts = text.split('**');
     // 少于 3 段说明 `**` 没成对（0 段或单个标记）→ 原样显示，不做任何吞字。

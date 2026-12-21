@@ -6,6 +6,7 @@ import '../services/content_service_api.dart';
 import '../widgets/speak_button.dart';
 import 'chat_markdown.dart';
 import 'chunk_tag.dart';
+import '../theme/app_theme.dart';
 
 class ProvenanceSheet extends StatelessWidget {
   final List<ProvenanceCard> cards;
@@ -15,6 +16,7 @@ class ProvenanceSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     if (cards.isEmpty) {
       return Padding(
         padding: const EdgeInsets.all(16),
@@ -29,7 +31,7 @@ class ProvenanceSheet extends StatelessWidget {
         final c = cards[i];
         return Card(
           elevation: 0,
-          color: const Color(0xFFFBF7F5),
+          color: AppColors.surface,
           child: Padding(
             padding: const EdgeInsets.all(10),
             child: Column(
@@ -40,7 +42,7 @@ class ProvenanceSheet extends StatelessWidget {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFC8161D),
+                        color: AppColors.brand,
                         borderRadius: BorderRadius.circular(4),
                       ),
                       child: Text(
@@ -72,12 +74,12 @@ class ProvenanceSheet extends StatelessWidget {
                     const SizedBox(width: 6),
                     Text(
                       '权威 ${(c.authorityScore * 100).round()}%',
-                      style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                      style: TextStyle(fontSize: 11, color: AppColors.ink500),
                     ),
                   ],
                 ),
                 const SizedBox(height: 6),
-                SelectableText(c.excerpt, style: const TextStyle(fontSize: 12, color: Color(0xFF334155))),
+                SelectableText(c.excerpt, style: TextStyle(fontSize: 12, color: AppColors.ink700)),
                 Align(
                   alignment: Alignment.centerLeft,
                   child: TextButton.icon(
@@ -86,9 +88,9 @@ class ProvenanceSheet extends StatelessWidget {
                       minimumSize: const Size(0, 28),
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     ),
-                    icon: const Icon(Icons.open_in_new, size: 13, color: Color(0xFFC8161D)),
-                    label: const Text('查看完整原文',
-                        style: TextStyle(fontSize: 11.5, color: Color(0xFFC8161D))),
+                    icon: Icon(Icons.open_in_new, size: 13, color: AppColors.brand),
+                    label: Text('查看完整原文',
+                        style: TextStyle(fontSize: 11.5, color: AppColors.brand)),
                     onPressed: () => showChunkCard(context, c.chunkId, fallbackText: c.excerpt),
                   ),
                 ),
@@ -118,7 +120,7 @@ class ProvenanceSheet extends StatelessWidget {
           Icon(ok ? Icons.check_circle : Icons.warning,
               size: 12, color: Color(ok ? 0xFF10B981 : 0xFFE11D48)),
           const SizedBox(width: 2),
-          Text(label, style: const TextStyle(fontSize: 10, color: Color(0xFF64748B))),
+          Text(label, style: TextStyle(fontSize: 10, color: AppColors.ink500)),
         ],
       ),
     );

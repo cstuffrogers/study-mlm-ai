@@ -9,10 +9,10 @@ import '../theme/app_theme.dart';
 import 'anim.dart';
 import '../screens/route_map.dart';
 
-const _routeAccents = <List<Color>>[
-  [Color(0xFFC8161D), Color(0xFF9E1520)], // 党旗红
-  [Color(0xFF9E1520), Color(0xFF7A0E13)], // 绛红
-  [Color(0xFFB45309), Color(0xFFC8161D)], // 檀金
+List<List<Color>> get _routeAccents => [
+  [AppColors.brand, AppColors.brandDeep], // 党旗红
+  [AppColors.brandDeep, AppColors.brandDeep], // 绛红
+  [AppColors.warning, AppColors.brand], // 檀金
 ];
 
 const _routeIcons = <IconData>[Icons.menu_book, Icons.groups, Icons.public];
@@ -58,6 +58,7 @@ class _RouteCardsViewState extends State<RouteCardsView> {
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     return FutureBuilder<List<LearningRoute>>(
       future: _future,
       builder: (context, snap) {
@@ -85,7 +86,7 @@ class _RouteCardsViewState extends State<RouteCardsView> {
                     borderRadius: BorderRadius.circular(AppRadius.chip),
                     border: Border.all(color: AppColors.brand.withValues(alpha: 0.25)),
                   ),
-                  child: const Row(children: [
+                  child: Row(children: [
                     Icon(Icons.hub_outlined, color: AppColors.brand, size: 20),
                     SizedBox(width: 8),
                     Expanded(
@@ -114,7 +115,7 @@ class _RouteCardsViewState extends State<RouteCardsView> {
       child: GradientCard(
         margin: const EdgeInsets.only(bottom: 14),
         padding: EdgeInsets.zero,
-        gradient: const LinearGradient(colors: [Colors.white, Colors.white]),
+        gradient: LinearGradient(colors: [AppColors.card, AppColors.card]),
         onTap: () => _pick(r),
         child: Padding(
           padding: const EdgeInsets.all(16),
@@ -145,15 +146,15 @@ class _RouteCardsViewState extends State<RouteCardsView> {
                 ),
                 Container(
                   padding: const EdgeInsets.all(6),
-                  decoration: const BoxDecoration(
+                  decoration: BoxDecoration(
                     color: AppColors.surface,
                     shape: BoxShape.circle,
                   ),
-                  child: const Icon(Icons.chevron_right, color: AppColors.ink400, size: 20),
+                  child: Icon(Icons.chevron_right, color: AppColors.ink400, size: 20),
                 ),
               ]),
               const SizedBox(height: 12),
-              Text(r.goal, style: const TextStyle(color: AppColors.ink500, height: 1.5)),
+              Text(r.goal, style: TextStyle(color: AppColors.ink500, height: 1.5)),
               const SizedBox(height: 12),
               // 用 Wrap 而不是 Row：字号放大到 1.5 倍时「预估时长 + 共享地基」
               // 一行放不下，Row 会横向溢出 17px。
@@ -163,10 +164,10 @@ class _RouteCardsViewState extends State<RouteCardsView> {
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   Row(mainAxisSize: MainAxisSize.min, children: [
-                    const Icon(Icons.schedule, size: 14, color: AppColors.ink400),
+                    Icon(Icons.schedule, size: 14, color: AppColors.ink400),
                     const SizedBox(width: 4),
                     Text(r.estDuration,
-                        style: const TextStyle(fontSize: 12, color: AppColors.ink400)),
+                        style: TextStyle(fontSize: 12, color: AppColors.ink400)),
                   ]),
                   if (r.sharesFoundation)
                     Container(
@@ -175,7 +176,7 @@ class _RouteCardsViewState extends State<RouteCardsView> {
                       color: AppColors.success.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(20),
                     ),
-                    child: const Row(mainAxisSize: MainAxisSize.min, children: [
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
                       Icon(Icons.hub, size: 11, color: AppColors.success),
                       SizedBox(width: 3),
                       Text('共享地基', style: TextStyle(fontSize: 11, color: AppColors.success)),

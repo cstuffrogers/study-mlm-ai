@@ -28,6 +28,12 @@ class LocalStoreKeys {
   /// 设置（当前路线、阅读偏好、大模型 API 配置、数据版本…）
   static const String settings = 'off_settings';
 
+  /// 全局日/夜模式：true = 夜间（SharedPreferences 直读，不分著作）。
+  ///
+  /// 旧版只有阅读器的 `reader_night`；升级时若本键不存在，
+  /// data_compat.dart 会从旧键迁出初值，保证老用户的选择不丢。
+  static const String uiMode = 'off_ui_mode';
+
   /// 学情信号（对话 / 费曼）
   static const String signals = 'off_signals';
 
@@ -115,9 +121,10 @@ class LocalStoreKeys {
   /// 上次阅读页（原文浏览记录）
   static const String readerLastPage = 'last';
 
-  /// 原文阅读器的夜间配色（全局偏好，不分著作；P3-10）。
+  /// 原文阅读器的夜间配色（旧版 P3-10 的阅读器独立偏好）。
   ///
-  /// 键只许新增不许改名：这条是从旧版本升级上来的机器也要能读。
+  /// 键只许新增不许改名/删除：保留它做升级兼容与回写，新的全局开关
+  /// 以 [uiMode] 为准。
   static const String readerNight = 'reader_night';
 
   static const List<String> readerSuffixes = [

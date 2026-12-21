@@ -59,6 +59,7 @@ class _TimelineScreenState extends State<TimelineScreen> {
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: Column(
@@ -102,7 +103,7 @@ class _TimelineScreenState extends State<TimelineScreen> {
         color: AppColors.brandSoft,
         borderRadius: BorderRadius.circular(14),
       ),
-      child: const Text(
+      child: Text(
         '按年代读原著，看的不是「谁先谁后」，而是问题怎么被提出、概念怎么被改造。'
         '年代标「约」「年代」的是史料只能定到这个精度；没定到年代的单独列在最后，不做推测。',
         style: TextStyle(fontSize: 12.5, height: 1.65, color: AppColors.ink700),
@@ -117,7 +118,7 @@ class _TimelineScreenState extends State<TimelineScreen> {
       padding: const EdgeInsets.only(bottom: 12),
       child: Container(
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: AppColors.card,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(color: AppColors.line),
         ),
@@ -129,7 +130,7 @@ class _TimelineScreenState extends State<TimelineScreen> {
             initiallyExpanded: works.isNotEmpty,
             title: Text(
               '${era['label']}',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.w800,
                 color: AppColors.ink900,
@@ -139,7 +140,7 @@ class _TimelineScreenState extends State<TimelineScreen> {
               padding: const EdgeInsets.only(top: 4),
               child: Text(
                 '${era['evolution_note']}',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12.5,
                   height: 1.55,
                   color: AppColors.ink500,
@@ -158,7 +159,7 @@ class _TimelineScreenState extends State<TimelineScreen> {
                         padding: const EdgeInsets.only(top: 2),
                         child: Text(
                           '${e['year']}',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w700,
                             color: AppColors.warning,
@@ -171,7 +172,7 @@ class _TimelineScreenState extends State<TimelineScreen> {
                           children: [
                             Text(
                               '${e['title']}',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w700,
                                 color: AppColors.ink900,
@@ -182,7 +183,7 @@ class _TimelineScreenState extends State<TimelineScreen> {
                                 padding: const EdgeInsets.only(top: 2),
                                 child: Text(
                                   '${e['description']}',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 12,
                                     height: 1.55,
                                     color: AppColors.ink500,
@@ -196,7 +197,7 @@ class _TimelineScreenState extends State<TimelineScreen> {
                   ),
                 ),
               if (works.isEmpty)
-                const Padding(
+                Padding(
                   padding: EdgeInsets.symmetric(vertical: 6),
                   child: Text(
                     '本机未收录这一时期的原著。',
@@ -241,7 +242,7 @@ class _TimelineScreenState extends State<TimelineScreen> {
                         work,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 13.5,
                           fontWeight: FontWeight.w700,
                           color: AppColors.ink900,
@@ -251,7 +252,7 @@ class _TimelineScreenState extends State<TimelineScreen> {
                     const SizedBox(width: 8),
                     Text(
                       year,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 11.5,
                         fontWeight: FontWeight.w700,
                         color: AppColors.brandDeep,
@@ -267,7 +268,7 @@ class _TimelineScreenState extends State<TimelineScreen> {
                         if (kind.isNotEmpty) kind,
                         if (summary.isNotEmpty) summary,
                       ].join(' · '),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
                         height: 1.5,
                         color: AppColors.ink500,
@@ -286,7 +287,7 @@ class _TimelineScreenState extends State<TimelineScreen> {
     final rows = _works.where((w) => '${w['precision']}' == 'unknown').toList();
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.card,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: AppColors.line),
       ),
@@ -298,7 +299,7 @@ class _TimelineScreenState extends State<TimelineScreen> {
           onExpansionChanged: (v) => setState(() => _showUnknown = v),
           tilePadding: const EdgeInsets.fromLTRB(14, 4, 8, 4),
           childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
-          title: const Text(
+          title: Text(
             '年代待考',
             style: TextStyle(
               fontSize: 15,
@@ -306,7 +307,7 @@ class _TimelineScreenState extends State<TimelineScreen> {
               color: AppColors.ink900,
             ),
           ),
-          subtitle: const Padding(
+          subtitle: Padding(
             padding: EdgeInsets.only(top: 4),
             child: Text(
               '这些著作的写作年份在史料上没有定论，不猜一个年份塞进上面某个年代。',

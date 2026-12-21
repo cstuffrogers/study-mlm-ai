@@ -34,6 +34,9 @@ Future<void> main() async {
   final freshInstall = LocalDb.settings['data_schema'] == null;
   // 升级兼容闸门：只补字段、只登记数据版本，绝不删除/改名用户数据。
   await DataCompat.run();
+  // 日/夜模式偏好（含旧阅读器 reader_night 的迁移）在首帧前读好，
+  // 避免启动时先闪一下日间再切夜间。
+  await AppThemeMode.instance.load();
   await OfflineContent.ensureMeta();
   // 初始化朗读引擎（安卓走系统 TTS；Web 预取浏览器语音）。不等待结果，避免拖慢冷启动。
   ttsInit();
@@ -121,15 +124,23 @@ class MarxismReaderApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MultiProvider(
-      providers: [
-        ChangeNotifierProvider(create: (_) => ChatService()..connect()),
-        ChangeNotifierProvider(create: (_) => SyncController()..init()),
-      ],
-      child: MaterialApp(
-        title: '唯物 · 马哲精读',
-        debugShowCheckedModeBanner: false,
-        theme: AppTheme.build(),
+    AppThemeMode.watch(context);
+    final mode = AppThemeMode.instance;
+    return ThemeModeScope(
+      mode: mode,
+      child: ListenableBuilder(
+        listenable: mode,
+        builder: (context, _) => MultiProvider(
+          providers: [
+            ChangeNotifierProvider(create: (_) => ChatService()..connect()),
+            ChangeNotifierProvider(create: (_) => SyncController()..init()),
+          ],
+          child: MaterialApp(
+            title: '唯物 · 马哲精读',
+            debugShowCheckedModeBanner: false,
+            theme: AppTheme.build(),
+            // 日/夜切换时 AppColors 立即换值；关掉主题 200ms 补间避免半帧两套色。
+            themeAnimationDuration: Duration.zero,
         // D212：Material/Cupertino 自带文案一律用中文。不挂这几个 delegate 时，
         // AppBar 自动生成的返回键提示是 "Back"、长按原文选中弹出的是
         // Cut/Copy/Paste、下拉菜单提示是 "Show menu" —— 中文应用里很硆眼。
@@ -158,10 +169,12 @@ class MarxismReaderApp extends StatelessWidget {
             ),
           );
         },
-        // 两个观察者分工：换页面停、弹层关闭停（弹层打开时不停，见 tts_autostop.dart）。
-        navigatorObservers: [TtsStopOnRouteChange(), TtsStopOnSheetClose()],
-        navigatorKey: appNavigatorKey,
-        home: const HomeScreen(),
+            // 两个观察者分工：换页面停、弹层关闭停（弹层打开时不停，见 tts_autostop.dart）。
+            navigatorObservers: [TtsStopOnRouteChange(), TtsStopOnSheetClose()],
+            navigatorKey: appNavigatorKey,
+            home: const HomeScreen(),
+          ),
+        ),
       ),
     );
   }

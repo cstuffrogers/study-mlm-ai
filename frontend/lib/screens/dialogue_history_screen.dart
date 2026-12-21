@@ -187,6 +187,7 @@ class _DialogueHistoryScreenState extends State<DialogueHistoryScreen> {
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     return LayoutBuilder(builder: (context, c) {
       final wide = c.maxWidth >= 760;
       if (wide) {
@@ -264,11 +265,11 @@ class _DialogueHistoryScreenState extends State<DialogueHistoryScreen> {
         child: Padding(
           padding: const EdgeInsets.all(24),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            const Icon(Icons.cloud_off_rounded, size: 44, color: AppColors.ink400),
+            Icon(Icons.cloud_off_rounded, size: 44, color: AppColors.ink400),
             const SizedBox(height: 12),
             Text('会话记录没能读出来：$_error',
                 textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 13, color: AppColors.ink500)),
+                style: TextStyle(fontSize: 13, color: AppColors.ink500)),
             const SizedBox(height: 10),
             OutlinedButton(onPressed: _load, child: const Text('重试')),
           ]),
@@ -276,7 +277,7 @@ class _DialogueHistoryScreenState extends State<DialogueHistoryScreen> {
       );
     }
     if (_list.isEmpty) {
-      return const Center(
+      return Center(
         child: Padding(
           padding: EdgeInsets.all(24),
           child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
@@ -311,7 +312,7 @@ class _DialogueHistoryScreenState extends State<DialogueHistoryScreen> {
           title: Text(_titleOf(d),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
+              style: TextStyle(
                   fontSize: 13.5, fontWeight: FontWeight.w700, color: AppColors.ink700)),
           subtitle: Padding(
             padding: const EdgeInsets.only(top: 3),
@@ -331,13 +332,13 @@ class _DialogueHistoryScreenState extends State<DialogueHistoryScreen> {
                 child: Text('${msgs.length} 条 · ${_ago(d['updated_at'])}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 11, color: AppColors.ink400)),
+                    style: TextStyle(fontSize: 11, color: AppColors.ink400)),
               ),
             ]),
           ),
           trailing: IconButton(
             tooltip: '删除',
-            icon: const Icon(Icons.delete_outline, size: 18, color: AppColors.ink400),
+            icon: Icon(Icons.delete_outline, size: 18, color: AppColors.ink400),
             onPressed: () => _delete(id),
           ),
           onTap: () => setState(() {
@@ -368,7 +369,7 @@ class _DialogueHistoryScreenState extends State<DialogueHistoryScreen> {
   // ------------------------------------------------------------- 消息
   Widget _messagePane(Map<String, dynamic>? doc) {
     if (doc == null) {
-      return const Center(
+      return Center(
           child: Text('从列表里选一段会话', style: TextStyle(color: AppColors.ink400)));
     }
     final id = '${doc['id']}';
@@ -393,13 +394,13 @@ class _DialogueHistoryScreenState extends State<DialogueHistoryScreen> {
           child: Text(_titleOf(doc),
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
+              style: TextStyle(
                   fontSize: 15, fontWeight: FontWeight.w800, color: AppColors.ink700)),
         ),
         const Divider(height: 1),
         Expanded(
           child: msgs.isEmpty
-              ? const Center(child: Text('该会话暂无消息', style: TextStyle(color: AppColors.ink400)))
+              ? Center(child: Text('该会话暂无消息', style: TextStyle(color: AppColors.ink400)))
               : ListView.builder(
                   padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
                   itemCount: msgs.length,
@@ -414,13 +415,13 @@ class _DialogueHistoryScreenState extends State<DialogueHistoryScreen> {
             color: AppColors.danger.withValues(alpha: 0.06),
             padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
             child: Row(children: [
-              const Icon(Icons.error_outline, size: 16, color: AppColors.danger),
+              Icon(Icons.error_outline, size: 16, color: AppColors.danger),
               const SizedBox(width: 6),
               Expanded(
                 child: Text('没能答上来：$err',
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 12, color: AppColors.danger)),
+                    style: TextStyle(fontSize: 12, color: AppColors.danger)),
               ),
               TextButton(
                 onPressed: chat.pending ? null : chat.retryLast,
@@ -438,8 +439,8 @@ class _DialogueHistoryScreenState extends State<DialogueHistoryScreen> {
   Widget _composer(String id, ChatService chat) {
     final pending = chat.pending;
     return Container(
-      decoration: const BoxDecoration(
-        color: Colors.white,
+      decoration: BoxDecoration(
+        color: AppColors.card,
         border: Border(top: BorderSide(color: AppColors.line)),
       ),
       padding: const EdgeInsets.fromLTRB(12, 8, 6, 8),
@@ -454,21 +455,21 @@ class _DialogueHistoryScreenState extends State<DialogueHistoryScreen> {
                 minLines: 1,
                 maxLines: 4,
                 textInputAction: TextInputAction.send,
-                style: const TextStyle(fontSize: 14, color: AppColors.ink700),
+                style: TextStyle(fontSize: 14, color: AppColors.ink700),
                 decoration: InputDecoration(
                   isDense: true,
                   hintText: '继续这段对话…',
                   hintStyle:
-                      const TextStyle(fontSize: 13.5, color: AppColors.ink400),
+                      TextStyle(fontSize: 13.5, color: AppColors.ink400),
                   contentPadding:
                       const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(20),
-                    borderSide: const BorderSide(color: AppColors.line),
+                    borderSide: BorderSide(color: AppColors.line),
                   ),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(20),
-                    borderSide: const BorderSide(color: AppColors.line),
+                    borderSide: BorderSide(color: AppColors.line),
                   ),
                 ),
                 onSubmitted: (_) => _send(id),
@@ -484,7 +485,7 @@ class _DialogueHistoryScreenState extends State<DialogueHistoryScreen> {
                       height: 18,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : const Icon(Icons.send_rounded, color: AppColors.brand),
+                  : Icon(Icons.send_rounded, color: AppColors.brand),
             ),
           ],
         ),
@@ -510,7 +511,7 @@ class _DialogueHistoryScreenState extends State<DialogueHistoryScreen> {
         margin: const EdgeInsets.only(bottom: 12),
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: isUser ? AppColors.brand : Colors.white,
+          color: isUser ? AppColors.brand : AppColors.card,
           borderRadius: BorderRadius.circular(14),
           border: isUser
               ? null
@@ -533,9 +534,9 @@ class _DialogueHistoryScreenState extends State<DialogueHistoryScreen> {
                 ),
                 if (blocked) ...[
                   const SizedBox(width: 6),
-                  const Icon(Icons.shield_outlined, size: 13, color: AppColors.danger),
+                  Icon(Icons.shield_outlined, size: 13, color: AppColors.danger),
                   const SizedBox(width: 3),
-                  const Text('防偏离拦截',
+                  Text('防偏离拦截',
                       style: TextStyle(
                           fontSize: 10.5, color: AppColors.danger, fontWeight: FontWeight.w700)),
                 ],

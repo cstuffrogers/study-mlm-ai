@@ -21,21 +21,21 @@ import 'chapter_test.dart';
 import 'concept_path_screen.dart';
 import 'work_reader_screen.dart';
 
-const _categoryColors = <String, Color>{
-  '唯物论': Color(0xFFC8161D),
-  '辩证法': Color(0xFF7A0E13),
-  '认识论': Color(0xFFD4A017),
-  '历史观': Color(0xFF16A34A),
-  '政治经济学': Color(0xFF1D4ED8),
-  '科学社会主义': Color(0xFF9333EA),
+Map<String, Color> get _categoryColors => {
+  '唯物论': AppColors.brand,
+  '辩证法': AppColors.brandDeep,
+  '认识论': AppColors.gold,
+  '历史观': AppColors.success,
+  '政治经济学': AppColors.blue,
+  '科学社会主义': AppColors.purple,
 };
 
-const _relationColors = <String, Color>{
-  'determines': Color(0xFFC8161D),
-  'opposes': Color(0xFF991B1B),
-  'equivalent': Color(0xFF6B5D59),
-  'form_of': Color(0xFF1D4ED8),
-  'derives': Color(0xFF16A34A),
+Map<String, Color> get _relationColors => {
+  'determines': AppColors.brand,
+  'opposes': AppColors.danger,
+  'equivalent': AppColors.ink500,
+  'form_of': AppColors.blue,
+  'derives': AppColors.success,
 };
 
 class ConceptGraphScreen extends StatefulWidget {
@@ -224,6 +224,7 @@ class _ConceptGraphScreenState extends State<ConceptGraphScreen> {
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     final nodes = _nodes;
     return Scaffold(
       backgroundColor: Colors.transparent,
@@ -257,7 +258,7 @@ class _ConceptGraphScreenState extends State<ConceptGraphScreen> {
                         if (_focusId != null) _focusBar(),
                         Expanded(
                           child: nodes.isEmpty
-                              ? const Center(
+                              ? Center(
                                   child: Text(
                                     '没有符合条件的概念',
                                     style: TextStyle(
@@ -315,26 +316,26 @@ class _ConceptGraphScreenState extends State<ConceptGraphScreen> {
       margin: const EdgeInsets.fromLTRB(12, 0, 12, 6),
       padding: const EdgeInsets.fromLTRB(10, 4, 4, 4),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.92),
+        color: AppColors.card.withValues(alpha: 0.92),
         borderRadius: BorderRadius.circular(10),
         border: Border.all(color: AppColors.brandSoft),
       ),
       child: Row(
         children: [
-          const Icon(Icons.my_location, size: 15, color: AppColors.brand),
+          Icon(Icons.my_location, size: 15, color: AppColors.brand),
           const SizedBox(width: 6),
           Expanded(
             child: Text(
               '已定位到「$_focusName」',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 12, color: AppColors.ink700),
+              style: TextStyle(fontSize: 12, color: AppColors.ink700),
             ),
           ),
           IconButton(
             tooltip: '取消定位',
             visualDensity: VisualDensity.compact,
-            icon: const Icon(Icons.close, size: 15, color: AppColors.ink400),
+            icon: Icon(Icons.close, size: 15, color: AppColors.ink400),
             onPressed: _clearFocus,
           ),
         ],
@@ -423,7 +424,7 @@ class _ConceptGraphScreenState extends State<ConceptGraphScreen> {
           child: Tooltip(
             message: tip,
             child: Material(
-              color: Colors.white.withValues(alpha: 0.94),
+              color: AppColors.card.withValues(alpha: 0.94),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(10),
                 side: BorderSide(color: AppColors.line),
@@ -450,13 +451,13 @@ class _ConceptGraphScreenState extends State<ConceptGraphScreen> {
             margin: const EdgeInsets.only(right: 2),
             padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
             decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.94),
+              color: AppColors.card.withValues(alpha: 0.94),
               borderRadius: BorderRadius.circular(8),
               border: Border.all(color: AppColors.line),
             ),
             child: Text(
               '${(_zoom * 100).round()}%',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 10.5,
                 fontWeight: FontWeight.w700,
                 color: AppColors.ink500,
@@ -515,7 +516,7 @@ class _ConceptGraphScreenState extends State<ConceptGraphScreen> {
             const SizedBox(width: 5),
             Text(
               label,
-              style: const TextStyle(fontSize: 10.5, color: AppColors.ink500),
+              style: TextStyle(fontSize: 10.5, color: AppColors.ink500),
             ),
           ],
         );
@@ -541,7 +542,7 @@ class _ConceptGraphScreenState extends State<ConceptGraphScreen> {
                       shape: BoxShape.circle,
                       border: Border.all(color: AppColors.danger, width: 1.4),
                     ),
-                    child: const Center(
+                    child: Center(
                       child: Text(
                         '×',
                         style: TextStyle(fontSize: 8, color: AppColors.danger),
@@ -549,7 +550,7 @@ class _ConceptGraphScreenState extends State<ConceptGraphScreen> {
                     ),
                   ),
                   const SizedBox(width: 5),
-                  const Text(
+                  Text(
                     '批判对象',
                     style: TextStyle(fontSize: 10.5, color: AppColors.ink500),
                   ),
@@ -564,7 +565,7 @@ class _ConceptGraphScreenState extends State<ConceptGraphScreen> {
                     child: CustomPaint(painter: _DashedRingPainter()),
                   ),
                   const SizedBox(width: 4),
-                  const Text(
+                  Text(
                     '关系在别的分类',
                     style: TextStyle(fontSize: 10.5, color: AppColors.ink500),
                   ),
@@ -573,7 +574,7 @@ class _ConceptGraphScreenState extends State<ConceptGraphScreen> {
             ],
           ),
           // 一屏放不下全部名字时会少画一些标签，这句告诉用户怎么看全
-          const Padding(
+          Padding(
             padding: EdgeInsets.only(top: 6),
             child: Text(
               '双指可放大看细节；名字太密时会先省略一部分，放大后再出现。',
@@ -966,7 +967,7 @@ class _GraphPainter extends CustomPainter {
       final r = 6.0 + math.min(4.0, (deg[id] ?? 0) * 1.0);
 
       final fill = Paint()
-        ..color = dim ? Colors.white.withValues(alpha: 0.65) : Colors.white
+        ..color = dim ? AppColors.card.withValues(alpha: 0.65) : AppColors.card
         ..style = PaintingStyle.fill;
       canvas.drawCircle(o, r, fill);
 
@@ -1003,7 +1004,7 @@ class _GraphPainter extends CustomPainter {
           r + 3.0,
           Paint()..color = AppColors.danger.withValues(alpha: dim ? 0.3 : 0.8),
         );        final tp = TextPainter(
-          text: const TextSpan(
+          text: TextSpan(
             text: '×',
             style: TextStyle(
               fontSize: 10,
@@ -1224,12 +1225,13 @@ class _ConceptLocateSheetState extends State<_ConceptLocateSheet> {
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     final hits = _hits();
     final bottom = MediaQuery.viewInsetsOf(context).bottom;
     return Container(
       padding: EdgeInsets.only(bottom: bottom),
       child: Material(
-        color: Colors.white,
+        color: AppColors.card,
         clipBehavior: Clip.antiAlias,
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
@@ -1252,7 +1254,7 @@ class _ConceptLocateSheetState extends State<_ConceptLocateSheet> {
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
               child: Row(
                 children: [
-                  const Text(
+                  Text(
                     '在图里找概念',
                     style: TextStyle(
                       fontSize: 15,
@@ -1275,15 +1277,15 @@ class _ConceptLocateSheetState extends State<_ConceptLocateSheet> {
                 autofocus: true,
                 textInputAction: TextInputAction.search,
                 onChanged: (v) => setState(() => _q = v),
-                style: const TextStyle(fontSize: 14, color: AppColors.ink900),
+                style: TextStyle(fontSize: 14, color: AppColors.ink900),
                 decoration: InputDecoration(
                   isDense: true,
                   filled: true,
                   fillColor: AppColors.surface,
                   hintText: '输入概念名，比如「矛盾」「实践」',
-                  hintStyle: const TextStyle(fontSize: 13, color: AppColors.ink400),
+                  hintStyle: TextStyle(fontSize: 13, color: AppColors.ink400),
                   prefixIcon:
-                      const Icon(Icons.search, size: 18, color: AppColors.ink400),
+                      Icon(Icons.search, size: 18, color: AppColors.ink400),
                   prefixIconConstraints:
                       const BoxConstraints(minWidth: 36, minHeight: 36),
                   suffixIcon: _q.isEmpty
@@ -1305,7 +1307,7 @@ class _ConceptLocateSheetState extends State<_ConceptLocateSheet> {
               ),
             ),
             if (_q.trim().isEmpty)
-              const Padding(
+              Padding(
                 padding: EdgeInsets.fromLTRB(18, 4, 18, 18),
                 child: Align(
                   alignment: Alignment.centerLeft,
@@ -1316,7 +1318,7 @@ class _ConceptLocateSheetState extends State<_ConceptLocateSheet> {
                 ),
               )
             else if (hits.isEmpty)
-              const Padding(
+              Padding(
                 padding: EdgeInsets.fromLTRB(18, 4, 18, 18),
                 child: Align(
                   alignment: Alignment.centerLeft,
@@ -1340,7 +1342,7 @@ class _ConceptLocateSheetState extends State<_ConceptLocateSheet> {
                     final crit = '${row['camp']}' == 'criticized';
                     return ListTile(
                       dense: true,
-                      leading: const Icon(Icons.place_outlined,
+                      leading: Icon(Icons.place_outlined,
                           size: 18, color: AppColors.brand),
                       title: Row(
                         children: [
@@ -1349,7 +1351,7 @@ class _ConceptLocateSheetState extends State<_ConceptLocateSheet> {
                               '${row['name']}',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w700,
                                 color: AppColors.ink900,
@@ -1367,7 +1369,7 @@ class _ConceptLocateSheetState extends State<_ConceptLocateSheet> {
                                         AppColors.danger.withValues(alpha: 0.6)),
                                 borderRadius: BorderRadius.circular(5),
                               ),
-                              child: const Text(
+                              child: Text(
                                 '批判对象',
                                 style: TextStyle(
                                   fontSize: 9.5,
@@ -1383,7 +1385,7 @@ class _ConceptLocateSheetState extends State<_ConceptLocateSheet> {
                             : '${row['category']} · 原文用词「${h.hit}」',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                             fontSize: 11.5, color: AppColors.ink500),
                       ),
                       onTap: () => Navigator.pop(context, row),
@@ -1451,6 +1453,7 @@ class _DetailSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     final c = (detail['concept'] as Map).cast<String, dynamic>();
     final neighbors = ((detail['neighbors'] as List?) ?? const [])
         .map((e) => (e as Map).cast<String, dynamic>())
@@ -1469,7 +1472,7 @@ class _DetailSheet extends StatelessWidget {
       minChildSize: 0.35,
       maxChildSize: 0.92,
       builder: (context, scroll) => Container(
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           color: AppColors.surface,
           borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
         ),
@@ -1493,7 +1496,7 @@ class _DetailSheet extends StatelessWidget {
                 Expanded(
                   child: Text(
                     '${c['name']}',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 20,
                       fontWeight: FontWeight.w900,
                       color: AppColors.ink900,
@@ -1526,10 +1529,10 @@ class _DetailSheet extends StatelessWidget {
                 child: Container(
                   padding: const EdgeInsets.fromLTRB(10, 7, 10, 7),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFFDECEC),
+                    color: AppColors.dangerSoft,
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: const Text(
+                  child: Text(
                     '【批判对象·非借鉴】这是被批判的立场，用来对照辨析，不是本系统的结论。',
                     style: TextStyle(
                       fontSize: 11.5,
@@ -1543,7 +1546,7 @@ class _DetailSheet extends StatelessWidget {
             const SizedBox(height: 12),
             Text(
               '${c['definition'] ?? ''}',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 14,
                 height: 1.75,
                 color: AppColors.ink900,
@@ -1555,7 +1558,7 @@ class _DetailSheet extends StatelessWidget {
             ],
             if (neighbors.isNotEmpty) ...[
               const SizedBox(height: 16),
-              const Text(
+              Text(
                 '相关概念',
                 style: TextStyle(
                   fontSize: 13.5,
@@ -1593,7 +1596,7 @@ class _DetailSheet extends StatelessWidget {
               label: const Text('考这个概念'),
             ),
             if (sources.isEmpty)
-              const Padding(
+              Padding(
                 padding: EdgeInsets.only(top: 16),
                 child: Text(
                   '本机收录的原文里暂时截不到这个概念的出处句子，先看定义。',
@@ -1602,7 +1605,7 @@ class _DetailSheet extends StatelessWidget {
               )
             else ...[
               const SizedBox(height: 18),
-              const Text(
+              Text(
                 '原文出处',
                 style: TextStyle(
                   fontSize: 13.5,
@@ -1628,7 +1631,7 @@ class _DetailSheet extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: AppColors.card,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(color: AppColors.line),
         ),
@@ -1637,7 +1640,7 @@ class _DetailSheet extends StatelessWidget {
           children: [
             Text(
               '「${s['quote']}」',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 13.5,
                 height: 1.75,
                 color: AppColors.ink900,
@@ -1651,7 +1654,7 @@ class _DetailSheet extends StatelessWidget {
                     '$work · ${loc['section'] ?? ''}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11,
                       color: AppColors.ink400,
                     ),
@@ -1672,7 +1675,7 @@ class _DetailSheet extends StatelessWidget {
                         ),
                       );
                     },
-                    child: const Text(
+                    child: Text(
                       '读原文',
                       style: TextStyle(
                         fontSize: 11.5,

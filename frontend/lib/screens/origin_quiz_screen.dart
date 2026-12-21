@@ -113,6 +113,7 @@ class _OriginQuizScreenState extends State<OriginQuizScreen> {
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     return Scaffold(
       appBar: AppBar(
         title: const Text('这句在哪本书里'),
@@ -152,13 +153,13 @@ class _OriginQuizScreenState extends State<OriginQuizScreen> {
         children: [
           _card(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('这一轮没抽到能出的题',
+              Text('这一轮没抽到能出的题',
                   style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w700,
                       color: AppColors.ink900)),
               const SizedBox(height: 8),
-              const Text(
+              Text(
                 '本机原文都在，但要挑出「一句完整、又不含标记」的原话，还要在同期著作里'
                 '凑够三个可辨的选项，偶尔会凑不齐。换一轮就好。',
                 style: TextStyle(
@@ -182,10 +183,10 @@ class _OriginQuizScreenState extends State<OriginQuizScreen> {
       children: [
         Row(children: [
           Text('第 ${_index + 1} / ${_items.length} 题',
-              style: const TextStyle(fontSize: 12, color: AppColors.ink500)),
+              style: TextStyle(fontSize: 12, color: AppColors.ink500)),
           const Spacer(),
           Text('已答对 $_correct',
-              style: const TextStyle(
+              style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
                   color: AppColors.brand)),
@@ -200,11 +201,11 @@ class _OriginQuizScreenState extends State<OriginQuizScreen> {
         AnimatedEntrance(
           child: _card(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('这句原话出自哪部著作？',
+              Text('这句原话出自哪部著作？',
                   style: TextStyle(fontSize: 12, color: AppColors.ink500)),
               const SizedBox(height: 10),
               Text('「${it['quote'] ?? ''}」',
-                  style: const TextStyle(
+                  style: TextStyle(
                       fontSize: 14.5, height: 1.85, color: AppColors.ink900)),
             ]),
           ),
@@ -231,7 +232,7 @@ class _OriginQuizScreenState extends State<OriginQuizScreen> {
                 '${locator['work'] ?? ''}'
                 '${'${locator['section'] ?? ''}'.isEmpty ? '' : ' · ${locator['section']}'}'
                 '${'${locator['para'] ?? ''}'.isEmpty ? '' : ' · ${locator['para']}'}',
-                style: const TextStyle(fontSize: 11.5, color: AppColors.ink400),
+                style: TextStyle(fontSize: 11.5, color: AppColors.ink400),
               ),
               const SizedBox(height: 10),
               Row(children: [
@@ -316,7 +317,7 @@ class _OriginQuizScreenState extends State<OriginQuizScreen> {
         _card(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text('这一轮对了 $_correct / $total',
-                style: const TextStyle(
+                style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.w800,
                     color: AppColors.ink900)),
@@ -328,7 +329,7 @@ class _OriginQuizScreenState extends State<OriginQuizScreen> {
                       ? '认得大半。认错的几句，点进去读一段，比记书名有用。'
                       : '大部分没认出来不奇怪 —— 原著的话风相近，'
                           '靠一句就认出作者本来就是硬功夫。读几段再回来。',
-              style: const TextStyle(
+              style: TextStyle(
                   fontSize: 12.5, height: 1.7, color: AppColors.ink500),
             ),
             const SizedBox(height: 14),
@@ -351,7 +352,7 @@ class _OriginQuizScreenState extends State<OriginQuizScreen> {
           ]),
         ),
         const SizedBox(height: 12),
-        const Padding(
+        Padding(
           padding: EdgeInsets.symmetric(horizontal: 4),
           child: Text(
             '题目全部取自本机原著原文，每句都能点开读。这里不做排名、不上传成绩。',
@@ -366,18 +367,18 @@ class _OriginQuizScreenState extends State<OriginQuizScreen> {
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 10),
           decoration: BoxDecoration(
-            color: const Color(0xFFFBF7F5),
+            color: AppColors.surface,
             borderRadius: BorderRadius.circular(AppRadius.chip),
           ),
           child: Column(children: [
             Text(value,
-                style: const TextStyle(
+                style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
                     color: AppColors.brand)),
             const SizedBox(height: 2),
             Text(label,
-                style: const TextStyle(fontSize: 10.5, color: AppColors.ink500)),
+                style: TextStyle(fontSize: 10.5, color: AppColors.ink500)),
           ]),
         ),
       );

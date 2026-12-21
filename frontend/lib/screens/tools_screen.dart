@@ -43,6 +43,7 @@ class ToolsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     // 组标题只在组变化时插一条；组内顺序即频率顺序。
     final items = <_ToolItem>[
       _ToolItem(
@@ -200,7 +201,7 @@ class ToolsScreen extends StatelessWidget {
     ];
 
     return Scaffold(
-      backgroundColor: const Color(0xFFFBF7F5),
+      backgroundColor: AppColors.surface,
       appBar: AppBar(title: const Text('功能')),
       body: AuroraBackground(
         child: ListView(
@@ -277,7 +278,7 @@ class ToolsScreen extends StatelessWidget {
               const SizedBox(width: 6),
               Text(
                 group,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
                   color: AppColors.ink500,
@@ -296,7 +297,7 @@ class ToolsScreen extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Material(
-        color: Colors.white,
+        color: AppColors.card,
         borderRadius: BorderRadius.circular(AppRadius.card),
         child: InkWell(
           borderRadius: BorderRadius.circular(AppRadius.card),
@@ -326,7 +327,7 @@ class ToolsScreen extends StatelessWidget {
                     children: [
                       Text(
                         it.title,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontWeight: FontWeight.w700,
                           fontSize: 14.5,
                           color: AppColors.ink700,
@@ -335,7 +336,7 @@ class ToolsScreen extends StatelessWidget {
                       const SizedBox(height: 3),
                       Text(
                         it.subtitle,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 11.5,
                           color: AppColors.ink400,
                         ),
@@ -343,7 +344,7 @@ class ToolsScreen extends StatelessWidget {
                     ],
                   ),
                 ),
-                const Icon(Icons.chevron_right, color: AppColors.ink400),
+                Icon(Icons.chevron_right, color: AppColors.ink400),
               ],
             ),
           ),

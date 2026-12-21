@@ -61,6 +61,7 @@ class _AnimatedEntranceState extends State<AnimatedEntrance>
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     // RepaintBoundary：入场动画只重绘自身，不连累列表其余部分。
     return RepaintBoundary(
       child: FadeTransition(
@@ -94,6 +95,7 @@ class GradientCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     final body = Container(
       padding: padding,
       decoration: BoxDecoration(
@@ -137,6 +139,7 @@ class _PressableState extends State<_Pressable> {
   bool _down = false;
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     return GestureDetector(
       onTapDown: (_) => setState(() => _down = true),
       onTapCancel: () => setState(() => _down = false),
@@ -162,19 +165,21 @@ class AnimatedProgressRing extends StatelessWidget {
   final Widget? center;
   final Duration duration;
 
-  const AnimatedProgressRing({
+  AnimatedProgressRing({
     super.key,
     required this.value,
     this.size = 88,
     this.strokeWidth = 9,
-    this.color = AppColors.brand,
-    this.trackColor = AppColors.line,
+    Color? color,
+    Color? trackColor,
     this.center,
     this.duration = const Duration(milliseconds: 900),
-  });
+  })  : color = color ?? AppColors.brand,
+        trackColor = trackColor ?? AppColors.line;
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     return SizedBox(
       width: size,
       height: size,
@@ -212,17 +217,19 @@ class AnimatedBar extends StatelessWidget {
   final Color trackColor;
   final Duration duration;
 
-  const AnimatedBar({
+  AnimatedBar({
     super.key,
     required this.value,
     this.height = 8,
-    this.color = AppColors.brand,
-    this.trackColor = AppColors.line,
+    Color? color,
+    Color? trackColor,
     this.duration = const Duration(milliseconds: 750),
-  });
+  })  : color = color ?? AppColors.brand,
+        trackColor = trackColor ?? AppColors.line;
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     return ClipRRect(
       borderRadius: BorderRadius.circular(height),
       child: TweenAnimationBuilder<double>(
@@ -261,6 +268,7 @@ class CountUp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: value.toDouble()),
       duration: duration,
@@ -345,6 +353,7 @@ class GradientHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     // 首页红白图高 116，固定 128 的头部只剩 12px 余量；
     // 安全区/装饰光斑叠加时容易让顶部看起来被压住，这里给足完整高度。
     final double baseHeight = art == null
@@ -386,7 +395,7 @@ class GradientHeader extends StatelessWidget {
     // RepaintBoundary 默认会裁剪溢出子级；红白图需完整显示，不能用它包住头部。
     return Container(
       height: headerHeight,
-      decoration: const BoxDecoration(gradient: AppColors.heroGradient),
+      decoration: BoxDecoration(gradient: AppColors.heroGradient),
       clipBehavior: Clip.none,
       child: Stack(
         clipBehavior: Clip.none,
@@ -459,6 +468,7 @@ class _HeaderDecor extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     return Stack(
       children: [
         Positioned(
@@ -494,8 +504,9 @@ class AuroraBackground extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     return DecoratedBox(
-      decoration: const BoxDecoration(gradient: AppColors.pageGradient),
+      decoration: BoxDecoration(gradient: AppColors.pageGradient),
       child: child,
     );
   }
@@ -518,6 +529,7 @@ class StaggeredList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     return ListView(
       padding: padding,
       children: [

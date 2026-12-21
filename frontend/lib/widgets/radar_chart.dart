@@ -4,6 +4,7 @@
 // TextPainter 并 layout，在 Web 上逐帧做字形整形，是切到分析页卡顿的主因。
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import '../theme/app_theme.dart';
 
 class RadarChart extends StatelessWidget {
   final Map<String, double> values; // 0..1
@@ -14,6 +15,7 @@ class RadarChart extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     final lbl = labels ?? const {};
     return SizedBox(
       width: size,
@@ -76,7 +78,7 @@ class _RadarBackgroundPainter extends CustomPainter {
     if (g.n < 3) return;
 
     final gridPaint = Paint()
-      ..color = const Color(0xFFEADCD7)
+      ..color = AppColors.line
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1;
 
@@ -104,7 +106,7 @@ class _RadarBackgroundPainter extends CustomPainter {
       final tp = TextPainter(
         text: TextSpan(
           text: labels[g.keys[i]] ?? g.keys[i],
-          style: const TextStyle(fontSize: 10.5, color: Color(0xFF3D2F2C), fontWeight: FontWeight.w600),
+          style: TextStyle(fontSize: 10.5, color: AppColors.ink700, fontWeight: FontWeight.w600),
         ),
         textDirection: TextDirection.ltr,
       )..layout();
@@ -145,19 +147,19 @@ class _RadarDataPainter extends CustomPainter {
     // 品牌红→鎏金（语义色分离后不再使用蓝紫）
     final fillPaint = Paint()
       ..shader = LinearGradient(
-        colors: [const Color(0xFFC8161D).withValues(alpha: 0.33), const Color(0xFFD4A017).withValues(alpha: 0.20)],
+        colors: [AppColors.brand.withValues(alpha: 0.33), AppColors.gold.withValues(alpha: 0.20)],
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
       ).createShader(rect);
     final linePaint = Paint()
-      ..color = const Color(0xFFC8161D)
+      ..color = AppColors.brand
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2.2
       ..strokeJoin = StrokeJoin.round;
     canvas.drawPath(dataPath, fillPaint);
     canvas.drawPath(dataPath, linePaint);
 
-    final dotPaint = Paint()..color = const Color(0xFFC8161D);
+    final dotPaint = Paint()..color = AppColors.brand;
     for (final p in pts) {
       canvas.drawCircle(p, 2.6, dotPaint);
     }

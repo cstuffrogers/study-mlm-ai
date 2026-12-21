@@ -191,6 +191,7 @@ class _DataBackupScreenState extends State<DataBackupScreen> {
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     return Scaffold(
       appBar: AppBar(
         title: const Text('本机数据'),
@@ -247,7 +248,7 @@ class _DataBackupScreenState extends State<DataBackupScreen> {
             ],
           ),
           const SizedBox(height: 8),
-          const Text(
+          Text(
             '备份是一段 JSON 文件，含对话、答题记录、掌握度、章节进度、勋章、原文笔记/书签/划线、'
             '阅读进度与设置。朗读风格预设、语音包也会一并备份。出于安全，API Key 默认不进备份（需要时勾选上面的开关）——换机恢复后也可以到大模型配置页重填一次。\n\n'
             '「导出到文件」保存在应用文档目录下（xxmz_backup_日期_时间.json），'
@@ -292,7 +293,7 @@ class _DataBackupScreenState extends State<DataBackupScreen> {
                     fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.ink700)),
             const SizedBox(height: 8),
             Text(body,
-                style: const TextStyle(fontSize: 13, height: 1.7, color: AppColors.ink500)),
+                style: TextStyle(fontSize: 13, height: 1.7, color: AppColors.ink500)),
           ],
         ),
       );

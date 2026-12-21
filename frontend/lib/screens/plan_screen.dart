@@ -179,6 +179,7 @@ class _PlanScreenState extends State<PlanScreen> {
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: Column(
@@ -248,7 +249,7 @@ class _PlanScreenState extends State<PlanScreen> {
             color: AppColors.brandSoft,
             borderRadius: BorderRadius.circular(14),
           ),
-          child: const Text(
+          child: Text(
             '计划只是提示，不是门槛：不建计划也能随时学任何一章。建了之后每天打一次卡，'
             '系统按周告诉你这一周该读哪几章。',
             style: TextStyle(
@@ -260,7 +261,7 @@ class _PlanScreenState extends State<PlanScreen> {
         ),
         const SizedBox(height: 14),
         if (items.isEmpty)
-          const Padding(
+          Padding(
             padding: EdgeInsets.symmetric(vertical: 40),
             child: Center(
               child: Text(
@@ -280,15 +281,15 @@ class _PlanScreenState extends State<PlanScreen> {
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.card,
         borderRadius: BorderRadius.circular(AppRadius.card),
         border: Border.all(color: AppColors.line),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          const Icon(Icons.tune_rounded, size: 18, color: AppColors.brand),
+          Icon(Icons.tune_rounded, size: 18, color: AppColors.brand),
           const SizedBox(width: 6),
-          const Expanded(
+          Expanded(
             child: Text('自定义计划',
                 style: TextStyle(
                     fontSize: 14,
@@ -297,7 +298,7 @@ class _PlanScreenState extends State<PlanScreen> {
           ),
         ]),
         const SizedBox(height: 6),
-        const Text(
+        Text(
           '模板不合你的考试范围？挑著作、勾章节，按每周几章自己排。',
           style: TextStyle(fontSize: 11.5, height: 1.55, color: AppColors.ink500),
         ),
@@ -335,7 +336,7 @@ class _PlanScreenState extends State<PlanScreen> {
       child: Container(
         padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: AppColors.card,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(color: AppColors.line),
         ),
@@ -344,7 +345,7 @@ class _PlanScreenState extends State<PlanScreen> {
           children: [
             Text(
               '${t['title']}',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.w800,
                 color: AppColors.ink900,
@@ -354,7 +355,7 @@ class _PlanScreenState extends State<PlanScreen> {
             Text(
               '${t['route_name'] ?? ''} · ${t['est_duration'] ?? ''} · '
               '$weeks 周 $count 章',
-              style: const TextStyle(fontSize: 12.5, color: AppColors.ink500),
+              style: TextStyle(fontSize: 12.5, color: AppColors.ink500),
             ),
             const SizedBox(height: 10),
             // 窄屏（320 宽）两个按钮并排放不下，用 Wrap 自动换行，
@@ -456,7 +457,7 @@ class _PlanScreenState extends State<PlanScreen> {
           ),
         ),
         const SizedBox(height: 18),
-        const Text(
+        Text(
           '本周该读',
           style: TextStyle(
             fontSize: 15,
@@ -466,7 +467,7 @@ class _PlanScreenState extends State<PlanScreen> {
         ),
         const SizedBox(height: 8),
         if (sections.isEmpty)
-          const Padding(
+          Padding(
             padding: EdgeInsets.symmetric(vertical: 20),
             child: Text(
               '这一周没有排章节，按自己的节奏复习即可。',
@@ -508,7 +509,7 @@ class _PlanScreenState extends State<PlanScreen> {
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.card,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: AppColors.line),
       ),
@@ -517,12 +518,12 @@ class _PlanScreenState extends State<PlanScreen> {
         children: [
           Text(
             label,
-            style: const TextStyle(fontSize: 11.5, color: AppColors.ink500),
+            style: TextStyle(fontSize: 11.5, color: AppColors.ink500),
           ),
           const SizedBox(height: 4),
           Text(
             value,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w800,
               color: AppColors.ink900,
@@ -540,7 +541,7 @@ class _PlanScreenState extends State<PlanScreen> {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Material(
-        color: Colors.white,
+        color: AppColors.card,
         borderRadius: BorderRadius.circular(14),
         child: InkWell(
           borderRadius: BorderRadius.circular(14),
@@ -585,7 +586,7 @@ class _PlanScreenState extends State<PlanScreen> {
                           padding: const EdgeInsets.only(top: 3),
                           child: Text(
                             '${s['work']}',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 11.5,
                               color: AppColors.ink500,
                             ),
@@ -594,7 +595,7 @@ class _PlanScreenState extends State<PlanScreen> {
                     ],
                   ),
                 ),
-                const Icon(Icons.chevron_right, color: AppColors.ink400),
+                Icon(Icons.chevron_right, color: AppColors.ink400),
               ],
             ),
           ),

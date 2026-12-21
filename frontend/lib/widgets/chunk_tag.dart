@@ -110,8 +110,8 @@ Future<void> showChunkCard(BuildContext context, String chunkId, {String? fallba
       maxChildSize: 0.94,
       expand: false,
       builder: (ctx, scrollController) => Container(
-        decoration: const BoxDecoration(
-          color: Colors.white,
+        decoration: BoxDecoration(
+          color: AppColors.card,
           borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
         ),
         child: Column(
@@ -132,12 +132,12 @@ Future<void> showChunkCard(BuildContext context, String chunkId, {String? fallba
             Padding(
               padding: const EdgeInsets.fromLTRB(18, 4, 14, 8),
               child: Row(children: [
-                const Icon(Icons.menu_book_outlined, size: 18, color: AppColors.brand),
+                Icon(Icons.menu_book_outlined, size: 18, color: AppColors.brand),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     stripChunkCodes(location.isEmpty ? source : '$source · $location'),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontWeight: FontWeight.w800,
                       fontSize: 17,
                       color: AppColors.ink700,
@@ -167,7 +167,7 @@ Future<void> showChunkCard(BuildContext context, String chunkId, {String? fallba
                   if (layer > 0) _badge(_layerLabel[layer] ?? 'L$layer', AppColors.brand),
                   if (authority != null)
                     _badge('权威度 ${(authority * 100).round()}%', const Color(0xFF0F766E)),
-                  if (orthodoxy.isNotEmpty) _badge(orthodoxy, const Color(0xFF92400E)),
+                  if (orthodoxy.isNotEmpty) _badge(orthodoxy, AppColors.warning),
                 ],
               ),
             ),
@@ -190,9 +190,9 @@ Future<void> showChunkCard(BuildContext context, String chunkId, {String? fallba
                   children: [
                     if (err != null && text.isEmpty)
                       Text('载入失败：$err',
-                          style: const TextStyle(color: AppColors.danger, fontSize: 14.5))
+                          style: TextStyle(color: AppColors.danger, fontSize: 14.5))
                     else if (text.isEmpty)
-                      const Text('（此处暂无正文）',
+                      Text('（此处暂无正文）',
                           style: TextStyle(color: AppColors.ink400, fontSize: 14.5))
                     else
                       ChatMarkdown(
@@ -214,7 +214,7 @@ Future<void> showChunkCard(BuildContext context, String chunkId, {String? fallba
                           color: AppColors.brand.withValues(alpha: 0.05),
                           borderRadius: BorderRadius.circular(8),
                         ),
-                        child: const Text(
+                        child: Text(
                           '溯源：本卡片对应原著正文，题目/回答须指向该处方可通过正统性校验。',
                           style: TextStyle(fontSize: 13, color: AppColors.ink500, height: 1.55),
                         ),
@@ -302,8 +302,8 @@ void _showGuideSourceSheet(BuildContext context, String? fallbackText,
       maxChildSize: 0.9,
       expand: false,
       builder: (ctx, scrollController) => Container(
-        decoration: const BoxDecoration(
-          color: Colors.white,
+        decoration: BoxDecoration(
+          color: AppColors.card,
           borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
         ),
         child: Column(
@@ -321,7 +321,7 @@ void _showGuideSourceSheet(BuildContext context, String? fallbackText,
             Padding(
               padding: const EdgeInsets.fromLTRB(18, 0, 18, 8),
               child: Row(children: [
-                const Icon(Icons.article_outlined, size: 18, color: AppColors.brand),
+                Icon(Icons.article_outlined, size: 18, color: AppColors.brand),
                 const SizedBox(width: 8),
                 const Expanded(
                   child: Text('溯源：本章导读（非原著正文）',
@@ -345,7 +345,7 @@ void _showGuideSourceSheet(BuildContext context, String? fallbackText,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
+                    Text(
                       '本题的溯源指向本章「学习导读」（老师写的内容梳理），不是原著原文段落。'
                       '想读原文请用本章的「阅读本章原文」入口，那里逐段都可点开核对。',
                       style: TextStyle(fontSize: 16, height: 1.6, color: AppColors.ink700),
@@ -356,7 +356,7 @@ void _showGuideSourceSheet(BuildContext context, String? fallbackText,
                           style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
                       const SizedBox(height: 6),
                       Text(text,
-                          style: const TextStyle(
+                          style: TextStyle(
                               fontSize: 16, height: 1.65, color: AppColors.ink700)),
                     ],
                   ],
@@ -405,6 +405,7 @@ class ChunkTag extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     if (chunkId.trim().isEmpty) return const SizedBox.shrink();
     // 导读溯源不要写成「原文」，否则读者点开发现没有正文会以为坏了。
     final effectiveLabel = chunkId.startsWith('GUIDE-')
@@ -425,7 +426,7 @@ class ChunkTag extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.link, size: 13, color: AppColors.brand),
+              Icon(Icons.link, size: 13, color: AppColors.brand),
               const SizedBox(width: 4),
               Text(
                 // 按钮上一律只显示文字，绝不带 `CH-xxx` 分片编码。
@@ -441,7 +442,7 @@ class ChunkTag extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 2),
-              const Icon(Icons.open_in_new, size: 11, color: AppColors.brand),
+              Icon(Icons.open_in_new, size: 11, color: AppColors.brand),
             ],
           ),
         ),

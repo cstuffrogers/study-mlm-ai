@@ -22,6 +22,7 @@ class LegalScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     // 保护期会自然到期：2027-01-01 起这批作品进入公有领域，文案必须自己跟着变，
     // 否则包装出去的那一版会一直说「现在还受保护」。
     final pending = AppMeta.copyrightPendingCountAt(DateTime.now());
@@ -147,7 +148,7 @@ class LegalScreen extends StatelessWidget {
                   ? '如对本页内容有异议（含版权问题），请通过上述邮箱联系。'
                   : '如对本页内容有异议（含版权问题），请通过应用「关于」页所示的项目仓库'
                       '提交 Issue，并附作品名与权利依据。',
-              style: const TextStyle(fontSize: 11.5, height: 1.65, color: AppColors.ink500),
+              style: TextStyle(fontSize: 11.5, height: 1.65, color: AppColors.ink500),
             ),
           ]),
         ],
@@ -159,7 +160,7 @@ class LegalScreen extends StatelessWidget {
         margin: const EdgeInsets.only(bottom: 12),
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: AppColors.card,
           borderRadius: BorderRadius.circular(AppRadius.card),
           border: Border.all(color: AppColors.line),
         ),
@@ -167,7 +168,7 @@ class LegalScreen extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
             child: Text(title,
-                style: const TextStyle(
+                style: TextStyle(
                     fontSize: 14.5, fontWeight: FontWeight.w800, color: AppColors.ink700)),
           ),
           ...children,
@@ -177,7 +178,7 @@ class LegalScreen extends StatelessWidget {
   Widget _h(String t) => Padding(
         padding: const EdgeInsets.only(top: 8, bottom: 4),
         child: Text(t,
-            style: const TextStyle(
+            style: TextStyle(
                 fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.ink700)),
       );
 
@@ -189,7 +190,7 @@ class LegalScreen extends StatelessWidget {
   Widget _bullet(String t) => Padding(
         padding: const EdgeInsets.only(bottom: 5, left: 2),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('· ', style: TextStyle(fontSize: 12.5, color: AppColors.ink400)),
+          Text('· ', style: TextStyle(fontSize: 12.5, color: AppColors.ink400)),
           Expanded(child: _Rich(t)),
         ]),
       );
@@ -199,11 +200,11 @@ class LegalScreen extends StatelessWidget {
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           SizedBox(
             width: 84,
-            child: Text(label, style: const TextStyle(fontSize: 12, color: AppColors.ink400)),
+            child: Text(label, style: TextStyle(fontSize: 12, color: AppColors.ink400)),
           ),
           Expanded(
             child: Text(value,
-                style: const TextStyle(fontSize: 12.5, height: 1.5, color: AppColors.ink700)),
+                style: TextStyle(fontSize: 12.5, height: 1.5, color: AppColors.ink700)),
           ),
         ]),
       );
@@ -216,9 +217,12 @@ class _Rich extends StatelessWidget {
   const _Rich(this.text);
 
   @override
-  Widget build(BuildContext context) => RichBold(
+  Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
+    return RichBold(
         text,
-        style: const TextStyle(fontSize: 12.5, height: 1.7, color: AppColors.ink500),
-        boldStyle: const TextStyle(fontWeight: FontWeight.w800, color: AppColors.ink700),
+        style: TextStyle(fontSize: 12.5, height: 1.7, color: AppColors.ink500),
+        boldStyle: TextStyle(fontWeight: FontWeight.w800, color: AppColors.ink700),
       );
+  }
 }

@@ -85,6 +85,7 @@ class _BadgeScreenState extends State<BadgeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     return Scaffold(
       appBar: AppBar(
         title: const Text('我的勋章'),
@@ -102,7 +103,7 @@ class _BadgeScreenState extends State<BadgeScreen> {
         ],
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator(color: AppColors.brand))
+          ? Center(child: CircularProgressIndicator(color: AppColors.brand))
           : RefreshIndicator(
               color: AppColors.brand,
               onRefresh: _load,
@@ -180,7 +181,7 @@ class _BadgeScreenState extends State<BadgeScreen> {
                 style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.ink700)),
           ]),
           const SizedBox(height: 8),
-          const Text(
+          Text(
             '勋章通过学习行为触发授予：完成答题、复习、路线学习、连续打卡、经典著作对话等都会逐步点亮勋章。\n\n'
             '· 掌握知识点 → 「知识掌握」类勋章\n'
             '· 完成路线章节 → 「路线」类勋章\n'
@@ -213,7 +214,7 @@ class _BadgeScreenState extends State<BadgeScreen> {
     final unearned = (_summary['unearned'] as num?)?.toInt() ?? 0;
     final pct = total > 0 ? (earned / total * 100).clamp(0.0, 100.0).round() : 0;
     return GradientCard(
-      gradient: const LinearGradient(
+      gradient: LinearGradient(
           begin: Alignment.topLeft, end: Alignment.bottomRight,
           colors: [AppColors.gold, AppColors.goldSoft]),
       child: Column(
@@ -221,7 +222,7 @@ class _BadgeScreenState extends State<BadgeScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Icon(Icons.emoji_events_rounded,
+              Icon(Icons.emoji_events_rounded,
                   color: AppColors.gold, size: 28),
               Text('$earned / $total',
                   style: TextStyle(
@@ -263,7 +264,7 @@ class _BadgeScreenState extends State<BadgeScreen> {
         const SizedBox(height: 2),
         Text(label,
             style:
-                const TextStyle(fontSize: 12, color: AppColors.ink500)),
+                TextStyle(fontSize: 12, color: AppColors.ink500)),
       ],
     );
   }
@@ -280,7 +281,7 @@ class _BadgeScreenState extends State<BadgeScreen> {
       color: AppColors.surface,
       shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12),
-          side: const BorderSide(color: AppColors.line)),
+          side: BorderSide(color: AppColors.line)),
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Column(
@@ -322,7 +323,7 @@ class _BadgeScreenState extends State<BadgeScreen> {
                   fontSize: 14)),
           const SizedBox(width: 4),
           Text(label,
-              style: const TextStyle(
+              style: TextStyle(
                   fontSize: 12, color: AppColors.ink500)),
         ],
       ),
@@ -368,7 +369,7 @@ class _BadgeScreenState extends State<BadgeScreen> {
             Icon(catIcon, color: AppColors.brand, size: 22),
             const SizedBox(width: 6),
             Text(cat,
-                style: const TextStyle(
+                style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
                     color: AppColors.ink900)),
@@ -380,7 +381,7 @@ class _BadgeScreenState extends State<BadgeScreen> {
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Text('${list.length}',
-                  style: const TextStyle(
+                  style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.bold,
                       color: AppColors.brand)),
@@ -404,6 +405,7 @@ class _BadgeCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     final earned = badge['earned'] == true;
     final disabled = badge['disabled'] == true;
     final progress = (badge['progress'] as Map?)?.cast<String, dynamic>() ?? const {};
@@ -445,7 +447,7 @@ class _BadgeCard extends StatelessWidget {
                                     : AppColors.ink700)),
                       ),
                       if (earned)
-                        const Icon(Icons.check_circle,
+                        Icon(Icons.check_circle,
                             color: AppColors.success, size: 18),
                       if (disabled)
                         Padding(
@@ -456,7 +458,7 @@ class _BadgeCard extends StatelessWidget {
                             decoration: BoxDecoration(
                                 color: AppColors.ink400.withValues(alpha: 0.2),
                                 borderRadius: BorderRadius.circular(8)),
-                            child: const Text('停用',
+                            child: Text('停用',
                                 style: TextStyle(
                                     fontSize: 10, color: AppColors.ink500)),
                           ),
@@ -465,7 +467,7 @@ class _BadgeCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 4),
                   Text(badge['description'] as String,
-                      style: const TextStyle(
+                      style: TextStyle(
                           fontSize: 12, color: AppColors.ink500)),
                   const SizedBox(height: 6),
                   // 进度条
@@ -489,7 +491,7 @@ class _BadgeCard extends StatelessWidget {
                               width: 90,
                               child: Text(display,
                                   textAlign: TextAlign.end,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                       fontSize: 11,
                                       color: AppColors.ink500)),
                             ),
@@ -544,6 +546,7 @@ class _BadgeIconState extends State<_BadgeIcon>
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     final earned = widget.earned;
     return SizedBox(
       width: 56,
@@ -577,11 +580,11 @@ class _BadgeIconState extends State<_BadgeIcon>
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               gradient: earned
-                  ? const LinearGradient(
+                  ? LinearGradient(
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
                       colors: [AppColors.gold, AppColors.goldSoft, AppColors.gold])
-                  : const LinearGradient(
+                  : LinearGradient(
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
                       colors: [
@@ -620,6 +623,7 @@ class _Sparkle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     return Positioned(
       left: offset.dx,
       top: offset.dy,
@@ -631,7 +635,7 @@ class _Sparkle extends StatelessWidget {
           final op = (v - 0.3).clamp(0.0, 1.0);
           return Opacity(
             opacity: op,
-            child: const Icon(
+            child: Icon(
               Icons.auto_awesome,
               color: AppColors.gold,
               size: 10,

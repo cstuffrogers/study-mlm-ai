@@ -173,7 +173,7 @@ class _ChapterTestScreenState extends State<ChapterTestScreen> {
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.card,
         borderRadius: BorderRadius.circular(AppRadius.card),
         border: Border.all(color: AppColors.line),
         boxShadow: AppShadows.soft,
@@ -203,6 +203,7 @@ class _ChapterTestScreenState extends State<ChapterTestScreen> {
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     if (_loading) return const Scaffold(body: Center(child: CircularProgressIndicator()));
     if (_error != null) {
       return Scaffold(
@@ -249,7 +250,7 @@ class _ChapterTestScreenState extends State<ChapterTestScreen> {
                 ),
                 child: Text(
                   '提交没成功：$_submitError\n作答还在本机，可直接再点一次「提交测试」。',
-                  style: const TextStyle(fontSize: 12.5, height: 1.55, color: AppColors.danger),
+                  style: TextStyle(fontSize: 12.5, height: 1.55, color: AppColors.danger),
                 ),
               ),
             SizedBox(
@@ -276,7 +277,7 @@ class _ChapterTestScreenState extends State<ChapterTestScreen> {
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(15),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.card,
         borderRadius: BorderRadius.circular(AppRadius.card),
         border: Border.all(color: AppColors.line),
         boxShadow: AppShadows.soft,
@@ -292,17 +293,17 @@ class _ChapterTestScreenState extends State<ChapterTestScreen> {
                 borderRadius: BorderRadius.circular(6),
               ),
               child: Text('${i + 1}. ${_typeLabel(it.type)}',
-                  style: const TextStyle(fontSize: 11, color: AppColors.brandDeep, fontWeight: FontWeight.w600)),
+                  style: TextStyle(fontSize: 11, color: AppColors.brandDeep, fontWeight: FontWeight.w600)),
             ),
             const SizedBox(width: 6),
             const Spacer(),
             if (it.trialOnly)
-              const Padding(
+              Padding(
                 padding: EdgeInsets.only(left: 6),
-                child: Text('练习(未审)', style: TextStyle(fontSize: 10, color: Color(0xFFB45309))),
+                child: Text('练习(未审)', style: TextStyle(fontSize: 10, color: AppColors.warning)),
               ),
             if (it.exemptMarked)
-              const Padding(
+              Padding(
                 padding: EdgeInsets.only(left: 6),
                 child: Text('豁免', style: TextStyle(fontSize: 10, color: AppColors.success)),
               ),
@@ -337,11 +338,11 @@ class _ChapterTestScreenState extends State<ChapterTestScreen> {
                     : '用自己的话作答（费曼式复述）…',
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
-                  borderSide: const BorderSide(color: AppColors.line),
+                  borderSide: BorderSide(color: AppColors.line),
                 ),
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
-                  borderSide: const BorderSide(color: AppColors.line),
+                  borderSide: BorderSide(color: AppColors.line),
                 ),
               ),
               onChanged: (v) => _answers[it.id] = v,
@@ -419,10 +420,10 @@ class _ChapterTestScreenState extends State<ChapterTestScreen> {
       runSpacing: 6,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        const Text('把握度：', style: TextStyle(fontSize: 11, color: Color(0xFF64748B))),
-        chip('low', '没把握', const Color(0xFFDC2626)),
-        chip('mid', '一般', const Color(0xFFD97706)),
-        chip('high', '有把握', const Color(0xFF16A34A)),
+        Text('把握度：', style: TextStyle(fontSize: 11, color: AppColors.ink500)),
+        chip('low', '没把握', AppColors.danger),
+        chip('mid', '一般', AppColors.warning),
+        chip('high', '有把握', AppColors.success),
       ],
     );
   }
@@ -455,8 +456,8 @@ class _ChapterTestScreenState extends State<ChapterTestScreen> {
                   padding: const EdgeInsets.symmetric(vertical: 22, horizontal: 16),
                   decoration: BoxDecoration(
                     gradient: unlocked
-                        ? const LinearGradient(colors: [Color(0xFFF0FDF4), Color(0xFFECFDF5)])
-                        : const LinearGradient(colors: [Color(0xFFFEF2F2), Color(0xFFFFF1F2)]),
+                        ? LinearGradient(colors: [AppColors.successSoft, AppColors.successSoft])
+                        : LinearGradient(colors: [AppColors.dangerSoft, AppColors.dangerSoft]),
                     borderRadius: BorderRadius.circular(AppRadius.hero),
                     border: Border.all(
                         color: (unlocked ? AppColors.success : AppColors.danger).withValues(alpha: 0.3)),
@@ -477,7 +478,7 @@ class _ChapterTestScreenState extends State<ChapterTestScreen> {
                               fontWeight: FontWeight.w800,
                               color: unlocked ? AppColors.success : AppColors.danger),
                         ),
-                        const Text('总分', style: TextStyle(fontSize: 11, color: AppColors.ink400)),
+                        Text('总分', style: TextStyle(fontSize: 11, color: AppColors.ink400)),
                       ]),
                     ),
                     const SizedBox(height: 14),
@@ -589,7 +590,7 @@ class _ChapterTestScreenState extends State<ChapterTestScreen> {
             ? '元认知：偏低估'
             : '元认知：校准良好';
     return Card(
-      color: const Color(0xFFFBF7F5),
+      color: AppColors.surface,
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -597,7 +598,7 @@ class _ChapterTestScreenState extends State<ChapterTestScreen> {
           const SizedBox(height: 4),
           Text('自评预期正确率 ${((cal['expected'] ?? 0) * 100).toStringAsFixed(0)}% · '
               '实测 ${((cal['actual'] ?? 0) * 100).toStringAsFixed(0)}%',
-              style: const TextStyle(fontSize: 12, color: Color(0xFF475569))),
+              style: TextStyle(fontSize: 12, color: AppColors.ink700)),
           const SizedBox(height: 6),
           Text('${cal['tip'] ?? ''}', style: const TextStyle(fontSize: 12)),
         ]),

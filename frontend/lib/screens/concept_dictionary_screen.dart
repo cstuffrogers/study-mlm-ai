@@ -105,6 +105,7 @@ class _ConceptDictionaryScreenState extends State<ConceptDictionaryScreen> {
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     final rows = _visible();
     return Scaffold(
       appBar: AppBar(
@@ -131,7 +132,7 @@ class _ConceptDictionaryScreenState extends State<ConceptDictionaryScreen> {
                 hintText: '查概念、别名或分类',
                 isDense: true,
                 filled: true,
-                fillColor: Colors.white,
+                fillColor: AppColors.card,
                 prefixIcon: const Icon(Icons.search, size: 20),
                 suffixIcon: _query.isEmpty
                     ? null
@@ -147,11 +148,11 @@ class _ConceptDictionaryScreenState extends State<ConceptDictionaryScreen> {
                     const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(AppRadius.chip),
-                  borderSide: const BorderSide(color: AppColors.line),
+                  borderSide: BorderSide(color: AppColors.line),
                 ),
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(AppRadius.chip),
-                  borderSide: const BorderSide(color: AppColors.line),
+                  borderSide: BorderSide(color: AppColors.line),
                 ),
               ),
             ),
@@ -198,8 +199,8 @@ class _ConceptDictionaryScreenState extends State<ConceptDictionaryScreen> {
               color: on ? Colors.white : AppColors.ink700,
             ),
             selectedColor: AppColors.brand,
-            backgroundColor: Colors.white,
-            side: const BorderSide(color: AppColors.line),
+            backgroundColor: AppColors.card,
+            side: BorderSide(color: AppColors.line),
           );
         },
       ),
@@ -212,9 +213,9 @@ class _ConceptDictionaryScreenState extends State<ConceptDictionaryScreen> {
     return Padding(
       padding: const EdgeInsets.fromLTRB(14, 0, 6, 2),
       child: Row(children: [
-        const Icon(Icons.hub_outlined, size: 15, color: AppColors.brand),
+        Icon(Icons.hub_outlined, size: 15, color: AppColors.brand),
         const SizedBox(width: 6),
-        const Expanded(
+        Expanded(
           child: Text(
             '想顺着关系看整体',
             maxLines: 1,
@@ -241,7 +242,7 @@ class _ConceptDictionaryScreenState extends State<ConceptDictionaryScreen> {
                 ? '这个分类下还没有概念'
                 : '没有找到「$_query」：本机收录的概念里没有这个词。',
             textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 12.5, height: 1.6, color: AppColors.ink500),
+            style: TextStyle(fontSize: 12.5, height: 1.6, color: AppColors.ink500),
           ),
         ),
       );
@@ -258,7 +259,7 @@ class _ConceptDictionaryScreenState extends State<ConceptDictionaryScreen> {
         clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.card),
-          side: const BorderSide(color: AppColors.line),
+          side: BorderSide(color: AppColors.line),
         ),
         child: ListTile(
         onTap: () => _open('${r['name']}'),
@@ -267,7 +268,7 @@ class _ConceptDictionaryScreenState extends State<ConceptDictionaryScreen> {
             child: Text('${r['name']}',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
+                style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
                     color: AppColors.ink900)),
@@ -281,11 +282,11 @@ class _ConceptDictionaryScreenState extends State<ConceptDictionaryScreen> {
                 borderRadius: BorderRadius.circular(6),
               ),
               child: Text('${r['category']}',
-                  style: const TextStyle(fontSize: 10, color: AppColors.brand)),
+                  style: TextStyle(fontSize: 10, color: AppColors.brand)),
             ),
           if (r['camp'] == 'criticized') ...[
             const SizedBox(width: 4),
-            const Text('批判对象',
+            Text('批判对象',
                 style: TextStyle(fontSize: 10, color: AppColors.danger)),
           ],
         ]),
@@ -293,9 +294,9 @@ class _ConceptDictionaryScreenState extends State<ConceptDictionaryScreen> {
           aliases.isEmpty ? def : '别名：${aliases.join('、')}',
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontSize: 11.5, height: 1.5, color: AppColors.ink500),
+          style: TextStyle(fontSize: 11.5, height: 1.5, color: AppColors.ink500),
         ),
-        trailing: const Icon(Icons.chevron_right, size: 18, color: AppColors.ink400),
+        trailing: Icon(Icons.chevron_right, size: 18, color: AppColors.ink400),
         ),
       ),
     );
@@ -357,6 +358,7 @@ class _DictSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     final c = (detail['concept'] as Map?)?.cast<String, dynamic>() ?? const {};
     final name = '${c['name'] ?? ''}';
     final aliases = LocalConcepts.aliasesOf(name);
@@ -371,8 +373,8 @@ class _DictSheet extends StatelessWidget {
     final maxH = MediaQuery.of(context).size.height * 0.82;
     return Container(
       constraints: BoxConstraints(maxHeight: maxH),
-      decoration: const BoxDecoration(
-        color: Color(0xFFFBF7F5),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
       child: ListView(
@@ -381,7 +383,7 @@ class _DictSheet extends StatelessWidget {
           Row(children: [
             Expanded(
               child: Text(name,
-                  style: const TextStyle(
+                  style: TextStyle(
                       fontSize: 17,
                       fontWeight: FontWeight.w800,
                       color: AppColors.ink900)),
@@ -401,23 +403,23 @@ class _DictSheet extends StatelessWidget {
                   borderRadius: BorderRadius.circular(AppRadius.chip),
                 ),
                 child: Text('${c['category']}',
-                    style: const TextStyle(fontSize: 11, color: AppColors.brand)),
+                    style: TextStyle(fontSize: 11, color: AppColors.brand)),
               ),
             if (c['camp'] == 'criticized') ...[
               const SizedBox(width: 6),
-              const Text('【批判对象·非借鉴】',
+              Text('【批判对象·非借鉴】',
                   style: TextStyle(fontSize: 10.5, color: AppColors.danger)),
             ],
           ]),
           if (aliases.isNotEmpty) ...[
             const SizedBox(height: 8),
             Text('原文用词：${aliases.join('、')}',
-                style: const TextStyle(fontSize: 11.5, color: AppColors.ink500)),
+                style: TextStyle(fontSize: 11.5, color: AppColors.ink500)),
           ],
           if ('${c['definition'] ?? ''}'.trim().isNotEmpty) ...[
             const SizedBox(height: 12),
             Text('${c['definition']}',
-                style: const TextStyle(
+                style: TextStyle(
                     fontSize: 13, height: 1.75, color: AppColors.ink700)),
           ],
           if (misc.isNotEmpty) ...[
@@ -463,7 +465,7 @@ class _DictSheet extends StatelessWidget {
           ]),
           if (neighbors.isNotEmpty) ...[
             const SizedBox(height: 16),
-            const Text('相关概念',
+            Text('相关概念',
                 style: TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w700,
@@ -474,13 +476,13 @@ class _DictSheet extends StatelessWidget {
                 padding: const EdgeInsets.only(bottom: 4),
                 child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(n['direction'] == 'out' ? '→ ' : '← ',
-                      style: const TextStyle(
+                      style: TextStyle(
                           fontSize: 12, color: AppColors.ink400)),
                   Expanded(
                     child: Text(
                       '${n['name'] ?? ''}'
                       '${'${n['label'] ?? ''}'.isEmpty ? '' : '（${n['label']}）'}',
-                      style: const TextStyle(
+                      style: TextStyle(
                           fontSize: 12.5, height: 1.5, color: AppColors.ink700),
                     ),
                   ),
@@ -488,14 +490,14 @@ class _DictSheet extends StatelessWidget {
               ),
           ],
           const SizedBox(height: 16),
-          const Text('原文出处',
+          Text('原文出处',
               style: TextStyle(
                   fontSize: 12.5,
                   fontWeight: FontWeight.w700,
                   color: AppColors.ink900)),
           const SizedBox(height: 6),
           if (sources.isEmpty)
-            const Text('本机还没有找到它在原文里的句子',
+            Text('本机还没有找到它在原文里的句子',
                 style: TextStyle(fontSize: 11.5, color: AppColors.ink400))
           else
             for (final s in sources)
@@ -512,7 +514,7 @@ class _DictSheet extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text('「${s['quote'] ?? ''}」',
-                        style: const TextStyle(
+                        style: TextStyle(
                             fontSize: 12.5, height: 1.7, color: AppColors.ink700)),
                     const SizedBox(height: 6),
                     if ('${s['chunk_id'] ?? ''}'.isNotEmpty)

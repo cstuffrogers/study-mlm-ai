@@ -70,6 +70,7 @@ class _YearReviewScreenState extends State<YearReviewScreen> {
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     return Scaffold(
       appBar: AppBar(
         title: const Text('学习年报'),
@@ -113,7 +114,7 @@ class _YearReviewScreenState extends State<YearReviewScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('学习年报',
+                Text('学习年报',
                     style: TextStyle(
                         fontSize: 17,
                         fontWeight: FontWeight.w700,
@@ -121,10 +122,10 @@ class _YearReviewScreenState extends State<YearReviewScreen> {
                 const SizedBox(height: 4),
                 Text(
                   _range.isEmpty ? '只数本机记录' : _range,
-                  style: const TextStyle(fontSize: 11, color: AppColors.ink500),
+                  style: TextStyle(fontSize: 11, color: AppColors.ink500),
                 ),
                 const SizedBox(height: 6),
-                const Text('每个数字都来自你各页留下的记录，不做估算、不补零。',
+                Text('每个数字都来自你各页留下的记录，不做估算、不补零。',
                     style: TextStyle(
                         fontSize: 11.5, height: 1.5, color: AppColors.ink700)),
               ],
@@ -141,7 +142,7 @@ class _YearReviewScreenState extends State<YearReviewScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text('这一段时间学满了 ${_n('active_days')} 天',
-                  style: const TextStyle(
+                  style: TextStyle(
                       fontSize: 14.5,
                       fontWeight: FontWeight.w700,
                       color: AppColors.ink900)),
@@ -150,7 +151,7 @@ class _YearReviewScreenState extends State<YearReviewScreen> {
                 '年报至少要 ${LocalYearReview.minDays} 天有学习记录才出得来，'
                 '现在还差 ${math.max(0, LocalYearReview.minDays - _n('active_days'))} 天。'
                 '先照常学，过几天再来，那时候数字才是真的。',
-                style: const TextStyle(
+                style: TextStyle(
                     fontSize: 12.5, height: 1.7, color: AppColors.ink700),
               ),
             ],
@@ -165,7 +166,7 @@ class _YearReviewScreenState extends State<YearReviewScreen> {
         if (_n('notes') > 0) ...[_notesCard(), const SizedBox(height: 12)],
         _masteryCard(),
         const SizedBox(height: 12),
-        const Padding(
+        Padding(
           padding: EdgeInsets.symmetric(horizontal: 4),
           child: Text(
             '这一年只写了你自己看得到的数字：不排名、不上传、不跟别人比。',
@@ -191,14 +192,14 @@ class _YearReviewScreenState extends State<YearReviewScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(cells[i].$2,
-                      style: const TextStyle(
+                      style: TextStyle(
                           fontSize: 26,
                           fontWeight: FontWeight.w700,
                           height: 1.1,
                           color: AppColors.brand)),
                   const SizedBox(height: 4),
                   Text(cells[i].$1,
-                      style: const TextStyle(
+                      style: TextStyle(
                           fontSize: 11, color: AppColors.ink500)),
                 ],
               ),
@@ -216,7 +217,7 @@ class _YearReviewScreenState extends State<YearReviewScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('做题',
+          Text('做题',
               style: TextStyle(
                   fontSize: 13.5,
                   fontWeight: FontWeight.w700,
@@ -226,20 +227,20 @@ class _YearReviewScreenState extends State<YearReviewScreen> {
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Text('${_n('attempts')}',
-                  style: const TextStyle(
+                  style: TextStyle(
                       fontSize: 24,
                       fontWeight: FontWeight.w700,
                       height: 1,
                       color: AppColors.ink900)),
               const SizedBox(width: 4),
-              const Padding(
+              Padding(
                 padding: EdgeInsets.only(bottom: 3),
                 child: Text('道作答',
                     style: TextStyle(fontSize: 11.5, color: AppColors.ink500)),
               ),
               const Spacer(),
               Text('答对 ${_n('correct')} 道 · $pct%',
-                  style: const TextStyle(
+                  style: TextStyle(
                       fontSize: 12, color: AppColors.ink700)),
             ],
           ),
@@ -252,7 +253,7 @@ class _YearReviewScreenState extends State<YearReviewScreen> {
                 : pct >= 60
                     ? '一半以上是对的；错的那几类才是真正要补的。'
                     : '答对的不多没关系，先把错过的题按知识点补一遍。',
-            style: const TextStyle(
+            style: TextStyle(
                 fontSize: 11.5, height: 1.6, color: AppColors.ink500),
           ),
         ],
@@ -268,14 +269,14 @@ class _YearReviewScreenState extends State<YearReviewScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('读书与笔记',
+          Text('读书与笔记',
               style: TextStyle(
                   fontSize: 13.5,
                   fontWeight: FontWeight.w700,
                   color: AppColors.ink900)),
           const SizedBox(height: 8),
           Text('写下 ${_n('notes')} 条笔记，涉及 ${_n('note_works')} 部原著',
-              style: const TextStyle(
+              style: TextStyle(
                   fontSize: 12.5, height: 1.6, color: AppColors.ink700)),
           if (top.isNotEmpty) ...[
             const SizedBox(height: 10),
@@ -284,18 +285,18 @@ class _YearReviewScreenState extends State<YearReviewScreen> {
                 padding: const EdgeInsets.only(bottom: 6),
                 child: Row(
                   children: [
-                    const Icon(Icons.menu_book_outlined,
+                    Icon(Icons.menu_book_outlined,
                         size: 15, color: AppColors.ink400),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text('${w['work'] ?? ''}',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
+                          style: TextStyle(
                               fontSize: 12, color: AppColors.ink700)),
                     ),
                     Text('${w['count'] ?? 0} 条',
-                        style: const TextStyle(
+                        style: TextStyle(
                             fontSize: 11, color: AppColors.ink400)),
                   ],
                 ),
@@ -310,7 +311,7 @@ class _YearReviewScreenState extends State<YearReviewScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('掌握情况',
+            Text('掌握情况',
                 style: TextStyle(
                     fontSize: 13.5,
                     fontWeight: FontWeight.w700,
@@ -321,7 +322,7 @@ class _YearReviewScreenState extends State<YearReviewScreen> {
                   ? '还没有测过的知识点，做一次摸底测或章节测试，这里就会有数。'
                   : '已掌握 ${_n('mastered')} 个，测过 ${_n('assessed_nodes')} 个，'
                       '全部 ${_n('total_nodes')} 个知识点。',
-              style: const TextStyle(
+              style: TextStyle(
                   fontSize: 12.5, height: 1.7, color: AppColors.ink700),
             ),
             if (_n('total_nodes') > 0) ...[
@@ -353,6 +354,7 @@ class _Stamp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     return SizedBox(
       width: 56,
       height: 56,
@@ -378,7 +380,7 @@ class _StampPainter extends CustomPainter {
     final tp = TextPainter(
       text: TextSpan(
         text: year,
-        style: const TextStyle(
+        style: TextStyle(
             fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.brand),
       ),
       textDirection: TextDirection.ltr,

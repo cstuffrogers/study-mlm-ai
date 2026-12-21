@@ -174,6 +174,7 @@ class _SpeakButtonState extends State<SpeakButton> {
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     // 引擎初始化是异步的（安卓要先探测系统语音包）：就绪后 tick 自增一次，
     // 这里重新求值，喇叭才不会「永远不出现」。
     return ValueListenableBuilder<int>(

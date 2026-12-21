@@ -14,7 +14,7 @@ void main() {
         body: Center(
           child: Transform.scale(
             scale: 6,
-            child: const BookIcon(size: 20, color: AppColors.brand, lines: true),
+            child: BookIcon(size: 20, color: AppColors.brand, lines: true),
           ),
         ),
       ),

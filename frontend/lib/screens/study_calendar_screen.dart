@@ -65,6 +65,7 @@ class _StudyCalendarScreenState extends State<StudyCalendarScreen> {
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     return Scaffold(
       appBar: AppBar(
         title: const Text('学习日历'),
@@ -118,14 +119,14 @@ class _StudyCalendarScreenState extends State<StudyCalendarScreen> {
         children: [
           Expanded(
             child: Text(text,
-                style: const TextStyle(
+                style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
                     color: AppColors.ink900)),
           ),
           if (note != null)
             Text(note,
-                style: const TextStyle(fontSize: 11.5, color: AppColors.ink400)),
+                style: TextStyle(fontSize: 11.5, color: AppColors.ink400)),
           ?trailing,
         ],
       );
@@ -155,7 +156,7 @@ class _StudyCalendarScreenState extends State<StudyCalendarScreen> {
             streak == 0
                 ? '还没有连续记录。做完一章测验就会出现在日历上。'
                 : '连续天数与学情页是同一个数：断一天就重新算。',
-            style: const TextStyle(
+            style: TextStyle(
                 fontSize: 12, height: 1.5, color: AppColors.ink500),
           ),
         ],
@@ -176,7 +177,7 @@ class _StudyCalendarScreenState extends State<StudyCalendarScreen> {
                   fontSize: 16, fontWeight: FontWeight.w800, color: color)),
           const SizedBox(height: 2),
           Text(label,
-              style: const TextStyle(fontSize: 11, color: AppColors.ink500)),
+              style: TextStyle(fontSize: 11, color: AppColors.ink500)),
         ]),
       );
 
@@ -187,7 +188,7 @@ class _StudyCalendarScreenState extends State<StudyCalendarScreen> {
     final days = _days;
     final weeks = (_data['weeks'] as num?)?.toInt() ?? 12;
     if (days.isEmpty) {
-      return _card(child: const Text('暂无学习记录',
+      return _card(child: Text('暂无学习记录',
           style: TextStyle(fontSize: 12.5, color: AppColors.ink400)));
     }
     final cols = weeks.clamp(1, 26);
@@ -232,7 +233,7 @@ class _StudyCalendarScreenState extends State<StudyCalendarScreen> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style:
-                      const TextStyle(fontSize: 10.5, color: AppColors.ink400)),
+                      TextStyle(fontSize: 10.5, color: AppColors.ink400)),
             ),
             const SizedBox(width: 8),
             Expanded(
@@ -241,7 +242,7 @@ class _StudyCalendarScreenState extends State<StudyCalendarScreen> {
                   textAlign: TextAlign.right,
                   overflow: TextOverflow.ellipsis,
                   style:
-                      const TextStyle(fontSize: 10.5, color: AppColors.ink400)),
+                      TextStyle(fontSize: 10.5, color: AppColors.ink400)),
             ),
           ]),
           const SizedBox(height: 8),
@@ -282,7 +283,7 @@ class _StudyCalendarScreenState extends State<StudyCalendarScreen> {
       case 4:
         return AppColors.brand;
       default:
-        return const Color(0xFFF1EAE7);
+        return AppColors.emptyCell;
     }
   }
 
@@ -295,7 +296,7 @@ class _StudyCalendarScreenState extends State<StudyCalendarScreen> {
     ];
     return Text(
       '${d['date']}：${parts.isEmpty ? '没有学习记录' : parts.join(' · ')}',
-      style: const TextStyle(fontSize: 12, color: AppColors.ink700, height: 1.5),
+      style: TextStyle(fontSize: 12, color: AppColors.ink700, height: 1.5),
     );
   }
 
@@ -311,7 +312,7 @@ class _StudyCalendarScreenState extends State<StudyCalendarScreen> {
           _title('接下来 7 天', note: total == 0 ? '暂无安排' : '合计 $total 个'),
           const SizedBox(height: 10),
           if (load.isEmpty)
-            const Text('还没有可预测的复习安排',
+            Text('还没有可预测的复习安排',
                 style: TextStyle(fontSize: 12.5, color: AppColors.ink400))
           else
             for (final l in load) ...[
@@ -321,7 +322,7 @@ class _StudyCalendarScreenState extends State<StudyCalendarScreen> {
                   SizedBox(
                     width: 44,
                     child: Text('${l['label'] ?? ''}',
-                        style: const TextStyle(
+                        style: TextStyle(
                             fontSize: 11.5, color: AppColors.ink500)),
                   ),
                   Expanded(
@@ -330,8 +331,8 @@ class _StudyCalendarScreenState extends State<StudyCalendarScreen> {
                       child: LinearProgressIndicator(
                         value: peak <= 0 ? 0 : ((l['due'] as num?) ?? 0) / peak,
                         minHeight: 8,
-                        backgroundColor: const Color(0xFFF1EAE7),
-                        valueColor: const AlwaysStoppedAnimation<Color>(
+                        backgroundColor: AppColors.emptyCell,
+                        valueColor: AlwaysStoppedAnimation<Color>(
                             AppColors.warning),
                       ),
                     ),
@@ -341,7 +342,7 @@ class _StudyCalendarScreenState extends State<StudyCalendarScreen> {
                     width: 26,
                     child: Text('${l['due'] ?? 0}',
                         textAlign: TextAlign.right,
-                        style: const TextStyle(
+                        style: TextStyle(
                             fontSize: 11.5, color: AppColors.ink700)),
                   ),
                 ]),
@@ -350,7 +351,7 @@ class _StudyCalendarScreenState extends State<StudyCalendarScreen> {
           const SizedBox(height: 4),
           Text(
             '只统计已安排下次复习时间的知识点：刚学完还没排的不会出现在这里。',
-            style: const TextStyle(fontSize: 11, height: 1.5, color: AppColors.ink400),
+            style: TextStyle(fontSize: 11, height: 1.5, color: AppColors.ink400),
           ),
         ],
       ),
@@ -364,7 +365,7 @@ class _StudyCalendarScreenState extends State<StudyCalendarScreen> {
         children: [
           _title('学习周报'),
           const SizedBox(height: 8),
-          const Text(
+          Text(
             '把最近 7 天的活动、掌握情况与接下来的复习负荷汇总成一页 Markdown，'
             '可以直接发给同学或存进笔记。',
             style: TextStyle(fontSize: 12, height: 1.55, color: AppColors.ink500),

@@ -72,6 +72,7 @@ class _UpdateDialogState extends State<_UpdateDialog> {
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     final notes = widget.info.notes.trim();
     return AlertDialog(
       title: Text('发现新版本 ${widget.info.version}'),
@@ -97,7 +98,7 @@ class _UpdateDialogState extends State<_UpdateDialog> {
                   child: Text(
                     // Release 说明是 Markdown，这里不渲染、只截断展示前几行
                     notes.length > 600 ? '${notes.substring(0, 600)}…' : notes,
-                    style: const TextStyle(
+                    style: TextStyle(
                         fontSize: 11.5, height: 1.5, color: AppColors.ink700),
                   ),
                 ),
@@ -184,6 +185,7 @@ class _InstallReadyDialogState extends State<_InstallReadyDialog> {
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     final size = _sizeLabel;
     return AlertDialog(
       title: const Text('更新已下载完成'),
@@ -202,7 +204,7 @@ class _InstallReadyDialogState extends State<_InstallReadyDialog> {
               const SizedBox(height: 12),
               Text(
                 _error!,
-                style: const TextStyle(
+                style: TextStyle(
                     fontSize: 11.5, height: 1.5, color: AppColors.danger),
               ),
             ],

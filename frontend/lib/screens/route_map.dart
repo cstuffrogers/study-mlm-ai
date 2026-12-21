@@ -83,6 +83,7 @@ class _RouteMapScreenState extends State<RouteMapScreen> {
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: Column(
@@ -174,7 +175,7 @@ class _RouteMapScreenState extends State<RouteMapScreen> {
                       width: double.infinity,
                       child: OutlinedButton.icon(
                         style: OutlinedButton.styleFrom(
-                          backgroundColor: Colors.white,
+                          backgroundColor: AppColors.card,
                           padding: const EdgeInsets.symmetric(vertical: 12),
                         ),
                         icon: const Icon(Icons.quiz_outlined, size: 18),
@@ -220,7 +221,7 @@ class _RouteMapScreenState extends State<RouteMapScreen> {
                                     ? '阶段 ${s.stageNo}'
                                     : '阶段 ${s.stageNo} · ${s.stageLabel}',
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
+                                style: TextStyle(
                                     fontWeight: FontWeight.w800, color: AppColors.ink700, fontSize: 14)),
                           ),
                         ]),
@@ -256,7 +257,7 @@ class _RouteMapScreenState extends State<RouteMapScreen> {
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 6),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.card,
         borderRadius: BorderRadius.circular(AppRadius.card),
         border: Border.all(color: AppColors.brandSoft),
       ),
@@ -264,17 +265,17 @@ class _RouteMapScreenState extends State<RouteMapScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(children: [
-            const Icon(Icons.foundation_outlined, size: 18, color: AppColors.brandDeep),
+            Icon(Icons.foundation_outlined, size: 18, color: AppColors.brandDeep),
             const SizedBox(width: 6),
             const Expanded(
               child: Text('公共地基（三条路线共用）',
                   style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5)),
             ),
             Text('已读 $done/$total',
-                style: const TextStyle(fontSize: 11.5, color: AppColors.ink500)),
+                style: TextStyle(fontSize: 11.5, color: AppColors.ink500)),
           ]),
           const SizedBox(height: 4),
-          const Text(
+          Text(
             '《大众哲学》两章 + 《关于费尔巴哈的提纲》一章，只在「纯理论研究」路线里上课；'
             '学完一次，三条路线都算数。',
             style: TextStyle(fontSize: 11.5, color: AppColors.ink400, height: 1.4),
@@ -321,7 +322,7 @@ class _RouteMapScreenState extends State<RouteMapScreen> {
             ),
             child: Text(label, style: TextStyle(fontSize: 10, color: color, fontWeight: FontWeight.w700)),
           ),
-          const Icon(Icons.chevron_right, size: 16, color: AppColors.ink400),
+          Icon(Icons.chevron_right, size: 16, color: AppColors.ink400),
         ]),
       ),
     );
@@ -334,7 +335,7 @@ class _RouteMapScreenState extends State<RouteMapScreen> {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
       child: Material(
-        color: Colors.white,
+        color: AppColors.card,
         borderRadius: BorderRadius.circular(AppRadius.card),
         child: InkWell(
           borderRadius: BorderRadius.circular(AppRadius.card),
@@ -394,7 +395,7 @@ class _RouteMapScreenState extends State<RouteMapScreen> {
                               color: AppColors.brandSoft,
                               borderRadius: BorderRadius.circular(6),
                             ),
-                            child: const Text('公共地基',
+                            child: Text('公共地基',
                                 style: TextStyle(fontSize: 10, color: AppColors.brandDeep)),
                           ),
                         ],
@@ -404,7 +405,7 @@ class _RouteMapScreenState extends State<RouteMapScreen> {
                         s.hasBank
                             ? '${s.work} · ${s.status == 'completed' ? '已完成' : (s.status == 'in_progress' ? '进行中' : '可学')}'
                             : '${s.work} · 阅读章',
-                        style: const TextStyle(fontSize: 11.5, color: AppColors.ink400),
+                        style: TextStyle(fontSize: 11.5, color: AppColors.ink400),
                       ),
                       if (s.hasBank) ...[
                         const SizedBox(height: 8),
@@ -457,8 +458,9 @@ class _TodayNudge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     return Material(
-      color: Colors.white,
+      color: AppColors.card,
       borderRadius: BorderRadius.circular(AppRadius.card),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -471,19 +473,19 @@ class _TodayNudge extends StatelessWidget {
           ),
           child: Row(
             children: [
-              const Icon(Icons.today_outlined, size: 17, color: AppColors.brand),
+              Icon(Icons.today_outlined, size: 17, color: AppColors.brand),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   '今日 · 到期复习 $due 项',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 12.5, color: AppColors.ink700),
+                  style: TextStyle(fontSize: 12.5, color: AppColors.ink700),
                 ),
               ),
-              const Text('去今日页',
+              Text('去今日页',
                   style: TextStyle(fontSize: 12, color: AppColors.brand)),
-              const Icon(Icons.chevron_right_rounded,
+              Icon(Icons.chevron_right_rounded,
                   size: 16, color: AppColors.brand),
             ],
           ),

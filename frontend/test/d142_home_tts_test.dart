@@ -4,6 +4,7 @@
 //   1. 首页就是「选学习路线」屏：三条路线卡片直达章节地图，旧首页的「② 选择起始章节」
 //      与底部「深入学习」不再出现；头部只留 功能中心 / LLM 大模型 API 配置 / 学习分析 / 引导，
 //      **不再有「学习路线」按钮**（首页自身即选路线页，留着是自指跳转）。
+//      D290 起头部换成 功能中心 / 日·夜模式 / 引导（旧 API 配置与学习分析入口已删）。
 //   2. 朗读自动停止：路由 push/pop 停；弹窗（PopupRoute）不停；APP 退到后台（hidden/paused）停，
 //      只是失去焦点（inactive，如拉通知栏）不停。
 //   3. 「AI 对话引擎」页不再有「本机数据」卡片（数据规模另有「功能中心 → 本机数据」页）。
@@ -209,11 +210,15 @@ void main() {
           reason: '首页卡片必须直达章节地图');
     });
 
-    testWidgets('头部四个入口，且没有「学习路线」按钮', (tester) async {
+    testWidgets('头部三个入口，且没有「学习路线」按钮', (tester) async {
       await _pump(tester, _home());
-      for (final tip in ['功能中心', 'LLM 大模型 API 配置', '学习分析', '引导']) {
+      for (final tip in ['功能中心', '日/夜模式', '引导']) {
         expect(find.byTooltip(tip), findsOneWidget, reason: '头部应有 $tip');
       }
+      expect(find.byTooltip('LLM 大模型 API 配置'), findsNothing,
+          reason: 'D290：按用户要求从首页删掉 API 配置入口');
+      expect(find.byTooltip('学习分析'), findsNothing,
+          reason: 'D290：按用户要求从首页删掉学习分析入口');
       expect(find.byTooltip('学习路线'), findsNothing,
           reason: '首页本身就是选路线页，不该再有自指跳转按钮');
       expect(find.byTooltip('软件使用说明'), findsNothing);
@@ -223,12 +228,10 @@ void main() {
       expect(find.textContaining('使用说明'), findsAtLeastNWidgets(1));
     });
 
-    testWidgets('点「LLM 大模型 API 配置」进配置页', (tester) async {
+    testWidgets('旧 API 配置入口已从首页移除；配置页本身仍可从功能中心打开', (tester) async {
       await _pump(tester, _home());
-      await tester.tap(find.byTooltip('LLM 大模型 API 配置'));
-      await tester.pumpAndSettle();
-      expect(find.byType(LlmConfigScreen), findsOneWidget);
-      expect(find.text('AI 对话引擎'), findsOneWidget);
+      expect(find.byType(LlmConfigScreen), findsNothing);
+      expect(find.text('AI 对话引擎'), findsNothing);
     });
   });
 

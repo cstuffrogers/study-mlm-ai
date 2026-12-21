@@ -44,6 +44,18 @@ class DataCompat {
     // 给已有密钥的老用户补一份独立副本（幂等）：这一份不进 settings 大文档，
     // 那份文档读坏时 AI 配置能自愈，用户不用重新填一遍（D174）。
     await LlmConfigStore.ensureShadow();
+    // 日/夜模式：旧版只有阅读器独立的 reader_night，升级到全局模式后
+    // 把它迁移成 off_ui_mode 的初值（只在新键不存在时做一次，幂等，不删旧键）。
+    await _migrateUiMode();
+  }
+
+  static Future<void> _migrateUiMode() async {
+    final prefs = await _prefsOrNull();
+    if (prefs == null) return;
+    if (prefs.containsKey(LocalStoreKeys.uiMode)) return;
+    if (!prefs.containsKey(LocalStoreKeys.readerNight)) return;
+    final legacy = prefs.getBool(LocalStoreKeys.readerNight) ?? false;
+    await prefs.setBool(LocalStoreKeys.uiMode, legacy);
   }
 
   /// 老版本写下的消息可能缺 mode / created_at；补默认值即可，

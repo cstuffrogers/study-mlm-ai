@@ -217,6 +217,7 @@ class _LlmConfigScreenState extends State<LlmConfigScreen> {
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     final s = _status ?? const <String, dynamic>{};
     final configured = s['configured'] == true;
     final presets = (s['presets'] as Map?) ?? const {};
@@ -287,7 +288,7 @@ class _LlmConfigScreenState extends State<LlmConfigScreen> {
   Widget _card({required Widget child, Color? tint}) => Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: tint ?? Colors.white,
+          color: tint ?? AppColors.card,
           borderRadius: BorderRadius.circular(AppRadius.card),
           border: Border.all(color: AppColors.line.withValues(alpha: 0.8)),
         ),
@@ -299,7 +300,7 @@ class _LlmConfigScreenState extends State<LlmConfigScreen> {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         gradient: configured
-            ? const LinearGradient(
+            ? LinearGradient(
                 colors: [Color(0xFF0F5132), Color(0xFF16A34A)],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight)
@@ -342,7 +343,7 @@ class _LlmConfigScreenState extends State<LlmConfigScreen> {
     if (presets.isEmpty) return const SizedBox.shrink();
     return _card(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: const [
+        Row(children: [
           Icon(Icons.bolt_rounded, size: 18, color: AppColors.gold),
           SizedBox(width: 6),
           // 这一行在 320dp 上比卡片还宽（字号放大后差 104px），必须可折行。
@@ -375,7 +376,7 @@ class _LlmConfigScreenState extends State<LlmConfigScreen> {
     const options = <int>[0, 2, 3, 4, 6, 8, 10];
     return _card(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: const [
+        Row(children: [
           Icon(Icons.forum_outlined, size: 18, color: AppColors.gold),
           SizedBox(width: 6),
           Expanded(
@@ -401,20 +402,20 @@ class _LlmConfigScreenState extends State<LlmConfigScreen> {
             style: const TextStyle(
                 fontSize: 12.5, height: 1.5, fontWeight: FontWeight.w600)),
         const SizedBox(height: 8),
-        const Text(
+        Text(
           '它的作用是接住「那它呢」「刚才那个」这类不点名的追问——每次提问把这条会话里'
           '最近几轮问答一并交给模型，模型才知道你在说哪一件事。',
           style: TextStyle(fontSize: 12, height: 1.6, color: AppColors.ink500),
         ),
         const SizedBox(height: 6),
-        const Text(
+        Text(
           '推荐 4 轮：连续的追问一般不会超过三四个来回，4 轮够用。调到 8 轮以上，'
           '旧话题容易把回答带偏，每条提问的费用与耗时也跟着成倍增长；'
           '设为 0 则每条提问都当新问题，最省 token。',
           style: TextStyle(fontSize: 12, height: 1.6, color: AppColors.ink500),
         ),
         const SizedBox(height: 6),
-        const Text(
+        Text(
           '两点如实说明：①本机引擎（没填密钥时）按当前问题检索原文作答，不读历史，'
           '这个设置只对在线大模型生效；②历史里的旧回答不会被当成可引用原文，'
           '模型仍要用本轮检索到的原文说话。',
@@ -540,7 +541,7 @@ class _LlmConfigScreenState extends State<LlmConfigScreen> {
       ]);
 
   Widget _messageCard(String text, {bool danger = false}) => _card(
-        tint: danger ? AppColors.brandSoft.withValues(alpha: 0.5) : Colors.white,
+        tint: danger ? AppColors.brandSoft.withValues(alpha: 0.5) : AppColors.card,
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Icon(danger ? Icons.error_outline : Icons.check_circle_outline,
               size: 18, color: danger ? AppColors.danger : AppColors.success),
@@ -571,7 +572,7 @@ class _LlmConfigScreenState extends State<LlmConfigScreen> {
           const Spacer(),
           if (t['elapsed_ms'] != null)
             Text('${t['elapsed_ms']} ms',
-                style: const TextStyle(fontSize: 11.5, color: AppColors.ink400)),
+                style: TextStyle(fontSize: 11.5, color: AppColors.ink400)),
         ]),
         const SizedBox(height: 6),
         Text('${t['message'] ?? ''}',
@@ -580,13 +581,13 @@ class _LlmConfigScreenState extends State<LlmConfigScreen> {
           Padding(
             padding: const EdgeInsets.only(top: 4),
             child: Text('模型：${t['model']}',
-                style: const TextStyle(fontSize: 11.5, color: AppColors.ink500)),
+                style: TextStyle(fontSize: 11.5, color: AppColors.ink500)),
           ),
         if ('${t['preview'] ?? ''}'.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(top: 6),
             child: Text('返回预览：${t['preview']}',
-                style: const TextStyle(fontSize: 11.5, color: AppColors.ink500)),
+                style: TextStyle(fontSize: 11.5, color: AppColors.ink500)),
           ),
       ]),
     );

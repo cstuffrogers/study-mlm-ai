@@ -29,7 +29,7 @@ Future<void> showUsageGuide(BuildContext context) {
           children: [
             Container(
               width: double.infinity,
-              decoration: const BoxDecoration(gradient: AppColors.heroGradient),
+              decoration: BoxDecoration(gradient: AppColors.heroGradient),
               padding: const EdgeInsets.fromLTRB(20, 18, 12, 16),
               child: Row(children: [
                 const Icon(Icons.auto_stories_rounded, color: Colors.white, size: 24),
@@ -119,7 +119,7 @@ Future<void> showUsageGuide(BuildContext context) {
                       title: '六、功能中心与大模型 API',
                       lines: [
                         '· 首页就是「选学习路线」：三张路线卡片，点一张进入该路线的章节地图。',
-                        '· 首页右上六个图标：我的勋章（有未领的勋章时带红点）、功能中心、LLM 大模型 API 配置、学习分析、导入书籍、使用说明（问号）。',
+                        '· 首页右上五个图标：我的勋章（有未领的勋章时带红点）、功能中心、日/夜模式（点一下所有页面一起切换白天/夜间）、导入书籍、使用说明（问号）。',
                         '· 功能中心里的菜单：学习分析、原著浏览（入库原著的全文）、导入书籍（自己的 txt/epub/pdf/mobi）、对话历史、错题本、我的勋章、LLM 大模型 API 配置、语音包设置、本机数据、关于、法律与隐私。学习路线在首页正文的三张路线卡里，不在功能中心。',
                         '· 「关于」里可查看客户端版本、内容数据版本、项目地址与作者；地址与署名是代码内置的固定值，客户端不提供修改入口（改了不生效，需重新构建）。',
                         '· 「LLM 大模型 API 配置」里填写 API Key / Base URL / 模型名即可启用在线大模型（OpenAI 兼容端点）；可先点「测试连接」。',
@@ -235,6 +235,7 @@ class _GuideSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
       child: Column(
@@ -246,7 +247,7 @@ class _GuideSection extends StatelessWidget {
             // 标题可能很长（如「五、对话浮窗里的「批判性阅读」按钮　【重点】」），
             // 窄屏 + 字号放大时必须换行，否则整行向右溢出。
             Expanded(
-              child: Text(title, style: const TextStyle(
+              child: Text(title, style: TextStyle(
                   fontSize: 14.5, fontWeight: FontWeight.w800, color: AppColors.ink700)),
             ),
           ]),
@@ -254,7 +255,7 @@ class _GuideSection extends StatelessWidget {
           ...lines.map((l) => Padding(
                 padding: const EdgeInsets.only(left: 24, bottom: 4),
                 // D195：本页多处文案带 `**加粗**`，必须走 RichBold，否则星号会原样露出
-                child: RichBold(l, style: const TextStyle(
+                child: RichBold(l, style: TextStyle(
                     fontSize: 12.5, height: 1.65, color: AppColors.ink500)),
               )),
         ],

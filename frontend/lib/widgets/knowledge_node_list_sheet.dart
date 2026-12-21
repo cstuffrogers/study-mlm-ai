@@ -24,7 +24,7 @@ void showKnowledgeNodeList(
   }
   showModalBottomSheet(
     context: context,
-    backgroundColor: Colors.white,
+    backgroundColor: AppColors.card,
     isScrollControlled: true,
     shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
@@ -52,6 +52,7 @@ class KnowledgeNodeListSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     // 按书籍分组，保持出现顺序
     final groups = <Map<String, dynamic>>[];
     final groupMap = <String, Map<String, dynamic>>{};
@@ -77,7 +78,7 @@ class KnowledgeNodeListSheet extends StatelessWidget {
             // 标题栏
             Container(
               padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
-              decoration: const BoxDecoration(
+              decoration: BoxDecoration(
                 border: Border(
                   bottom: BorderSide(color: AppColors.line, width: 0.6),
                 ),
@@ -103,7 +104,7 @@ class KnowledgeNodeListSheet extends StatelessWidget {
                 const SizedBox(width: 8),
                 Text(
                   _isMastered ? '已掌握知识点' : '薄弱知识点',
-                  style: const TextStyle(
+                  style: TextStyle(
                       fontSize: 15, fontWeight: FontWeight.w800,
                       color: AppColors.ink900),
                 ),
@@ -144,7 +145,7 @@ class KnowledgeNodeListSheet extends StatelessWidget {
                         padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
                         child: Text(
                           work,
-                          style: const TextStyle(
+                          style: TextStyle(
                               fontSize: 12, fontWeight: FontWeight.w700,
                               color: AppColors.ink400),
                         ),
@@ -194,12 +195,12 @@ class KnowledgeNodeListSheet extends StatelessWidget {
         ),
       ),
       title: Text(name,
-          style: const TextStyle(
+          style: TextStyle(
               fontSize: 14, fontWeight: FontWeight.w600,
               color: AppColors.ink900)),
       subtitle: Text(
         '${_levelLabel(level)} · 掌握度 ${(score * 100).round()}%',
-        style: const TextStyle(fontSize: 11, color: AppColors.ink400),
+        style: TextStyle(fontSize: 11, color: AppColors.ink400),
       ),
       trailing: Icon(Icons.chevron_right,
           size: 20, color: AppColors.ink400),

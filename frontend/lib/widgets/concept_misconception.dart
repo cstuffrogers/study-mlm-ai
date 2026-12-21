@@ -21,6 +21,7 @@ class ConceptMisconceptionBlock extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     final wrong = '${data['wrong'] ?? ''}'.trim();
     final why = '${data['why'] ?? ''}'.trim();
     final quote = '${data['quote'] ?? ''}'.trim();
@@ -41,10 +42,10 @@ class ConceptMisconceptionBlock extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Icon(Icons.priority_high_rounded,
+              Icon(Icons.priority_high_rounded,
                   size: 14, color: AppColors.warning),
               const SizedBox(width: 4),
-              const Expanded(
+              Expanded(
                 child: Text(
                   '常见误解（教学口径，非原著原文）',
                   style: TextStyle(
@@ -60,7 +61,7 @@ class ConceptMisconceptionBlock extends StatelessWidget {
             const SizedBox(height: 8),
             Text(
               '容易想歪成：「$wrong」',
-              style: const TextStyle(
+              style: TextStyle(
                   fontSize: 12.5, height: 1.7, color: AppColors.ink700),
             ),
           ],
@@ -68,7 +69,7 @@ class ConceptMisconceptionBlock extends StatelessWidget {
             const SizedBox(height: 6),
             Text(
               '其实是：$why',
-              style: const TextStyle(
+              style: TextStyle(
                   fontSize: 12.5, height: 1.7, color: AppColors.ink900),
             ),
           ],
@@ -85,7 +86,7 @@ class ConceptMisconceptionBlock extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
+                  Text(
                     '原著原话',
                     style: TextStyle(
                       fontSize: 11,
@@ -96,7 +97,7 @@ class ConceptMisconceptionBlock extends StatelessWidget {
                   const SizedBox(height: 4),
                   Text(
                     '「$quote」',
-                    style: const TextStyle(
+                    style: TextStyle(
                         fontSize: 12.5, height: 1.7, color: AppColors.ink900),
                   ),
                   if (chunkId.isNotEmpty) ...[

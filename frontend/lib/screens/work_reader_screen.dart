@@ -369,14 +369,15 @@ class _BottomBarPlaceholder extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const SafeArea(
+    AppThemeMode.watch(context);
+    return SafeArea(
       top: false,
       child: SizedBox(
         height: 56,
         width: double.infinity,
         child: DecoratedBox(
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: AppColors.card,
             border: Border(top: BorderSide(color: AppColors.line)),
           ),
         ),
@@ -418,6 +419,7 @@ class _SelectionFabHostState extends State<_SelectionFabHost> {
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     return widget.builder(context, widget.selN.value);
   }
 }
@@ -446,14 +448,9 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
   TextStyle? _docStyle;
   double _fontSize = 18;
 
-  /// 夜间配色（P3-10）：原文阅读是高频夜间场景，只改这一页的底色与正文颜色，
-  /// 不动全库的 `AppColors`，也不碰其他页面的配色口径。
-  bool _night = false;
-
-  static const Color _dayBg = Color(0xFFFBF7F5);
-  static const Color _nightBg = Color(0xFF14100F);
-  static const Color _dayInk = Color(0xFF241C1A);
-  static const Color _nightInk = Color(0xFFE6DCD6);
+  /// D290：阅读器不再私有 `_night`，直接跟随全局日/夜模式（所有页面一起变）。
+  /// 旧键 `reader_night` 仍保留读写做升级兼容（见 _loadPrefs / _toggleNight）。
+  bool get _night => AppThemeMode.instance.isDark;
   final double _lineHeight = 1.9;
   int? _keepPage; // 重排后要停留的页（分页数没变时用）
   /// 重排后要停留的段落：分页数变了（改字号 / 转屏）时用它重新定位。
@@ -564,6 +561,7 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
     // 本机引擎/本地语音包没能出声（安卓特有）：连续朗读必须收摊并说明，
     // 否则会「一声不响地一直翻页」，用户只看到页码自己在跳。
     ttsSpeakError.addListener(_onSpeakErrorChanged);
+    AppThemeMode.instance.addListener(_onThemeModeChanged);
     _load();
     _loadRouteIndex();
   }
@@ -584,6 +582,7 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
     ttsCurrent.removeListener(_onTtsChanged);
     ttsNeuralFailed.removeListener(_onTtsFailedChanged);
     ttsSpeakError.removeListener(_onSpeakErrorChanged);
+    AppThemeMode.instance.removeListener(_onThemeModeChanged);
     _autoWatchdog?.cancel();
     _autoWatchdog = null;
     // 离开原文页 = 连续朗读的终点：声音停、后台保活开关复位。
@@ -603,7 +602,11 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
     super.dispose();
   }
 
-  TextStyle _textStyle() => TextStyle(fontSize: _fontSize, height: _lineHeight, color: _night ? _nightInk : _dayInk, fontFamily: 'Deng', fontFamilyFallback: const ['Deng', 'Roboto', 'WarnSym']);
+  void _onThemeModeChanged() {
+    if (mounted) setState(() {});
+  }
+
+  TextStyle _textStyle() => TextStyle(fontSize: _fontSize, height: _lineHeight, color: AppColors.readerText, fontFamily: 'Deng', fontFamilyFallback: const ['Deng', 'Roboto', 'WarnSym']);
 
   /// 节标题样式：比正文大一号、加重。分页测量与渲染必须用**同一个**样式，
   /// 否则量出来的高度与画出来的不一样，最后一页就会溢出（阅读器红线）。
@@ -773,15 +776,27 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
 
   Future<void> _toggleNight() async {
     final next = !_night;
-    setState(() => _night = next);
+    // 切换的是全局日/夜模式；同时回写旧键 reader_night，保证旧版本/旧偏好兼容。
+    AppThemeMode.instance.setDark(next, persist: false);
     final sp = await SharedPreferences.getInstance();
+    await sp.setBool(LocalStoreKeys.uiMode, next);
     await sp.setBool(LocalStoreKeys.readerNight, next);
   }
 
   Future<void> _loadPrefs() async {
     final sp = await SharedPreferences.getInstance();
     _fontSize = sp.getDouble(_k(LocalStoreKeys.readerFontSize)) ?? 18;
-    _night = sp.getBool(LocalStoreKeys.readerNight) ?? false;
+    // 以新的全局键为准；没有新键时退回旧阅读器键（老版本升级/旧测试数据）。
+    final storedMode = sp.getBool(LocalStoreKeys.uiMode);
+    final legacyMode = sp.getBool(LocalStoreKeys.readerNight);
+    final loadedMode = storedMode ?? legacyMode ?? false;
+    // 老机器只有旧键：回退读到后顺手补上新键，之后全站页面才认同一份偏好。
+    if (storedMode == null && legacyMode != null) {
+      await sp.setBool(LocalStoreKeys.uiMode, legacyMode);
+    }
+    if (loadedMode != AppThemeMode.instance.isDark) {
+      AppThemeMode.instance.setDark(loadedMode, persist: false);
+    }
     _bookmarks =
         _decode(sp.getString(_k(LocalStoreKeys.readerBookmarks)), _Bookmark.fromJson);
     _notes = _decode(sp.getString(_k(LocalStoreKeys.readerNotes)), _Note.fromJson);
@@ -1131,8 +1146,8 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setSt) => Container(
           padding: EdgeInsets.fromLTRB(20, 16, 20, MediaQuery.of(ctx).viewInsets.bottom + 20),
-          decoration: const BoxDecoration(
-            color: Colors.white,
+          decoration: BoxDecoration(
+            color: AppColors.card,
             borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
           ),
           child: Column(
@@ -1141,10 +1156,10 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
             children: [
               Text(
                 isEdit ? '修改标注' : '标色 / 标签 / 笔记',
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.ink900),
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.ink900),
               ),
               const SizedBox(height: 12),
-              const Text('标色', style: TextStyle(fontSize: 12.5, color: AppColors.ink500)),
+              Text('标色', style: TextStyle(fontSize: 12.5, color: AppColors.ink500)),
               const SizedBox(height: 8),
               Row(
                 children: List.generate(_kColors.length, (i) {
@@ -1289,8 +1304,8 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
       isScrollControlled: true,
       builder: (ctx) => Container(
         margin: EdgeInsets.only(top: MediaQuery.of(ctx).size.height * 0.25),
-        decoration: const BoxDecoration(
-          color: Colors.white,
+        decoration: BoxDecoration(
+          color: AppColors.card,
           borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
         ),
         child: SafeArea(
@@ -1301,13 +1316,13 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(18, 16, 18, 4),
                 child: Text('《${widget.work}》在学习路线里',
-                    style: const TextStyle(
+                    style: TextStyle(
                         fontSize: 15, fontWeight: FontWeight.w800, color: AppColors.ink700)),
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(18, 0, 18, 8),
                 child: Text('点一章直接进入该章导读',
-                    style: const TextStyle(fontSize: 11.5, color: AppColors.ink400)),
+                    style: TextStyle(fontSize: 11.5, color: AppColors.ink400)),
               ),
               Flexible(
                 child: ListView.builder(
@@ -1330,15 +1345,15 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
                       title: Text(title,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 13.5, color: AppColors.ink700)),
+                          style: TextStyle(fontSize: 13.5, color: AppColors.ink700)),
                       subtitle: Text(
                         [
                           if (routeName.isNotEmpty) routeName,
                           isMain ? '本章主书' : '本章延伸阅读',
                         ].join(' · '),
-                        style: const TextStyle(fontSize: 11.5, color: AppColors.ink400),
+                        style: TextStyle(fontSize: 11.5, color: AppColors.ink400),
                       ),
-                      trailing: const Icon(Icons.chevron_right, size: 18, color: AppColors.ink400),
+                      trailing: Icon(Icons.chevron_right, size: 18, color: AppColors.ink400),
                       onTap: () {
                         Navigator.pop(ctx);
                         Navigator.of(context).push(MaterialPageRoute(
@@ -1371,9 +1386,9 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
         ..._doc!.toc.map(
           (e) => ListTile(
             dense: true,
-            leading: const Icon(Icons.menu_book, size: 18, color: AppColors.brand),
+            leading: Icon(Icons.menu_book, size: 18, color: AppColors.brand),
             title: Text(e.title, style: const TextStyle(fontSize: 13.5)),
-            trailing: Text('第 ${e.page + 1} 页', style: const TextStyle(fontSize: 12, color: AppColors.ink400)),
+            trailing: Text('第 ${e.page + 1} 页', style: TextStyle(fontSize: 12, color: AppColors.ink400)),
             onTap: () {
               Navigator.pop(context);
               _goto(e.page);
@@ -1382,7 +1397,7 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
         ),
         _sectionHeader('书签（${_bookmarks.length}）'),
         if (_bookmarks.isEmpty)
-          const Padding(
+          Padding(
             padding: EdgeInsets.symmetric(horizontal: 16, vertical: 6),
             child: Text('暂无书签', style: TextStyle(color: AppColors.ink400, fontSize: 12.5)),
           )
@@ -1390,7 +1405,7 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
           ..._bookmarks.map(
             (b) => ListTile(
               dense: true,
-              leading: const Icon(Icons.bookmark, size: 18, color: AppColors.gold),
+              leading: Icon(Icons.bookmark, size: 18, color: AppColors.gold),
               title: Text('第 ${_pageOfAnno(b.page, b.para) + 1} 页'),
               subtitle: Text(
                 _paraSnippet(b.para).isEmpty ? b.label : _paraSnippet(b.para),
@@ -1422,7 +1437,7 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
           ),
         _sectionHeader('笔记 / 标色（${_notes.length + _highlights.length}）'),
         if (_notes.isEmpty && _highlights.isEmpty)
-          const Padding(
+          Padding(
             padding: EdgeInsets.symmetric(horizontal: 16, vertical: 6),
             child: Text('暂无笔记', style: TextStyle(color: AppColors.ink400, fontSize: 12.5)),
           )
@@ -1494,12 +1509,12 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
     mainAxisSize: MainAxisSize.min,
     children: [
       IconButton(
-        icon: const Icon(Icons.edit_outlined, size: 18, color: AppColors.brand),
+        icon: Icon(Icons.edit_outlined, size: 18, color: AppColors.brand),
         tooltip: '修改',
         onPressed: onEdit,
       ),
       IconButton(
-        icon: const Icon(Icons.delete_outline, size: 18, color: AppColors.danger),
+        icon: Icon(Icons.delete_outline, size: 18, color: AppColors.danger),
         tooltip: '删除',
         onPressed: onDelete,
       ),
@@ -1527,7 +1542,7 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
     padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
     child: Text(
       t,
-      style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: AppColors.brand),
+      style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: AppColors.brand),
     ),
   );
 
@@ -1540,7 +1555,7 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
       // Material 上，外面套一层白底 Container 会把点击反馈整个盖住（调试版直接报
       // 「ListTile background color or ink splashes may be invisible」）。
       builder: (_, controller) => Material(
-        color: Colors.white,
+        color: AppColors.card,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
         clipBehavior: Clip.antiAlias,
         child: Column(
@@ -1551,7 +1566,7 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
                 children: [
                   Text(
                     title,
-                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.ink900),
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.ink900),
                   ),
                   const Spacer(),
                   IconButton(
@@ -1590,7 +1605,7 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
           decoration: InputDecoration(
             hintText: '1 - $total',
             hintStyle:
-                const TextStyle(fontSize: 18, color: AppColors.ink400),
+                TextStyle(fontSize: 18, color: AppColors.ink400),
           ),
         ),
         actions: [
@@ -1741,8 +1756,9 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     return Scaffold(
-      backgroundColor: _night ? _nightBg : _dayBg,
+      backgroundColor: AppColors.surface,
       // 键盘弹收时不让 Scaffold 重排：IME 弹收会触发 body 尺寸变化 →
       // _buildDoc 重新分页（逐行测量整本书，卡）。浮窗自读 viewInsets
       // 抬升，不依赖 Scaffold resize。
@@ -1783,7 +1799,7 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
               // AppBar 那一行已经有 6 个动作）。
                 if (showHint) ...[
                   const SizedBox(width: 4),
-                  const Icon(Icons.info_outline, size: 15, color: AppColors.ink400),
+                  Icon(Icons.info_outline, size: 15, color: AppColors.ink400),
                 ],
               ],
             );
@@ -1854,7 +1870,7 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
                 : _error != null
                 ? _errorView()
                 : _paragraphs.isEmpty
-                ? const Center(
+                ? Center(
                     child: Text('该著作暂无正文。', style: TextStyle(color: AppColors.ink500)),
                   )
                 : LayoutBuilder(
@@ -1957,7 +1973,7 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
             color: AppColors.gold,
           ),
         ),
-        const Icon(Icons.graphic_eq, size: 16, color: AppColors.gold),
+        Icon(Icons.graphic_eq, size: 16, color: AppColors.gold),
         const SizedBox(width: 4),
         Flexible(
           child: Text(
@@ -1966,7 +1982,7 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
                 : '连续朗读 · ${_autoMode!.short}',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 11.5, color: AppColors.ink700),
+            style: TextStyle(fontSize: 11.5, color: AppColors.ink700),
           ),
         ),
         TextButton(
@@ -2005,9 +2021,9 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
               focusNode: _findFocus,
               autofocus: true,
               textInputAction: TextInputAction.search,
-              style: const TextStyle(fontSize: 15, color: AppColors.ink900),
+              style: TextStyle(fontSize: 15, color: AppColors.ink900),
               cursorColor: AppColors.gold,
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 isDense: true,
                 border: InputBorder.none,
                 isCollapsed: true,
@@ -2029,7 +2045,7 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
           const SizedBox(width: 6),
           Text(label,
               maxLines: 1,
-              style: const TextStyle(fontSize: 11.5, color: AppColors.ink500)),
+              style: TextStyle(fontSize: 11.5, color: AppColors.ink500)),
         ],
       ],
     );
@@ -2061,7 +2077,7 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
     child: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text('加载失败：$_error', style: const TextStyle(color: AppColors.ink500)),
+        Text('加载失败：$_error', style: TextStyle(color: AppColors.ink500)),
         const SizedBox(height: 10),
         OutlinedButton(onPressed: _load, child: const Text('重试')),
       ],
@@ -2090,7 +2106,7 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
     final events = LocalTimeline.eventRowsOfWork(widget.work);
     await showModalBottomSheet<void>(
       context: context,
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.card,
       showDragHandle: true,
       isScrollControlled: true,
       builder: (ctx) => SafeArea(
@@ -2105,7 +2121,7 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(widget.title,
-                    style: const TextStyle(
+                    style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w700,
                         color: AppColors.ink900)),
@@ -2114,20 +2130,20 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
                   yearLabel.isEmpty || yearLabel == '年代待考'
                       ? '写作年代：这部著作的年代待考，暂时排不进时间线。'
                       : '写作年代：$yearLabel',
-                  style: const TextStyle(
+                  style: TextStyle(
                       fontSize: 12.5, height: 1.6, color: AppColors.ink500),
                 ),
                 if (era != null && peers.isNotEmpty) ...[
                   const SizedBox(height: 14),
                   Text(
                     '同期在写什么 · ${era['label'] ?? ''}',
-                    style: const TextStyle(
+                    style: TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w700,
                         color: AppColors.ink700),
                   ),
                   const SizedBox(height: 2),
-                  const Text(
+                  Text(
                     '同一段年代带里的其他著作，点开就能读；只是一张同期书目，'
                     '不代表它们之间有什么传承关系。',
                     style: TextStyle(
@@ -2158,17 +2174,17 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
                                 '《${p['work'] ?? ''}》',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
+                                style: TextStyle(
                                     fontSize: 13, color: AppColors.ink900),
                               ),
                             ),
                             const SizedBox(width: 8),
                             Text(
                               LocalTimeline.yearLabel(p),
-                              style: const TextStyle(
+                              style: TextStyle(
                                   fontSize: 11.5, color: AppColors.ink400),
                             ),
-                            const Icon(Icons.chevron_right,
+                            Icon(Icons.chevron_right,
                                 size: 16, color: AppColors.ink400),
                           ],
                         ),
@@ -2177,7 +2193,7 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
                 ],
                 if (events.isNotEmpty) ...[
                   const SizedBox(height: 12),
-                  const Text(
+                  Text(
                     '同期发生了什么',
                     style: TextStyle(
                         fontSize: 12.5,
@@ -2193,7 +2209,7 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
                         children: [
                           Text(
                             '${e['year'] ?? ''}',
-                            style: const TextStyle(
+                            style: TextStyle(
                                 fontSize: 11.5,
                                 fontWeight: FontWeight.w700,
                                 color: AppColors.ink500),
@@ -2202,7 +2218,7 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
                           Expanded(
                             child: Text(
                               '${e['title'] ?? ''}',
-                              style: const TextStyle(
+                              style: TextStyle(
                                   fontSize: 12.5,
                                   height: 1.5,
                                   color: AppColors.ink700),
@@ -2213,7 +2229,7 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
                     ),
                 ],
                 const SizedBox(height: 14),
-                const Text(
+                Text(
                   '年代按原著语料里登记的信息如实显示，不做推定；'
                   '年代待考的著作只标「年代待考」，不硬凑一个年份。',
                   style: TextStyle(
@@ -2307,8 +2323,8 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
       top: false,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-        decoration: const BoxDecoration(
-          color: Colors.white,
+        decoration: BoxDecoration(
+          color: AppColors.card,
           border: Border(top: BorderSide(color: AppColors.line)),
         ),
         child: Row(
@@ -2333,7 +2349,7 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
                       child: Text(
                         '${page + 1}/$total',
                         maxLines: 1,
-                        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.ink700),
+                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.ink700),
                       ),
                     ),
                   ),
@@ -2354,7 +2370,7 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
                 maxScaleFactor: 1.2,
                 child: Text('${fs.toInt()}',
                     maxLines: 1,
-                    style: const TextStyle(fontSize: 15.5, color: AppColors.ink500)),
+                    style: TextStyle(fontSize: 15.5, color: AppColors.ink500)),
               ),
               _barIcon(Icons.text_increase, '放大字号', fs < 30 ? () => _setFont(fs + 1) : null),
               _barIcon(
@@ -2372,7 +2388,7 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
   Widget _selectionFab() {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), boxShadow: AppShadows.soft),
+      decoration: BoxDecoration(color: AppColors.card, borderRadius: BorderRadius.circular(16), boxShadow: AppShadows.soft),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -2451,8 +2467,8 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
       context: context,
       backgroundColor: Colors.transparent,
       builder: (ctx) => Container(
-        decoration: const BoxDecoration(
-          color: Colors.white,
+        decoration: BoxDecoration(
+          color: AppColors.card,
           borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
         ),
         padding: const EdgeInsets.fromLTRB(18, 14, 18, 8),
@@ -2464,17 +2480,17 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
             children: [
               Row(
                 children: [
-                  const Icon(Icons.headphones_rounded, size: 20, color: AppColors.brand),
+                  Icon(Icons.headphones_rounded, size: 20, color: AppColors.brand),
                   const SizedBox(width: 8),
-                  const Text('自动连续发声',
+                  Text('自动连续发声',
                       style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.ink900)),
                   const Spacer(),
                   Text('第 ${_page + 1} / $total 页',
-                      style: const TextStyle(fontSize: 14.5, color: AppColors.ink500)),
+                      style: TextStyle(fontSize: 14.5, color: AppColors.ink500)),
                 ],
               ),
               const SizedBox(height: 4),
-              const Text(
+              Text(
                 '从现在这一页开始念，念完自动翻下一页；切后台、息屏也继续，退出本页才停。',
                 style: TextStyle(fontSize: 12, color: AppColors.ink500),
               ),
@@ -2482,10 +2498,10 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
               if (_autoMode != null)
                 ListTile(
                   contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.stop_circle_outlined, color: AppColors.danger),
+                  leading: Icon(Icons.stop_circle_outlined, color: AppColors.danger),
                   title: const Text('停止连续朗读', style: TextStyle(fontWeight: FontWeight.w600)),
                   subtitle: Text('正在：${_autoMode!.label}',
-                      style: const TextStyle(fontSize: 11.5, color: AppColors.ink500)),
+                      style: TextStyle(fontSize: 11.5, color: AppColors.ink500)),
                   onTap: () {
                     Navigator.pop(ctx);
                     _finishAuto();
@@ -2504,10 +2520,10 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
                   ),
                   title: Text(m.label, style: const TextStyle(fontWeight: FontWeight.w600)),
                   subtitle: Text(m.hint,
-                      style: const TextStyle(fontSize: 11.5, color: AppColors.ink500)),
+                      style: TextStyle(fontSize: 11.5, color: AppColors.ink500)),
                   trailing: _autoMode == m
-                      ? const Icon(Icons.graphic_eq, size: 18, color: AppColors.gold)
-                      : const Icon(Icons.chevron_right, size: 18, color: AppColors.ink400),
+                      ? Icon(Icons.graphic_eq, size: 18, color: AppColors.gold)
+                      : Icon(Icons.chevron_right, size: 18, color: AppColors.ink400),
                   onTap: () {
                     // 关闭本弹层正是为了开始念：给观察者一个一次性豁免，
                     // 否则「关弹层就停」那条规则会把刚起头的连续朗读掐掉。
@@ -2787,6 +2803,7 @@ class _AnnotatedPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     // 不先过滤空块：过滤会让 `k` 与 `paraIndexes` 错位，整页标注/命中都挂到
     // 别的段落上。空块在下面循环里跳过（下标照旧前进）。
     final blocks = item.text.split('\n\n');
@@ -2911,7 +2928,7 @@ class _AnnotatedPage extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 1),
             decoration: BoxDecoration(
               color: bg,
-              border: const Border(bottom: BorderSide(color: AppColors.gold, width: 1.6)),
+              border: Border(bottom: BorderSide(color: AppColors.gold, width: 1.6)),
               borderRadius: BorderRadius.circular(2),
             ),
             child: Text(seg, style: style),
@@ -2974,21 +2991,21 @@ class _AnnotatedPage extends StatelessWidget {
       builder: (ctx) => Container(
         padding: EdgeInsets.fromLTRB(16, 12, 16, MediaQuery.of(ctx).viewInsets.bottom + 20),
         constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.7),
-        decoration: const BoxDecoration(
-          color: Colors.white,
+        decoration: BoxDecoration(
+          color: AppColors.card,
           borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('这一段提到的概念', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: AppColors.ink900)),
+            Text('这一段提到的概念', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: AppColors.ink900)),
             const SizedBox(height: 4),
-            const Text('按原文里的用词对上的，点开可以查它到别的概念的链路。', style: TextStyle(fontSize: 12, color: AppColors.ink500)),
+            Text('按原文里的用词对上的，点开可以查它到别的概念的链路。', style: TextStyle(fontSize: 12, color: AppColors.ink500)),
             const SizedBox(height: 10),
             const Divider(height: 1),
             if (hits.isEmpty)
-              const Padding(
+              Padding(
                 padding: EdgeInsets.symmetric(vertical: 18),
                 child: Text(
                   '这一段暂时没对上本机收录的概念。可以先顺着上下文读，或用「问 AI」让它把这段讲清楚。',
@@ -3012,14 +3029,14 @@ class _AnnotatedPage extends StatelessWidget {
                     return ListTile(
                       dense: true,
                       contentPadding: EdgeInsets.zero,
-                      title: Text('${c['name']}', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.ink900)),
+                      title: Text('${c['name']}', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.ink900)),
                       subtitle: Text(
                         '${c['category']} · 原文用词「${c['hit']}」  ${c['definition']}',
                         maxLines: 3,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 11.5, height: 1.5, color: AppColors.ink500),
+                        style: TextStyle(fontSize: 11.5, height: 1.5, color: AppColors.ink500),
                       ),
-                      trailing: const Icon(Icons.route, size: 18, color: AppColors.brand),
+                      trailing: Icon(Icons.route, size: 18, color: AppColors.brand),
                       onTap: () {
                         Navigator.pop(ctx);
                         Navigator.push(
@@ -3045,8 +3062,8 @@ class _AnnotatedPage extends StatelessWidget {
       backgroundColor: Colors.transparent,
       builder: (ctx) => Container(
         padding: EdgeInsets.fromLTRB(16, 12, 16, MediaQuery.of(ctx).viewInsets.bottom + 16),
-        decoration: const BoxDecoration(
-          color: Colors.white,
+        decoration: BoxDecoration(
+          color: AppColors.card,
           borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
         ),
         child: Column(
@@ -3059,7 +3076,7 @@ class _AnnotatedPage extends StatelessWidget {
                 sel,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 12.5, color: AppColors.ink500),
+                style: TextStyle(fontSize: 12.5, color: AppColors.ink500),
               ),
             ),
             const Divider(height: 1),
@@ -3076,7 +3093,7 @@ class _AnnotatedPage extends StatelessWidget {
                   },
                 ),
                 ActionChip(
-                  avatar: const Icon(Icons.color_lens_rounded, size: 16, color: AppColors.gold),
+                  avatar: Icon(Icons.color_lens_rounded, size: 16, color: AppColors.gold),
                   label: const Text('标色 / 标签 / 笔记'),
                   onPressed: () {
                     Navigator.pop(ctx);
@@ -3084,7 +3101,7 @@ class _AnnotatedPage extends StatelessWidget {
                   },
                 ),
                 ActionChip(
-                  avatar: const Icon(Icons.hub_rounded, size: 16, color: AppColors.info),
+                  avatar: Icon(Icons.hub_rounded, size: 16, color: AppColors.info),
                   label: const Text('看这一段的要点'),
                   onPressed: () {
                     Navigator.pop(ctx);
@@ -3094,7 +3111,7 @@ class _AnnotatedPage extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 10),
-            const Text('就本段唤起 AI 精读', style: TextStyle(fontSize: 12.5, color: AppColors.ink500)),
+            Text('就本段唤起 AI 精读', style: TextStyle(fontSize: 12.5, color: AppColors.ink500)),
             const SizedBox(height: 8),
             Wrap(
               spacing: 6,
@@ -3181,7 +3198,7 @@ class _HlHoverState extends State<_HlHover> {
               constraints: BoxConstraints(minWidth: 96, maxWidth: maxW),
               padding: const EdgeInsets.fromLTRB(12, 10, 10, 8),
               decoration: BoxDecoration(
-                color: const Color(0xFFFFFBEB),
+                color: AppColors.warningSoft,
                 borderRadius: BorderRadius.circular(10),
                 border: Border.all(color: AppColors.gold.withValues(alpha: 0.7)),
                 boxShadow: AppShadows.soft,
@@ -3194,7 +3211,7 @@ class _HlHoverState extends State<_HlHover> {
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Padding(
+                      Padding(
                         padding: EdgeInsets.only(top: 3),
                         child: Icon(Icons.sticky_note_2_outlined, size: 16, color: AppColors.gold),
                       ),
@@ -3202,7 +3219,7 @@ class _HlHoverState extends State<_HlHover> {
                       Flexible(
                         child: Text(
                           memo.isEmpty ? '（无备注内容）' : memo,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 14.5,
                             height: 1.6,
                             color: AppColors.ink900,
@@ -3274,6 +3291,7 @@ class _HlHoverState extends State<_HlHover> {
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       onEnter: (_) {

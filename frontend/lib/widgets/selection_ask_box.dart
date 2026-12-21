@@ -33,9 +33,10 @@ class SelectionAskPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), boxShadow: AppShadows.soft),
+      decoration: BoxDecoration(color: AppColors.card, borderRadius: BorderRadius.circular(16), boxShadow: AppShadows.soft),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(mainAxisSize: MainAxisSize.min, children: [
           SizedBox(width: 46, child: _mini(Icons.copy_rounded, '复制', AppColors.ink700, onCopy)),
@@ -73,7 +74,7 @@ class SelectionAskPanel extends StatelessWidget {
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           Icon(ic, size: 18, color: c),
           const SizedBox(height: 2),
-          Text(label, style: const TextStyle(fontSize: 9.5, color: AppColors.ink500)),
+          Text(label, style: TextStyle(fontSize: 9.5, color: AppColors.ink500)),
         ]),
       ),
     );
@@ -111,6 +112,7 @@ class _MovableChatFabState extends State<MovableChatFab> {
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     return Positioned(
       left: _pos.dx,
       top: _pos.dy,
@@ -128,7 +130,7 @@ class _MovableChatFabState extends State<MovableChatFab> {
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 gradient: widget.open ? AppColors.heroGradient : null,
-                color: widget.open ? null : Colors.white,
+                color: widget.open ? null : AppColors.card,
                 border: widget.open ? null : Border.all(color: AppColors.line),
                 boxShadow: AppShadows.soft,
               ),

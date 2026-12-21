@@ -87,6 +87,7 @@ class _ThemeReadingScreenState extends State<ThemeReadingScreen> {
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     return Scaffold(
       appBar: AppBar(title: const Text('同主题并读')),
       body: AuroraBackground(
@@ -159,16 +160,16 @@ class _ThemeReadingScreenState extends State<ThemeReadingScreen> {
               hintText: '输入概念或人名，比如：实践、矛盾、现象与本质',
               isDense: true,
               filled: true,
-              fillColor: Colors.white,
+              fillColor: AppColors.card,
               contentPadding:
                   const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(AppRadius.chip),
-                borderSide: const BorderSide(color: AppColors.line),
+                borderSide: BorderSide(color: AppColors.line),
               ),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(AppRadius.chip),
-                borderSide: const BorderSide(color: AppColors.line),
+                borderSide: BorderSide(color: AppColors.line),
               ),
             ),
           ),
@@ -182,13 +183,13 @@ class _ThemeReadingScreenState extends State<ThemeReadingScreen> {
 
   Widget _intro() => _card(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('同一个概念，不同著作各说一处',
+          Text('同一个概念，不同著作各说一处',
               style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w700,
                   color: AppColors.ink900)),
           const SizedBox(height: 8),
-          const Text(
+          Text(
             '输入一个概念，这里会从本机收的原文里挑出真的提到它的段落，按著作分组摊开。\n'
             '这不是译本对照：没有做过逐句对齐，只是把相关段落摆在一起读。',
             style: TextStyle(fontSize: 12.5, height: 1.7, color: AppColors.ink500),
@@ -199,7 +200,7 @@ class _ThemeReadingScreenState extends State<ThemeReadingScreen> {
   Widget _none() => _card(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('没有找到「${_data['name'] ?? _c.text.trim()}」的段落',
-              style: const TextStyle(
+              style: TextStyle(
                   fontSize: 13.5,
                   fontWeight: FontWeight.w700,
                   color: AppColors.ink900)),
@@ -207,7 +208,7 @@ class _ThemeReadingScreenState extends State<ThemeReadingScreen> {
           Text(
             '本机原文里没有出现这个词（也可能用的是别的说法）。'
             '换了词再找，或者去概念词典看看有没有别名。',
-            style: const TextStyle(
+            style: TextStyle(
                 fontSize: 12, height: 1.6, color: AppColors.ink500),
           ),
         ]),
@@ -226,7 +227,7 @@ class _ThemeReadingScreenState extends State<ThemeReadingScreen> {
     return _card(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text('「${_data['name'] ?? ''}」',
-            style: const TextStyle(
+            style: TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.w800,
                 color: AppColors.ink900)),
@@ -234,12 +235,12 @@ class _ThemeReadingScreenState extends State<ThemeReadingScreen> {
         Text(
           '${_works.length} 部著作 · ${_data['total'] ?? 0} 个段落'
           '${(_data['scanned'] as num?) == null ? '' : '（在 ${_data['scanned']} 个段落里找）'}',
-          style: const TextStyle(fontSize: 11.5, color: AppColors.ink500),
+          style: TextStyle(fontSize: 11.5, color: AppColors.ink500),
         ),
         if (aliases.isNotEmpty) ...[
           const SizedBox(height: 6),
           Text('原文里的其他说法：${aliases.join('、')}',
-              style: const TextStyle(fontSize: 11.5, color: AppColors.brand)),
+              style: TextStyle(fontSize: 11.5, color: AppColors.brand)),
         ],
         if (split.isNotEmpty) ...[
           const SizedBox(height: 6),
@@ -249,7 +250,7 @@ class _ThemeReadingScreenState extends State<ThemeReadingScreen> {
                     '下面是按「${split.join('」「')}」找的段落。'
                 : '原文没有把「${_data['name'] ?? ''}」整个写出来，'
                     '下面是按「${split.join('」「')}」分别找的段落，两半不是同一句里并提。',
-            style: const TextStyle(
+            style: TextStyle(
                 fontSize: 11.5, height: 1.6, color: AppColors.ink500),
           ),
         ],
@@ -340,14 +341,14 @@ class _ThemeReadingScreenState extends State<ThemeReadingScreen> {
         Row(children: [
           Expanded(
             child: Text('${w['work'] ?? ''}',
-                style: const TextStyle(
+                style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
                     color: AppColors.ink900)),
           ),
           if (yearLabel.isNotEmpty)
             Text(yearLabel,
-                style: const TextStyle(fontSize: 11, color: AppColors.brand)),
+                style: TextStyle(fontSize: 11, color: AppColors.brand)),
         ]),
         const SizedBox(height: 6),
         for (final c in chunks) ...[
@@ -356,14 +357,14 @@ class _ThemeReadingScreenState extends State<ThemeReadingScreen> {
             padding: const EdgeInsets.all(10),
             margin: const EdgeInsets.only(bottom: 8),
             decoration: BoxDecoration(
-              color: const Color(0xFFFBF7F5),
+              color: AppColors.surface,
               borderRadius: BorderRadius.circular(AppRadius.chip),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text('「${c['quote'] ?? ''}」',
-                    style: const TextStyle(
+                    style: TextStyle(
                         fontSize: 12.5, height: 1.75, color: AppColors.ink700)),
                 const SizedBox(height: 4),
                 Align(
@@ -395,7 +396,7 @@ class _ThemeReadingScreenState extends State<ThemeReadingScreen> {
           '这里排的是「原著里提到这个词的原话」，按写作年代从早到晚。'
           '同一个词在不同年代可能指的不是一回事，本页不做义项判断，'
           '年代按资料登记的精确程度如实标注，未登记的排在最后「年代待考」。',
-          style: const TextStyle(fontSize: 11, height: 1.6, color: AppColors.ink400),
+          style: TextStyle(fontSize: 11, height: 1.6, color: AppColors.ink400),
         ),
       );
 
@@ -406,17 +407,17 @@ class _ThemeReadingScreenState extends State<ThemeReadingScreen> {
     return _card(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          const Icon(Icons.menu_book_rounded, size: 16, color: AppColors.brand),
+          Icon(Icons.menu_book_rounded, size: 16, color: AppColors.brand),
           const SizedBox(width: 6),
           Expanded(
             child: Text('${w['work'] ?? ''}',
-                style: const TextStyle(
+                style: TextStyle(
                     fontSize: 13.5,
                     fontWeight: FontWeight.w700,
                     color: AppColors.ink900)),
           ),
           Text('${w['count'] ?? chunks.length} 处',
-              style: const TextStyle(fontSize: 11, color: AppColors.ink400)),
+              style: TextStyle(fontSize: 11, color: AppColors.ink400)),
         ]),
         const SizedBox(height: 8),
         for (final c in chunks) ...[
@@ -425,14 +426,14 @@ class _ThemeReadingScreenState extends State<ThemeReadingScreen> {
             padding: const EdgeInsets.all(10),
             margin: const EdgeInsets.only(bottom: 8),
             decoration: BoxDecoration(
-              color: const Color(0xFFFBF7F5),
+              color: AppColors.surface,
               borderRadius: BorderRadius.circular(AppRadius.chip),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text('「${c['quote'] ?? ''}」',
-                    style: const TextStyle(
+                    style: TextStyle(
                         fontSize: 13, height: 1.75, color: AppColors.ink700)),
                 const SizedBox(height: 6),
                 Row(children: [
@@ -440,7 +441,7 @@ class _ThemeReadingScreenState extends State<ThemeReadingScreen> {
                     child: Text(
                       '${(c['locator'] as Map?)?['section'] ?? ''}'
                       '${(c['locator'] as Map?)?['para'] == null ? '' : ' · 第 ${(c['locator'] as Map?)?['para']} 段'}',
-                      style: const TextStyle(
+                      style: TextStyle(
                           fontSize: 10.5, color: AppColors.ink400),
                     ),
                   ),

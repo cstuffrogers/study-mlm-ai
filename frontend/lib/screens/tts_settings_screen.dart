@@ -166,8 +166,9 @@ class _TtsSettingsScreenState extends State<TtsSettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     return Scaffold(
-      backgroundColor: const Color(0xFFFBF7F5),
+      backgroundColor: AppColors.surface,
       appBar: AppBar(title: const Text('语音包设置')),
       body: AuroraBackground(
         child: ListView(
@@ -220,7 +221,7 @@ class _TtsSettingsScreenState extends State<TtsSettingsScreen> {
       );
 
   Widget _card(String title, String subtitle, List<Widget> children) => Material(
-        color: Colors.white,
+        color: AppColors.card,
         borderRadius: BorderRadius.circular(AppRadius.card),
         child: Container(
           padding: const EdgeInsets.fromLTRB(14, 14, 14, 10),
@@ -230,10 +231,10 @@ class _TtsSettingsScreenState extends State<TtsSettingsScreen> {
           ),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(title,
-                style: const TextStyle(
+                style: TextStyle(
                     fontSize: 14.5, fontWeight: FontWeight.w800, color: AppColors.ink700)),
             const SizedBox(height: 3),
-            Text(subtitle, style: const TextStyle(fontSize: 11.5, color: AppColors.ink400)),
+            Text(subtitle, style: TextStyle(fontSize: 11.5, color: AppColors.ink400)),
             const SizedBox(height: 10),
             ...children,
           ]),
@@ -272,12 +273,12 @@ class _TtsSettingsScreenState extends State<TtsSettingsScreen> {
         borderRadius: BorderRadius.circular(12),
       ),
       child: Row(children: [
-        const Icon(Icons.graphic_eq_rounded, size: 18, color: AppColors.brand),
+        Icon(Icons.graphic_eq_rounded, size: 18, color: AppColors.brand),
         const SizedBox(width: 8),
         Expanded(
           child: Text(
             '本档音色：Web 版用「$name」；安卓版随系统语音包（自动找最接近的那一个）',
-            style: const TextStyle(fontSize: 11.5, color: AppColors.ink700, height: 1.45),
+            style: TextStyle(fontSize: 11.5, color: AppColors.ink700, height: 1.45),
           ),
         ),
       ]),
@@ -319,7 +320,7 @@ class _TtsSettingsScreenState extends State<TtsSettingsScreen> {
           child: Text(
             '现在朗读用的是本地语音包「${SherpaVoice.instance.activePack?.name ?? ''}」'
             '（不依赖系统引擎）。选中下面任一项会切回系统引擎。',
-            style: const TextStyle(fontSize: 11.5, color: AppColors.ink700, height: 1.45),
+            style: TextStyle(fontSize: 11.5, color: AppColors.ink700, height: 1.45),
           ),
         ),
       _row(
@@ -375,7 +376,7 @@ class _TtsSettingsScreenState extends State<TtsSettingsScreen> {
     ]);
   }
 
-  Widget _noteCard() => _card('说明', '两端音色是怎么来的（别期待安卓包能变出女声）', const [
+  Widget _noteCard() => _card('说明', '两端音色是怎么来的（别期待安卓包能变出女声）', [
     Padding(
       padding: EdgeInsets.only(bottom: 8),
       child: Text(
@@ -397,7 +398,7 @@ class _TtsSettingsScreenState extends State<TtsSettingsScreen> {
 
   /// 朗读不留垃圾：iOS 式的「音频文件攒着」在这里不存在，但字段要说清楚。
   Widget _cacheCard() => _card('朗读缓存', '合成出来的音频是临时产物，不该长期占存储', [
-        const RichBold(
+        RichBold(
           '· 安卓版：系统语音引擎直接出声，App 不把音频写成文件（没有落盘，也就没有累积）。\n'
           '· Web 版：后端流式合成、响应标记为不缓存，浏览器不会把音频存到磁盘；'
           '停止朗读时内存里的那一小段也会立即释放。\n'
@@ -432,7 +433,7 @@ class _TtsSettingsScreenState extends State<TtsSettingsScreen> {
                       '不包含书里的正文，只记字数。'
                   : '最近 ${lines.length} 条（新的在下面）：时间 · 哪条路 · 引擎接没接 · 开没开口 · '
                       '念完还是报错。不包含书里的正文，只记字数。',
-              style: const TextStyle(fontSize: 12, color: AppColors.ink400, height: 1.6),
+              style: TextStyle(fontSize: 12, color: AppColors.ink400, height: 1.6),
             ),
             const SizedBox(height: 10),
             SizedBox(
@@ -578,7 +579,7 @@ class _TtsSettingsScreenState extends State<TtsSettingsScreen> {
   Widget _offlineCard() {
     final v = SherpaVoice.instance;
     if (!v.supported) {
-      return _card('本地语音包（离线合成）', '把语音模型装进 App，不依赖手机系统的文字转语音引擎', const [
+      return _card('本地语音包（离线合成）', '把语音模型装进 App，不依赖手机系统的文字转语音引擎', [
         Padding(
           padding: EdgeInsets.only(bottom: 8),
           child: Text(
@@ -603,7 +604,7 @@ class _TtsSettingsScreenState extends State<TtsSettingsScreen> {
             Padding(
               padding: const EdgeInsets.only(top: 2, bottom: 6),
               child: Text('最近一次失败：${v.lastError.value}',
-                  style: const TextStyle(
+                  style: TextStyle(
                       fontSize: 11.5, color: AppColors.danger, height: 1.5)),
             ),
           if (v.installedBytes > 0)
@@ -613,10 +614,10 @@ class _TtsSettingsScreenState extends State<TtsSettingsScreen> {
                   '已装语音包占用 ${SherpaProgress.mb(v.installedBytes)}'
                   '（装在应用私有目录：覆盖安装新版本不会删，'
                   '只有手动删除或卸载 App 才没了）',
-                  style: const TextStyle(fontSize: 11, color: AppColors.ink400)),
+                  style: TextStyle(fontSize: 11, color: AppColors.ink400)),
             ),
           Text('· ${SherpaPacks.licenseNote}',
-              style: const TextStyle(fontSize: 11, color: AppColors.ink400, height: 1.5)),
+              style: TextStyle(fontSize: 11, color: AppColors.ink400, height: 1.5)),
         ],
       ),
     );
@@ -644,7 +645,7 @@ class _TtsSettingsScreenState extends State<TtsSettingsScreen> {
       child: Container(
         padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
         decoration: BoxDecoration(
-          color: using ? AppColors.brand.withValues(alpha: 0.06) : Colors.white,
+          color: using ? AppColors.brand.withValues(alpha: 0.06) : AppColors.card,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
             color: using ? AppColors.brand : AppColors.line,
@@ -665,17 +666,17 @@ class _TtsSettingsScreenState extends State<TtsSettingsScreen> {
           ]),
           const SizedBox(height: 3),
           Text('${p.speakersLabel} · ${p.sizeLabel} · ${p.rateLabel}',
-              style: const TextStyle(fontSize: 11, color: AppColors.ink400)),
+              style: TextStyle(fontSize: 11, color: AppColors.ink400)),
           const SizedBox(height: 6),
           Text(p.tagline,
-              style: const TextStyle(fontSize: 11.5, color: AppColors.ink700, height: 1.45)),
+              style: TextStyle(fontSize: 11.5, color: AppColors.ink700, height: 1.45)),
           const SizedBox(height: 4),
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Icon(Icons.info_outline_rounded, size: 13, color: AppColors.gold),
+            Icon(Icons.info_outline_rounded, size: 13, color: AppColors.gold),
             const SizedBox(width: 5),
             Expanded(
               child: Text('代价：${p.cost}',
-                  style: const TextStyle(
+                  style: TextStyle(
                       fontSize: 11.5, color: AppColors.ink500, height: 1.45)),
             ),
           ]),
@@ -709,7 +710,7 @@ class _TtsSettingsScreenState extends State<TtsSettingsScreen> {
                 if (!installed)
                   Text(
                     '需联网下载；也可在「本机数据」里看到占用',
-                    style: const TextStyle(fontSize: 10.5, color: AppColors.ink400),
+                    style: TextStyle(fontSize: 10.5, color: AppColors.ink400),
                   ),
               ],
             ),
@@ -731,14 +732,14 @@ class _TtsSettingsScreenState extends State<TtsSettingsScreen> {
               child: Text(
                   '正在下载 ${prog.fileName.isEmpty ? '' : prog.fileName}\n'
                   '${prog.receivedLabel} / ${prog.totalLabel}（${(prog.fraction * 100).toStringAsFixed(1)}%）',
-                  style: const TextStyle(fontSize: 11, color: AppColors.ink400, height: 1.4)),
+                  style: TextStyle(fontSize: 11, color: AppColors.ink400, height: 1.4)),
             ),
             TextButton(
               onPressed: () => SherpaVoice.instance.cancelDownload(),
               child: const Text('取消'),
             ),
           ]),
-          const Text('下载中可以锁屏，但不要退出 App；中途断了会从已下载的位置继续。',
+          Text('下载中可以锁屏，但不要退出 App；中途断了会从已下载的位置继续。',
               style: TextStyle(fontSize: 10.5, color: AppColors.ink400)),
         ],
       );
@@ -758,7 +759,7 @@ class _TtsSettingsScreenState extends State<TtsSettingsScreen> {
       return Padding(
         padding: const EdgeInsets.only(bottom: 8),
         child: Text('已下载的包点「使用」后，这里就会出现音色列表（同一个模型里有多个音色）。',
-            style: const TextStyle(fontSize: 11.5, color: AppColors.ink400, height: 1.45)),
+            style: TextStyle(fontSize: 11.5, color: AppColors.ink400, height: 1.45)),
       );
     }
     final n = pack.speakers;
@@ -782,7 +783,7 @@ class _TtsSettingsScreenState extends State<TtsSettingsScreen> {
             padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(n > 1 ? '音色列表（这个包共 $n 个）' : '音色（这个包只有 1 个）',
-                  style: const TextStyle(
+                  style: TextStyle(
                       fontSize: 12.5, fontWeight: FontWeight.w800, color: AppColors.ink700)),
               const SizedBox(height: 3),
               Text(
@@ -790,7 +791,7 @@ class _TtsSettingsScreenState extends State<TtsSettingsScreen> {
                     ? '模型没给这些音色起名字、也没标性别，只能按编号认。'
                         '点一行就换成它；右边的「试听」只出声、不改当前选择。'
                     : '只有一个音色，没得挑，直接听就行。',
-                style: const TextStyle(fontSize: 11, color: AppColors.ink400, height: 1.45),
+                style: TextStyle(fontSize: 11, color: AppColors.ink400, height: 1.45),
               ),
             ]),
           ),
@@ -813,7 +814,7 @@ class _TtsSettingsScreenState extends State<TtsSettingsScreen> {
               '${n > shown ? '上下滑动看全部 $n 个（按编号排）· ' : ''}'
               '$khzLabel · 单声道 · 首次试听要先合成，约 1~3 秒'
               '${triedHere > 0 ? ' · 这次试听了 $triedHere 个' : ''}',
-              style: const TextStyle(fontSize: 10.5, color: AppColors.ink400, height: 1.4),
+              style: TextStyle(fontSize: 10.5, color: AppColors.ink400, height: 1.4),
             ),
           ),
         ]),
@@ -899,22 +900,22 @@ class _TtsSettingsScreenState extends State<TtsSettingsScreen> {
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
-            const Icon(Icons.folder_open_rounded, size: 16, color: AppColors.brandDeep),
+            Icon(Icons.folder_open_rounded, size: 16, color: AppColors.brandDeep),
             const SizedBox(width: 6),
             Expanded(
               child: Text('从文件导入（网盘里下好的 zip）',
-                  style: const TextStyle(
+                  style: TextStyle(
                       fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.ink700)),
             ),
           ]),
           const SizedBox(height: 6),
-          const Text(
+          Text(
             '在手机浏览器或网盘客户端里把 xxmz-voicepack-<型号>.zip 下到本机，再点下面选中它。'
             '导入不联网，装出来的和上面的「下载」完全一样；zip 里多一层目录也不影响识别。',
             style: TextStyle(fontSize: 11.5, color: AppColors.ink500, height: 1.5),
           ),
           const SizedBox(height: 4),
-          const Text(
+          Text(
             '包从哪来：在 App 里下过的包、朋友传给你的包、或用电脑浏览器从模型站下好再传到'
             '手机上，都能导入；文件叫什么都行，认的是压缩包里的模型文件。'
             '\n'
@@ -926,7 +927,7 @@ class _TtsSettingsScreenState extends State<TtsSettingsScreen> {
             const SizedBox(height: 8),
             const LinearProgressIndicator(minHeight: 3),
             const SizedBox(height: 6),
-            Text(status, style: const TextStyle(fontSize: 11.5, color: AppColors.ink500)),
+            Text(status, style: TextStyle(fontSize: 11.5, color: AppColors.ink500)),
           ],
           const SizedBox(height: 8),
           SizedBox(
@@ -1060,7 +1061,7 @@ class _TtsSettingsScreenState extends State<TtsSettingsScreen> {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Material(
-        color: selected ? AppColors.brand.withValues(alpha: 0.08) : Colors.white,
+        color: selected ? AppColors.brand.withValues(alpha: 0.08) : AppColors.card,
         borderRadius: BorderRadius.circular(12),
         child: InkWell(
           borderRadius: BorderRadius.circular(12),
@@ -1090,7 +1091,7 @@ class _TtsSettingsScreenState extends State<TtsSettingsScreen> {
                           color: selected ? AppColors.brandDeep : AppColors.ink700)),
                   const SizedBox(height: 2),
                   Text(subtitle,
-                      style: const TextStyle(fontSize: 11, color: AppColors.ink400, height: 1.4)),
+                      style: TextStyle(fontSize: 11, color: AppColors.ink400, height: 1.4)),
                 ]),
               ),
               if (trailing != null) ...[

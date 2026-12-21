@@ -218,31 +218,31 @@ class _NotesScreenState extends State<NotesScreen> {
       backgroundColor: Colors.transparent,
       builder: (ctx) => Container(
         padding: EdgeInsets.fromLTRB(16, 12, 16, MediaQuery.of(ctx).viewInsets.bottom + 18),
-        decoration: const BoxDecoration(
-          color: Colors.white,
+        decoration: BoxDecoration(
+          color: AppColors.card,
           borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('导出成什么格式',
+            Text('导出成什么格式',
                 style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: AppColors.ink900)),
             const SizedBox(height: 4),
-            const Text('Markdown 适合自己回看或存档；Anki CSV 可以导进 Anki 按记忆曲线复习。',
+            Text('Markdown 适合自己回看或存档；Anki CSV 可以导进 Anki 按记忆曲线复习。',
                 style: TextStyle(fontSize: 12, height: 1.5, color: AppColors.ink500)),
             const SizedBox(height: 10),
             ListTile(
               dense: true,
               contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.description_outlined, color: AppColors.brand),
+              leading: Icon(Icons.description_outlined, color: AppColors.brand),
               title: const Text('Markdown（.md）', style: TextStyle(fontSize: 14)),
               onTap: () => Navigator.pop(ctx, 'md'),
             ),
             ListTile(
               dense: true,
               contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.style_outlined, color: AppColors.brand),
+              leading: Icon(Icons.style_outlined, color: AppColors.brand),
               title: const Text('Anki CSV（.csv）', style: TextStyle(fontSize: 14)),
               subtitle: const Text('正面是原文句子，背面是你的笔记与出处',
                   style: TextStyle(fontSize: 11.5)),
@@ -337,6 +337,7 @@ class _NotesScreenState extends State<NotesScreen> {
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: Column(
@@ -422,7 +423,7 @@ class _NotesScreenState extends State<NotesScreen> {
         padding: const EdgeInsets.all(28),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
-          children: const [
+          children: [
             Icon(Icons.edit_note, size: 48, color: AppColors.ink400),
             SizedBox(height: 12),
             Text(
@@ -483,14 +484,14 @@ class _NotesScreenState extends State<NotesScreen> {
           setState(() => _query = v);
           _scheduleQuoteScan();
         },
-        style: const TextStyle(fontSize: 13.5, color: AppColors.ink900),
+        style: TextStyle(fontSize: 13.5, color: AppColors.ink900),
         decoration: InputDecoration(
           isDense: true,
           filled: true,
-          fillColor: Colors.white,
+          fillColor: AppColors.card,
           hintText: '搜著作、标签、笔记或原文',
-          hintStyle: const TextStyle(fontSize: 13, color: AppColors.ink400),
-          prefixIcon: const Icon(Icons.search, size: 18, color: AppColors.ink400),
+          hintStyle: TextStyle(fontSize: 13, color: AppColors.ink400),
+          prefixIcon: Icon(Icons.search, size: 18, color: AppColors.ink400),
           prefixIconConstraints: const BoxConstraints(
             minWidth: 34,
             minHeight: 34,
@@ -527,9 +528,9 @@ class _NotesScreenState extends State<NotesScreen> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Icon(Icons.search_off, size: 44, color: AppColors.ink400),
+            Icon(Icons.search_off, size: 44, color: AppColors.ink400),
             const SizedBox(height: 12),
-            const Text(
+            Text(
               '没有匹配的笔记或原文',
               style: TextStyle(
                 fontSize: 15,
@@ -543,7 +544,7 @@ class _NotesScreenState extends State<NotesScreen> {
                   ? '这部著作下的标注已经删完了。'
                   : '换个词试试，或清除搜索看全部笔记。',
               textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 13, color: AppColors.ink500),
+              style: TextStyle(fontSize: 13, color: AppColors.ink500),
             ),
             const SizedBox(height: 14),
             OutlinedButton(
@@ -565,14 +566,14 @@ class _NotesScreenState extends State<NotesScreen> {
   /// 多选态底部条：只放「删除选中」。导出按钮留在右上角，避免顶部挤成五个图标。
   Widget _selectBar() {
     return Container(
-      padding: const EdgeInsets.fromLTRB(14, 6, 14, 10),
-      decoration: const BoxDecoration(color: Colors.white),
+      padding: EdgeInsets.fromLTRB(14, 6, 14, 10),
+      decoration: BoxDecoration(color: AppColors.card),
       child: Row(
         children: [
           Expanded(
             child: Text(
               '删除后无法恢复',
-              style: const TextStyle(fontSize: 11.5, color: AppColors.ink400),
+              style: TextStyle(fontSize: 11.5, color: AppColors.ink400),
             ),
           ),
           TextButton.icon(
@@ -767,7 +768,7 @@ class _NotesScreenState extends State<NotesScreen> {
       children: [
         Text(
           '${r['work']}${para == null ? '' : ' · 第${para + 1}段'}',
-          style: const TextStyle(fontSize: 12.5, color: AppColors.ink500),
+          style: TextStyle(fontSize: 12.5, color: AppColors.ink500),
         ),
         if (tag.isNotEmpty) ...[
           const SizedBox(height: 8),
@@ -782,7 +783,7 @@ class _NotesScreenState extends State<NotesScreen> {
                 ),
                 child: Text(
                   tag,
-                  style: const TextStyle(fontSize: 11.5, color: AppColors.brandDeep),
+                  style: TextStyle(fontSize: 11.5, color: AppColors.brandDeep),
                 ),
               ),
             ],
@@ -792,11 +793,11 @@ class _NotesScreenState extends State<NotesScreen> {
           const SizedBox(height: 10),
           Text(
             note,
-            style: const TextStyle(fontSize: 14, height: 1.7, color: AppColors.ink900),
+            style: TextStyle(fontSize: 14, height: 1.7, color: AppColors.ink900),
           ),
         ],
         const SizedBox(height: 14),
-        const Text(
+        Text(
           '原文那一段',
           style: TextStyle(
             fontSize: 13,
@@ -806,7 +807,7 @@ class _NotesScreenState extends State<NotesScreen> {
         ),
         const SizedBox(height: 6),
         if (_pickedLoading)
-          const Padding(
+          Padding(
             padding: EdgeInsets.symmetric(vertical: 12),
             child: Text(
               '正在读原文…',
@@ -828,7 +829,7 @@ class _NotesScreenState extends State<NotesScreen> {
                       ? '位置是按当时的段落下标推算的，这一段本机暂时读不到。'
                       : '这一段本机暂时读不到，去原文里找一下。')
                   : _pickedQuote,
-              style: const TextStyle(fontSize: 13, height: 1.75, color: AppColors.ink700),
+              style: TextStyle(fontSize: 13, height: 1.75, color: AppColors.ink700),
             ),
           ),
         const SizedBox(height: 12),
@@ -872,7 +873,7 @@ class _NotesScreenState extends State<NotesScreen> {
           return Padding(
             padding: const EdgeInsets.only(bottom: 10),
             child: Material(
-              color: checked ? AppColors.brandSoft : Colors.white,
+              color: checked ? AppColors.brandSoft : AppColors.card,
               borderRadius: BorderRadius.circular(14),
               child: InkWell(
                 borderRadius: BorderRadius.circular(14),
@@ -912,7 +913,7 @@ class _NotesScreenState extends State<NotesScreen> {
                                       '${r['work']}',
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontSize: 12.5,
                                         fontWeight: FontWeight.w700,
                                         color: AppColors.brandDeep,
@@ -931,7 +932,7 @@ class _NotesScreenState extends State<NotesScreen> {
                                       ),
                                       child: Text(
                                         tag,
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           fontSize: 11,
                                           color: AppColors.ink700,
                                         ),
@@ -949,7 +950,7 @@ class _NotesScreenState extends State<NotesScreen> {
                                           color: AppColors.brandSoft,
                                           borderRadius: BorderRadius.circular(20),
                                         ),
-                                        child: const Text(
+                                        child: Text(
                                           '标色',
                                           style: TextStyle(
                                             fontSize: 11,
@@ -960,7 +961,7 @@ class _NotesScreenState extends State<NotesScreen> {
                                     ),
                                   if (!_selecting)
                                     IconButton(
-                                      icon: const Icon(
+                                      icon: Icon(
                                         Icons.delete_outline,
                                         size: 18,
                                         color: AppColors.ink400,
@@ -980,7 +981,7 @@ class _NotesScreenState extends State<NotesScreen> {
                                 const SizedBox(height: 6),
                                 Text(
                                   note,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 14,
                                     height: 1.5,
                                     color: AppColors.ink900,
@@ -1000,7 +1001,7 @@ class _NotesScreenState extends State<NotesScreen> {
                                   child: Row(
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
-                                      const Icon(
+                                      Icon(
                                         Icons.format_quote,
                                         size: 14,
                                         color: AppColors.warning,
@@ -1011,7 +1012,7 @@ class _NotesScreenState extends State<NotesScreen> {
                                           '原文：${_quoteHits[gi]}',
                                           maxLines: 3,
                                           overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(
+                                          style: TextStyle(
                                             fontSize: 11.5,
                                             height: 1.45,
                                             color: AppColors.ink700,
@@ -1025,7 +1026,7 @@ class _NotesScreenState extends State<NotesScreen> {
                               if (chunkId.isNotEmpty) ...[
                                 const SizedBox(height: 8),
                                 Row(
-                                  children: const [
+                                  children: [
                                     Icon(
                                       Icons.menu_book_outlined,
                                       size: 13,

@@ -11,10 +11,11 @@ class InstantSummaryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     return Container(
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFFFBF7F5), Color(0xFFFDF1EF)],
+        gradient: LinearGradient(
+          colors: [AppColors.surface, AppColors.warmSoft],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
@@ -31,12 +32,12 @@ class InstantSummaryCard extends StatelessWidget {
             color: AppColors.brand.withValues(alpha: 0.12),
             borderRadius: BorderRadius.circular(8),
           ),
-          child: const Icon(Icons.summarize_outlined, size: 18, color: AppColors.brand),
+          child: Icon(Icons.summarize_outlined, size: 18, color: AppColors.brand),
         ),
         title: const Text('即时小结', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
         subtitle: Text(ChatMarkdown.plainPreview(oneLine),
             maxLines: 1, overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 12, color: AppColors.ink500)),
+            style: TextStyle(fontSize: 12, color: AppColors.ink500)),
         childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
         children: [
           Align(
@@ -47,17 +48,17 @@ class InstantSummaryCard extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: const Color(0xFFFFFBEB),
+              color: AppColors.warningSoft,
               borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: const Color(0xFFFDE68A)),
+              border: Border.all(color: AppColors.warningLine),
             ),
             child: Row(
               children: [
-                const Icon(Icons.help_outline, size: 16, color: Color(0xFFD97706)),
+                Icon(Icons.help_outline, size: 16, color: AppColors.warning),
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text('检验：${ChatMarkdown.plainPreview(checkQuestion)}',
-                      style: const TextStyle(fontSize: 12, color: Color(0xFF92400E))),
+                      style: TextStyle(fontSize: 12, color: AppColors.warning)),
                 ),
               ],
             ),

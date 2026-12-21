@@ -71,10 +71,11 @@ class _WhatsNewDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     final multi = entries.length > 1;
     return AlertDialog(
       title: Row(children: [
-        const Icon(Icons.new_releases_outlined, size: 20, color: AppColors.brand),
+        Icon(Icons.new_releases_outlined, size: 20, color: AppColors.brand),
         const SizedBox(width: 8),
         Expanded(child: Text(title, style: const TextStyle(fontSize: 17))),
       ]),
@@ -90,7 +91,7 @@ class _WhatsNewDialog extends StatelessWidget {
                   padding: const EdgeInsets.only(bottom: 10),
                   child: Text(
                     '你跨了几个版本，下面是这几版的变化（共 ${entries.length} 个版本）。',
-                    style: const TextStyle(
+                    style: TextStyle(
                         fontSize: 12, height: 1.5, color: AppColors.ink400),
                   ),
                 ),
@@ -124,20 +125,20 @@ class _WhatsNewDialog extends StatelessWidget {
             ),
             child: Text(
               'v${e.version}',
-              style: const TextStyle(
+              style: TextStyle(
                   fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.brand),
             ),
           ),
           const SizedBox(width: 8),
           Text(e.date,
-              style: const TextStyle(fontSize: 11.5, color: AppColors.ink400)),
+              style: TextStyle(fontSize: 11.5, color: AppColors.ink400)),
         ]),
         const SizedBox(height: 8),
         for (final g in e.groups) ...[
           Padding(
             padding: const EdgeInsets.only(bottom: 4),
             child: Text(g.title,
-                style: const TextStyle(
+                style: TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w700,
                     color: AppColors.ink700)),
@@ -146,7 +147,7 @@ class _WhatsNewDialog extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(left: 4, bottom: 5),
               child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Padding(
+                Padding(
                   padding: EdgeInsets.only(top: 6, right: 6),
                   child: SizedBox(
                     width: 4,
@@ -159,7 +160,7 @@ class _WhatsNewDialog extends StatelessWidget {
                 ),
                 Expanded(
                   child: RichBold(item,
-                      style: const TextStyle(
+                      style: TextStyle(
                           fontSize: 12.5, height: 1.55, color: AppColors.ink700)),
                 ),
               ]),

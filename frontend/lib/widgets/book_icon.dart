@@ -6,6 +6,7 @@
 // 在这一版偏轻薄的界面里都显得笨。这里用两页微弧的纸页 + 一条中缝，
 // 形体轻，放大缩小都不糊。
 import 'package:flutter/material.dart';
+import '../theme/app_theme.dart';
 
 class BookIcon extends StatelessWidget {
   /// 图标边长（逻辑像素）
@@ -21,6 +22,7 @@ class BookIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     return SizedBox(
       width: size,
       height: size,

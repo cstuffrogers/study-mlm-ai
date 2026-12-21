@@ -62,7 +62,7 @@ void _guardCache(Map<Object, Object> m) {
 
 class ChatMarkdown extends StatelessWidget {
   final String text;
-  final Color baseColor;
+  final Color? baseColor;
   /// 正文基准字号。对话气泡用默认 14；弹层里展示原著正文时调大（用户实报看不清）。
   final double baseFontSize;
   /// 正文是否自带选择能力。默认 true（聊天气泡）。
@@ -75,7 +75,7 @@ class ChatMarkdown extends StatelessWidget {
   const ChatMarkdown({
     super.key,
     required this.text,
-    this.baseColor = AppColors.ink900,
+    this.baseColor,
     this.baseFontSize = 14,
     this.selectable = true,
     this.onChunkTap,
@@ -173,6 +173,7 @@ class ChatMarkdown extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppThemeMode.watch(context);
     // 渲染前剥离内部溯源编码：AI 对话里不再出现 [CH-...] 编号。
     final clean = text.contains('[') ? stripChunkTags(text) : text;
 
@@ -277,7 +278,7 @@ class ChatMarkdown extends StatelessWidget {
   }
 
   Widget _md(BuildContext context, String data, {Color? color, double fontSize = 14}) {
-    final fg = color ?? baseColor;
+    final fg = color ?? baseColor ?? AppColors.ink900;
     final key = '${fg.toARGB32()}-$fontSize-${Theme.of(context).brightness.index}';
     final sheet = _sheetCache.putIfAbsent(key, () {
       final base = TextStyle(
@@ -305,7 +306,7 @@ class ChatMarkdown extends StatelessWidget {
         ),
         blockquote: base.copyWith(color: fg),
         blockquotePadding: const EdgeInsets.fromLTRB(10, 6, 10, 6),
-        blockquoteDecoration: const BoxDecoration(
+        blockquoteDecoration: BoxDecoration(
           color: Color(0x14D4A017),
           border: Border(left: BorderSide(color: AppColors.gold, width: 3)),
         ),
@@ -318,7 +319,7 @@ class ChatMarkdown extends StatelessWidget {
         h1Padding: EdgeInsets.zero,
         h2Padding: EdgeInsets.zero,
         h3Padding: EdgeInsets.zero,
-        horizontalRuleDecoration: const BoxDecoration(
+        horizontalRuleDecoration: BoxDecoration(
           border: Border(top: BorderSide(color: AppColors.line, width: 1)),
         ),
       );
