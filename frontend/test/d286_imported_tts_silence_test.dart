@@ -87,6 +87,12 @@ class _SilentBackend implements SherpaBackend {
   }
 
   @override
+  void pauseSpeaking() {}
+
+  @override
+  void resumeSpeaking() {}
+
+  @override
   void stopSpeaking() {}
 
   @override

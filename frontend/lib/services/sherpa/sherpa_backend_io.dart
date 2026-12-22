@@ -133,6 +133,14 @@ class SherpaBackend {
 
   void stopSpeaking() => SherpaEngine.instance.stop();
 
+  void pauseSpeaking() {
+    SherpaEngine.instance.pause();
+  }
+
+  void resumeSpeaking() {
+    SherpaEngine.instance.resume();
+  }
+
   void unload() => SherpaEngine.instance.unload();
 
   Future<void> cleanTemp() => SherpaStore.instance.cleanTmp();

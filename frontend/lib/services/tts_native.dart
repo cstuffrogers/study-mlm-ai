@@ -443,15 +443,30 @@ void ttsStop() {
 }
 
 /// 暂停朗读（保留当前进度，可继续）。
+///
+/// 两条发音路径都要暂停：本地语音包（sherpa，D291 补上）与系统 TTS 引擎。
+/// 以前只暂停了系统引擎，用本地语音包时点暂停声音照旧，连续朗读还会自己翻页。
 void ttsPause() {
+  if (SherpaVoice.instance.speaking.value) {
+    SherpaVoice.instance.pause();
+  }
   if (!_inited) return;
+  _cancelOpenWatchdog();
   _ch.invokeMethod<void>('pause').catchError((Object _) {});
 }
 
 /// 继续朗读（从暂停处接上）。
 void ttsResume() {
+  final sherpaSpeaking = SherpaVoice.instance.speaking.value;
+  if (sherpaSpeaking) {
+    SherpaVoice.instance.resume();
+  }
   if (!_inited) return;
   _ch.invokeMethod<void>('resume').catchError((Object _) {});
+  if (!sherpaSpeaking) {
+    final id = ttsCurrent.value;
+    if (id != null) _armOpenWatchdog(id);
+  }
 }
 
 /// 提前合成下一段音频：安卓是系统 TTS 本地离线合成，没有网络等待，无需预热。

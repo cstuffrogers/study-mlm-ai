@@ -50,6 +50,15 @@ class ChangelogEntry {
 /// 更新说明正文。**最新版本在最前面。**
 const List<ChangelogEntry> kChangelog = [
   ChangelogEntry(
+    version: '1.7.29',
+    date: '2026-12-22',
+    groups: [
+      ChangelogGroup('修复', [
+        '原文阅读（包括导入的书）的「自动连续发声」暂停没反应：用本地语音包朗读时，点暂停只是底部按钮变成了播放图标，声音还在继续念，念完还会自己翻下一页。现在点暂停会立刻停住声音，再点一下从停下的地方接着念。',
+      ]),
+    ],
+  ),
+  ChangelogEntry(
     version: '1.7.28',
     date: '2026-12-13',
     groups: [

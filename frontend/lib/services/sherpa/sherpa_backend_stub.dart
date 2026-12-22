@@ -48,6 +48,10 @@ class SherpaBackend {
 
   void stopSpeaking() {}
 
+  void pauseSpeaking() {}
+
+  void resumeSpeaking() {}
+
   void unload() {}
 
   Future<void> cleanTemp() async {}

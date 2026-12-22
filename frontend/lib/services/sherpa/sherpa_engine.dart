@@ -107,6 +107,9 @@ class _Task {
   int requested = 0; // 下一个要发去合成的下标
   int next = 0; // 下一个要播的下标
   bool playing = false;
+  bool paused = false;
+  /// 暂停瞬间恰好播完当前句：继续时直接接下一句，不要卡住或重念。
+  bool advanceOnResume = false;
   bool stopped = false;
   bool finished = false;
   Timer? safety;
@@ -254,7 +257,7 @@ class SherpaEngine {
     t.wavs[index] = path;
     t.stall?.cancel();
     t.stall = null;
-    if (!t.playing && t.next == index) _playNext(t);
+    if (!t.paused && !t.playing && t.next == index) _playNext(t);
   }
 
   void _onGenError(Map msg) {
@@ -269,6 +272,8 @@ class SherpaEngine {
     t.next = ((msg['index'] as num?)?.toInt() ?? t.next) + 1;
     t.playing = false;
     _pump(t);
+    // 暂停中跳过失败句，不推进播放；继续时再从 t.next 接上。
+    if (t.paused) return;
     if (t.next >= t.sentences.length) {
       _finishIfSilent(t);
     } else {
@@ -404,7 +409,7 @@ class SherpaEngine {
   }
 
   void _playNext(_Task t) {
-    if (t.stopped || t.finished) return;
+    if (t.stopped || t.finished || t.paused) return;
     final path = t.wavs[t.next];
     if (path == null) return; // 还没合成好：等 wav 事件来再播
     t.playing = true;
@@ -420,11 +425,20 @@ class SherpaEngine {
       debugPrint('本地语音包播放失败：$e');
       _playFailed(t, index, '这段音频没能交给手机播放（$e）');
     });
-    // 兜底：按字数估算时长，超时还没收到 done 就自己往下走。
+    _armSafety(t, index);
+  }
+
+  /// 给当前句挂兜底超时：按字数估算时长，超时还没收到 done 就自己往下走。
+  /// 暂停时取消、继续时重挂（暂停期间不能误判读完翻页）。
+  void _armSafety(_Task t, int index) {
     t.safety?.cancel();
+    if (t.paused) return;
     final est = estimateSpeechMs(t.sentences[index].length, speed: t.speed);
     t.safety = Timer(Duration(milliseconds: est + 8000), () {
-      if (identical(_task, t) && !t.finished && index == t.next) {
+      if (identical(_task, t) &&
+          !t.finished &&
+          !t.paused &&
+          index == t.next) {
         debugPrint('本地语音包播放超时，跳过当前句');
         t.timerEnds++;
         _advance(t);
@@ -448,7 +462,7 @@ class SherpaEngine {
   }
 
   void _advance(_Task t) {
-    if (t.stopped || t.finished) return;
+    if (t.stopped || t.finished || t.paused) return;
     t.safety?.cancel();
     t.safety = null;
     t.playing = false;
@@ -476,6 +490,73 @@ class SherpaEngine {
     }
   }
 
+  /// 暂停：停住当前句的播放，保留音频缓冲与进度（继续时从暂停处接上）。
+  ///
+  /// 原生 AudioTrack/MediaPlayer 支持真暂停；个别机型不支持时退化为停掉本条，
+  /// 继续时把当前这一句重念一遍，绝不出现「暂停了还在响」。
+  Future<bool> pause() async {
+    final t = _task;
+    if (t == null || t.stopped || t.finished) return false;
+    if (t.paused) return true;
+    t.paused = true;
+    t.safety?.cancel();
+    t.safety = null;
+    t.stall?.cancel();
+    t.stall = null;
+    if (!t.playing) return true;
+    bool ok = false;
+    try {
+      ok = await kSherpaAudioChannel.invokeMethod<bool>('pause') == true;
+    } catch (_) {}
+    // 等回执时用户又点了继续：别再补一发 stop 把声音掐了
+    if (!t.paused) return true;
+    if (!ok) {
+      t.playing = false;
+      try {
+        await kSherpaAudioChannel.invokeMethod<void>('stop');
+      } catch (_) {}
+    }
+    return true;
+  }
+
+  /// 继续：从暂停处接着播放（暂停瞬间刚好播完则直接接下一句）。
+  Future<void> resume() async {
+    final t = _task;
+    if (t == null || t.stopped || t.finished) return;
+    if (!t.paused) return;
+    t.paused = false;
+    if (t.advanceOnResume) {
+      t.advanceOnResume = false;
+      t.playing = false;
+      t.next++;
+      if (t.next >= t.sentences.length) {
+        _finishIfSilent(t);
+        return;
+      }
+      _pump(t);
+      _playNext(t);
+      return;
+    }
+    if (t.playing) {
+      bool ok = false;
+      try {
+        ok = await kSherpaAudioChannel.invokeMethod<bool>('resume') == true;
+      } catch (_) {}
+      if (t.paused || t.stopped || t.finished) return;
+      if (ok) {
+        _armSafety(t, t.next);
+        return;
+      }
+      t.playing = false;
+    }
+    if (t.next >= t.sentences.length) {
+      _finishIfSilent(t);
+      return;
+    }
+    _pump(t);
+    _playNext(t);
+  }
+
   /// 停止：立刻停下播放，并让进行中的任务作废（模型留在内存里，下次开念不用重载）。
   void stop() {
     final t = _task;
@@ -501,6 +582,14 @@ class SherpaEngine {
         final t = _task;
         if (t == null || t.finished || t.stopped || t.playing == false) return null;
         if (id != t.id) return null; // 旧播放器迟到的回调
+        if (t.paused) {
+          // 暂停瞬间刚好播完：记下来，继续时直接接下一句
+          t.playing = false;
+          t.advanceOnResume = true;
+          t.safety?.cancel();
+          t.safety = null;
+          return null;
+        }
         t.playFails = 0; // 这一句真播完了：失败计数重来
         _advance(t);
       } else if (call.method == 'failed') {

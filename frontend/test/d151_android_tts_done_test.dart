@@ -70,7 +70,7 @@ void main() {
     });
 
     test('引擎报错只在「当前这条任务」上收尾', () {
-      final fn = slice(kt, 'private fun notifyFailed(', ') {\n');
+      final fn = slice(kt, 'private fun notifyFailed(', 'private fun speakNow(');
       expect(fn, contains('lastUtteranceId ?: return'));
       expect(fn, contains("substringBeforeLast('#')"));
     });

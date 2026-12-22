@@ -354,6 +354,18 @@ class SherpaVoice {
     );
   }
 
+  /// 暂停当前朗读（保留进度，继续时从暂停处接上）。
+  void pause() {
+    if (!speaking.value) return;
+    _backend.pauseSpeaking();
+  }
+
+  /// 继续暂停中的朗读。
+  void resume() {
+    if (!speaking.value) return;
+    _backend.resumeSpeaking();
+  }
+
   void stop() {
     _backend.stopSpeaking();
     speaking.value = false;

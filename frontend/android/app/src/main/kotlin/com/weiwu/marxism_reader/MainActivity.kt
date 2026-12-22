@@ -269,6 +269,8 @@ class MainActivity : FlutterActivity() {
                     stopSherpaAudio()
                     result.success(null)
                 }
+                "pause" -> result.success(pauseSherpaAudio())
+                "resume" -> result.success(resumeSherpaAudio())
                 else -> result.notImplemented()
             }
         }
@@ -753,6 +755,58 @@ class MainActivity : FlutterActivity() {
         player.prepare()
         player.start()
         sherpaPlayer = player
+    }
+
+    /** 暂停本地语音包播放（保留当前句的播放进度，继续时接着放）。 */
+    private fun pauseSherpaAudio(): Boolean {
+        var paused = false
+        val track = sherpaTrack
+        if (track != null) {
+            try {
+                if (track.playState == AudioTrack.PLAYSTATE_PLAYING) {
+                    track.pause()
+                    paused = true
+                }
+            } catch (_: Exception) {
+            }
+        }
+        val p = sherpaPlayer
+        if (p != null) {
+            try {
+                if (p.isPlaying) {
+                    p.pause()
+                    paused = true
+                }
+            } catch (_: Exception) {
+            }
+        }
+        return paused
+    }
+
+    /** 继续播放刚才暂停的本地语音包音频。 */
+    private fun resumeSherpaAudio(): Boolean {
+        var resumed = false
+        val track = sherpaTrack
+        if (track != null) {
+            try {
+                if (track.playState == AudioTrack.PLAYSTATE_PAUSED) {
+                    track.play()
+                    resumed = true
+                }
+            } catch (_: Exception) {
+            }
+        }
+        val p = sherpaPlayer
+        if (p != null) {
+            try {
+                if (!p.isPlaying) {
+                    p.start()
+                    resumed = true
+                }
+            } catch (_: Exception) {
+            }
+        }
+        return resumed
     }
 
     private fun stopSherpaAudio() {
