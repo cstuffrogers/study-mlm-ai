@@ -252,7 +252,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
           ),
           const SizedBox(height: 6),
           Text(
-            '十句原著原话，猜它出自哪部著作。答完能点进去读那一段，不排名、不上传。',
+            '十句原著原话，猜它出自哪部著作。答完能点进去读那一段，不排名、不上传到官方服务器。',
             style: TextStyle(fontSize: 12, height: 1.5, color: AppColors.ink500),
           ),
           Align(

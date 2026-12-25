@@ -208,6 +208,13 @@ class LocalStoreKeys {
   /// 学习记录同步队列
   static const String syncQueue = 'sync_queue_v1';
 
+  /// 自动云备份配置（提供方 / 凭证 / 路径 / 开关）。
+  /// 独立于 LocalDb.settings：云存储密钥绝不进导出的备份文件。
+  static const String cloudConfig = 'off_cloud_backup_config';
+
+  /// 自动云备份同步状态（上次同步时间/结果、3-way 合并基线摘要）。
+  static const String cloudSyncState = 'off_cloud_backup_state';
+
   /// 损坏文档隔离键：`<文档键>_corrupt`。
   /// LocalDb 读到解析失败的文档时，把原文原样存到这里，内存按空数据运行，
   /// 保证坏数据可找回（不影响七份文档键本身的备份/恢复面）。

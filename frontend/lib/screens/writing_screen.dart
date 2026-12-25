@@ -391,7 +391,7 @@ class _WritingEditorScreenState extends State<WritingEditorScreen> {
                   Padding(
                     padding: EdgeInsets.only(top: 6),
                     child: Text(
-                      '批改在本机完成，草稿自动保存在本机，不会上传。',
+                      '批改在本机完成，草稿自动保存在本机；未开启自动云备份时不会上传。',
                       style: TextStyle(fontSize: 11.5, color: AppColors.ink400),
                     ),
                   ),

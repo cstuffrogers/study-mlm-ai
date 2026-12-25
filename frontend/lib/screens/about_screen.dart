@@ -425,7 +425,7 @@ class _AboutScreenState extends State<AboutScreen> {
                 '网页版只有朗读合成一项走部署它的那台服务；'
                 '默认离线可用：对话由本机检索式生成，不联网、不需要模型密钥。'
                 '如需更强生成能力，可在「功能 → LLM 大模型 API 配置」里填入自己的'
-                ' API Key（只存本机，不上传），断网或调用失败自动回落本机引擎。',
+                ' API Key（默认只存本机，不上传；自动云备份默认不含），断网或调用失败自动回落本机引擎。',
                 style: TextStyle(fontSize: 12.5, height: 1.65, color: AppColors.ink500),
               ),
             ]),

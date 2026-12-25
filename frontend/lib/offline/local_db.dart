@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../services/api_config.dart';
+import 'data_change_hook.dart';
 import 'local_store_keys.dart';
 import 'offline_content.dart';
 
@@ -137,6 +138,7 @@ class LocalDb {
     } else {
       await p.setString(key, value);
     }
+    DataChangeHook.notify();
   }
 
   // ------------------------------------------------------------ 数据生命周期上限
@@ -250,6 +252,7 @@ class LocalDb {
     await p.setString(_kPlans, jsonEncode(plans));
     await p.setString(_kWritingDrafts, jsonEncode(writingDrafts));
     await p.setString(_kWritingSubmissions, jsonEncode(writingSubmissions));
+    DataChangeHook.notify();
   }
 
   /// 只刷某个文档（写操作后调用，避免每次都整库序列化）
@@ -299,6 +302,7 @@ class LocalDb {
         await p.setString(_kWritingSubmissions, jsonEncode(writingSubmissions));
         break;
     }
+    DataChangeHook.notify();
   }
 
   /// 取指定路线的作答流水（学情/校准/错题等分析只应看到本路线的数据）。

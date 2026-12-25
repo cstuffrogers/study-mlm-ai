@@ -355,7 +355,7 @@ class _OriginQuizScreenState extends State<OriginQuizScreen> {
         Padding(
           padding: EdgeInsets.symmetric(horizontal: 4),
           child: Text(
-            '题目全部取自本机原著原文，每句都能点开读。这里不做排名、不上传成绩。',
+            '题目全部取自本机原著原文，每句都能点开读。这里不做排名、不向官方服务器上传成绩。',
             style: TextStyle(fontSize: 11, height: 1.6, color: AppColors.ink400),
           ),
         ),

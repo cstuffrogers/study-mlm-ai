@@ -16,6 +16,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/message.dart';
+import '../offline/data_change_hook.dart';
 import '../offline/local_concepts.dart';
 import '../offline/local_notes.dart';
 import '../offline/local_store_keys.dart';
@@ -817,6 +818,7 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
   Future<void> _saveLastPage() async {
     final sp = await SharedPreferences.getInstance();
     await sp.setInt(_k(LocalStoreKeys.readerLastPage), _page);
+    DataChangeHook.notify();
   }
 
   /// 只写书签/笔记/高亮（标注变更低频，单独写避免连带无关 key）。
@@ -831,12 +833,14 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
     // 汇总索引：笔记列表页不必把每本书的笔记全读一遍（spec 002 US1）。
     // 失败不影响本次保存 —— 索引读不到时会按需重建。
     unawaited(LocalNotes.setWorkCount(widget.work, _notes.length));
+    DataChangeHook.notify();
   }
 
   /// 只写字号（改字号时用）。
   Future<void> _saveFontSize() async {
     final sp = await SharedPreferences.getInstance();
     await sp.setDouble(_k(LocalStoreKeys.readerFontSize), _fontSize);
+    DataChangeHook.notify();
   }
 
   /// 分页缓存：同一本书、同一字号、同一视口、同一系统字号缩放下，

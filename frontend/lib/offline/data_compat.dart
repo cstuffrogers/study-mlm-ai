@@ -14,6 +14,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../config/app_meta.dart';
 import '../services/book_import/imported_books.dart';
 import '../services/llm_config_store.dart';
+import 'data_digest.dart';
 import 'local_db.dart';
 import 'local_store_keys.dart';
 
@@ -204,7 +205,9 @@ class DataCompat {
   /// 合并恢复：同名记录以备份为准，备份里没有的本机数据**原样保留**。
   /// 返回各项恢复条数；解析失败抛 [FormatException]。
   static Future<Map<String, int>> importJson(String raw,
-      {bool keepCurrentApiKey = true}) async {
+      {bool keepCurrentApiKey = true,
+      bool newestWins = false,
+      Map<String, String>? readerBase}) async {
     await LocalDb.ensure();
     final Object? parsed;
     try {
@@ -232,26 +235,87 @@ class DataCompat {
     final docs = parsed['docs'];
     if (docs is Map) {
       counts.addAll(_mergeDocs(docs.cast<String, dynamic>(),
-          keepCurrentApiKey: keepCurrentApiKey));
+          keepCurrentApiKey: keepCurrentApiKey, newestWins: newestWins));
     }
     final reader = parsed['reader'];
-    if (reader is Map) {
+    if (reader is Map || readerBase != null) {
       final prefs = await _prefsOrNull();
+      final incoming =
+          reader is Map ? reader.cast<String, dynamic>() : <String, dynamic>{};
       var n = 0;
-      for (final e in reader.entries) {
-        final key = '${e.key}';
-        if (LocalStoreKeys.readerWorkOf(key) == null) continue;
-        final v = e.value;
-        if (prefs != null) {
-          if (v is int) {
-            await prefs.setInt(key, v);
-          } else if (v is double) {
-            await prefs.setDouble(key, v);
-          } else {
-            await prefs.setString(key, '$v');
+      if (prefs != null) {
+        final keys = <String>{};
+        keys.addAll(incoming.keys);
+        keys.addAll(readerBase?.keys ?? const <String>[]);
+        for (final k in prefs.getKeys()) {
+          if (k.startsWith(LocalStoreKeys.readerPrefix)) keys.add(k);
+        }
+        for (final key in keys) {
+          if (LocalStoreKeys.readerWorkOf(key) == null) continue;
+          final hasLocal = prefs.containsKey(key);
+          final localVal = prefs.get(key);
+          final hasRemote = incoming.containsKey(key);
+          final remoteVal = incoming[key];
+          if (readerBase == null) {
+            // 手动从文件恢复：同名键以备份为准（保持既有口径）
+            if (!hasRemote || remoteVal == null) continue;
+            if (remoteVal is int) {
+              await prefs.setInt(key, remoteVal);
+            } else if (remoteVal is double) {
+              await prefs.setDouble(key, remoteVal);
+            } else {
+              await prefs.setString(key, '$remoteVal');
+            }
+            n++;
+            continue;
+          }
+          // 云同步 3-way 合并：以上次同步时的摘要为基线，只把对侧真正改动的
+          // 内容带过来；两侧同时改动的列表（标注明细）做并集，不丢任何一边。
+          const absent = 'absent';
+          final baseHash = readerBase[key] ?? absent;
+          final localHash =
+              hasLocal ? digestStoredValue(localVal) : absent;
+          final remoteHash =
+              hasRemote && remoteVal != null ? digestStoredValue(remoteVal) : absent;
+          final localChanged = localHash != baseHash;
+          final remoteChanged = remoteHash != baseHash;
+          if (!remoteChanged) continue;
+          if (!localChanged) {
+            // 本机自上次同步没动过：以云端为准（含云端删除）
+            if (!hasRemote || remoteVal == null) {
+              if (hasLocal) {
+                await prefs.remove(key);
+                n++;
+              }
+            } else {
+              if (localHash == remoteHash) continue;
+              if (remoteVal is int) {
+                await prefs.setInt(key, remoteVal);
+              } else if (remoteVal is double) {
+                await prefs.setDouble(key, remoteVal);
+              } else {
+                await prefs.setString(key, '$remoteVal');
+              }
+              n++;
+            }
+            continue;
+          }
+          // 两侧都改过：列表做并集，标量保持本机（随后会上传本机版本）
+          if (hasRemote && remoteVal != null) {
+            final merged = _mergeReaderList(localVal, hasLocal, remoteVal);
+            if (merged != null && merged.$2) {
+              final v = merged.$1;
+              if (v is int) {
+                await prefs.setInt(key, v);
+              } else if (v is double) {
+                await prefs.setDouble(key, v);
+              } else {
+                await prefs.setString(key, '$v');
+              }
+              n++;
+            }
           }
         }
-        n++;
       }
       counts['reader_keys'] = n;
     }
@@ -282,8 +346,86 @@ class DataCompat {
     return counts;
   }
 
+  /// 两侧都改过的原文标注列表做并集（按规范化 JSON 去重）。
+  /// 返回 (新值, 是否有变化)；不是列表时返回 null 表示保持本机。
+  static (Object?, bool)? _mergeReaderList(
+      Object? local, bool hasLocal, Object? remote) {
+    List<dynamic>? asList(Object? v) {
+      try {
+        final decoded = v is String ? jsonDecode(v) : v;
+        return decoded is List ? decoded : null;
+      } catch (_) {
+        return null;
+      }
+    }
+
+    final r = asList(remote);
+    if (r == null) return null;
+    final l = hasLocal ? asList(local) : <dynamic>[];
+    if (l == null) return null;
+    final before = digestJson(l);
+    final merged = List<dynamic>.from(l);
+    final seen = merged.map(canonicalJson).toSet();
+    for (final item in r) {
+      final key = canonicalJson(item);
+      if (seen.add(key)) merged.add(item);
+    }
+    if (digestJson(merged) == before) return (local, false);
+    return (jsonEncode(merged), true);
+  }
+
+  /// 记录级时间比较：返回 >0 表示 a 比 b 新；无法比较返回 0。
+  static int _compareRecordTime(dynamic a, dynamic b) {
+    if (a == null || b == null) return 0;
+    if (a is num && b is num) return a.compareTo(b);
+    final da = DateTime.tryParse('$a');
+    final db = DateTime.tryParse('$b');
+    if (da != null && db != null) {
+      return da.toUtc().compareTo(db.toUtc());
+    }
+    return '$a'.compareTo('$b');
+  }
+
+  static dynamic _recordTime(Map record) {
+    for (final k in const [
+      'updated_at',
+      'saved_at',
+      'last_updated',
+      'awarded_at',
+      'created_at',
+      'createdAt',
+      'ts',
+      'at',
+    ]) {
+      final v = record[k];
+      if (v != null && '$v'.isNotEmpty) return v;
+    }
+    return null;
+  }
+
+  /// 云端合并模式：云端记录时间更新才覆盖本机；时间相同/缺失时保留本机。
+  static bool _incomingNewer(Object? existing, Map incoming) {
+    if (existing is! Map) return true;
+    final a = _recordTime(incoming);
+    final b = _recordTime(existing);
+    if (a == null || b == null) return false;
+    return _compareRecordTime(a, b) > 0;
+  }
+
+  /// 原文阅读数据的字段摘要（云同步 3-way 基线，键 -> 摘要）。
+  static Future<Map<String, String>> readerDigests() async {
+    final prefs = await _prefsOrNull();
+    if (prefs == null) return {};
+    return {
+      for (final k in prefs.getKeys())
+        if (k.startsWith(LocalStoreKeys.readerPrefix) &&
+            LocalStoreKeys.readerWorkOf(k) != null)
+          k: digestStoredValue(prefs.get(k)),
+    };
+  }
+
   static Map<String, int> _mergeDocs(Map<String, dynamic> docs,
-      {required bool keepCurrentApiKey}) {
+      {required bool keepCurrentApiKey, bool newestWins = false}) {
     final counts = <String, int>{};
     // 单层对象文档：只合并 Map 条目（非对象条目静默丢弃，防止备份把
     // 对话/测验文档里的既有记录整体换成非法值）。
@@ -293,11 +435,17 @@ class DataCompat {
         if (e.value is! Map) continue;
         // 字段级合并：同名记录以备份为准，但备份记录里缺失的字段保留本地
         // 已有值，避免旧备份（缺新字段）整体覆盖把本地字段清空。
+        // newestWins（云同步）：记录带时间戳时，只有云端更新才覆盖本机。
         final existing = current[e.key];
-        current[e.key] = (existing is Map)
-            ? {...existing.cast<String, dynamic>(),
-                ...e.value.cast<String, dynamic>()}
-            : e.value;
+        final inc = e.value.cast<String, dynamic>();
+        if (existing is Map) {
+          final ex = existing.cast<String, dynamic>();
+          current[e.key] = (!newestWins || _incomingNewer(existing, inc))
+              ? {...ex, ...inc}
+              : {...inc, ...ex};
+        } else {
+          current[e.key] = e.value;
+        }
       }
       counts[key] = incoming.length;
     }
@@ -322,10 +470,15 @@ class DataCompat {
           for (final r in inner.entries) {
             final ex = merged[r.key];
             if (r.value is Map) {
-              merged[r.key] = (ex is Map)
-                  ? {...ex.cast<String, dynamic>(),
-                      ...r.value.cast<String, dynamic>()}
-                  : r.value;
+              final inc = r.value.cast<String, dynamic>();
+              if (ex is Map) {
+                final exMap = ex.cast<String, dynamic>();
+                merged[r.key] = (!newestWins || _incomingNewer(ex, inc))
+                    ? {...exMap, ...inc}
+                    : {...inc, ...exMap};
+              } else {
+                merged[r.key] = r.value;
+              }
             }
           }
           current[route] = merged;
@@ -356,7 +509,23 @@ class DataCompat {
       final incoming = settingsIn.cast<String, dynamic>();
       // 备份里默认没有密钥：保留本机现有的，避免「恢复一次把 API 配好又丢了」
       final localCfg = LocalDb.settings['llm_config'];
-      LocalDb.settings.addAll(incoming);
+      if (newestWins) {
+        // 云同步：本机已有设置优先，云端只补齐本机缺的键/字段
+        // （避免别的设备较旧的界面偏好盖掉本机刚改的设置）
+        for (final e in incoming.entries) {
+          final localVal = LocalDb.settings[e.key];
+          if (localVal == null) {
+            LocalDb.settings[e.key] = e.value;
+          } else if (localVal is Map && e.value is Map) {
+            LocalDb.settings[e.key] = {
+              ...e.value.cast<String, dynamic>(),
+              ...localVal.cast<String, dynamic>(),
+            };
+          }
+        }
+      } else {
+        LocalDb.settings.addAll(incoming);
+      }
       if (keepCurrentApiKey && localCfg is Map) {
         final merged = (LocalDb.settings['llm_config'] as Map?) ?? {};
         final localKey = localCfg['LLM_API_KEY'];

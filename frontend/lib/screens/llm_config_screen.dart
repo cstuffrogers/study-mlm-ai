@@ -447,7 +447,7 @@ class _LlmConfigScreenState extends State<LlmConfigScreen> {
           decoration: InputDecoration(
             labelText: 'API Key',
             hintText: _status?['api_key_set'] == true ? '已保存，留空表示不修改' : 'sk-…',
-            helperText: '只存本机，不上传；留空 = 保留已保存的密钥',
+            helperText: '只存本机，不上传（自动云备份默认不含）；留空 = 保留已保存的密钥',
             prefixIcon: const Icon(Icons.key_rounded, size: 18),
           ),
         ),

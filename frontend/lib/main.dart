@@ -14,6 +14,7 @@ import 'services/app_nav.dart';
 import 'services/app_update.dart';
 import 'services/cache_sweep.dart';
 import 'services/chat_service.dart';
+import 'services/cloud/cloud_backup_service.dart';
 import 'services/tts.dart';
 import 'services/sync_controller.dart';
 import 'services/tts_autostop.dart';
@@ -51,6 +52,9 @@ Future<void> main() async {
     unawaited(cleanDownloadedApks());
     // 朗读音频一律不留盘：防厂商语音引擎把合成结果写进 App 缓存目录。
     unawaited(cleanTempAudio());
+    // 自动云备份：读完本机配置后按需启动首轮同步与后台调度
+    // （未配置/未开启时只加载偏好，不联网）。
+    unawaited(CloudBackupService.instance.start());
   });
 }
 

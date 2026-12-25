@@ -41,7 +41,9 @@ void main() {
 
     test('外发请求要写明「检查更新」这一类，不再是「唯一」', () {
       // D203：朗读合成也是一处外发请求，原来写「只有两类」然后又补一句朗读，自相矛盾
-      expect(legal, contains('只有下面三处'));
+      expect(legal, contains('只有下面四处'));
+      expect(legal, contains('④ **自动云备份**'),
+          reason: '可选的云备份会上传备份文件，必须单独列出');
       expect(legal, contains('③ **网页版朗读**'),
           reason: '朗读请求把正文发出去，必须单独成条');
       // D196：下载安装包也是向 GitHub 发的请求，要一并写明

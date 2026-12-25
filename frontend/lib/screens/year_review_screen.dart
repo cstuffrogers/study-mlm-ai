@@ -169,7 +169,7 @@ class _YearReviewScreenState extends State<YearReviewScreen> {
         Padding(
           padding: EdgeInsets.symmetric(horizontal: 4),
           child: Text(
-            '这一年只写了你自己看得到的数字：不排名、不上传、不跟别人比。',
+            '这一年只写了你自己看得到的数字：不排名、不上传到官方服务器、不跟别人比。',
             style: TextStyle(fontSize: 11, height: 1.6, color: AppColors.ink400),
           ),
         ),

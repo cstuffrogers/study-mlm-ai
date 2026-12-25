@@ -11,7 +11,7 @@ class AppMeta {
   static const appName = '唯物 · 马哲精读';
   static const productName = '正统马哲深度学习系统';
   static const tagline = '三路线 · 逐章精读 · AI 测试';
-  static const clientVersion = '1.7.29+117';
+  static const clientVersion = '1.7.30+118';
   static const serverVersion = '0.1.0-mvp';
   static const packageName = 'marxism_reader';
 
@@ -49,7 +49,7 @@ class AppMeta {
   /// 技术栈与部署说明（来自 README.md，用于「关于」页如实描述系统构成）
   static const stack =
       'Flutter 单机应用 · 内置 229 部原著正文库（正文与测试全在本机，不依赖后端）';
-  static const localUrls = '全部数据随安装包内置；学习记录只保存在本机';
+  static const localUrls = '全部数据随安装包内置；学习记录默认只存本机，可选自动云备份到自己填写的云存储';
 
   // ---- 合规与运营者信息（占位，发布前必须由运营者填真实值）----
   // 应用商店审核要求「隐私政策」可打开且写明运营者与联系方式；

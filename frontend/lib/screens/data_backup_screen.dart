@@ -15,6 +15,7 @@ import 'package:path_provider/path_provider.dart';
 import '../offline/data_compat.dart';
 import '../services/book_import/imported_books.dart';
 import '../services/backup_reminder.dart';
+import 'cloud_backup_screen.dart';
 import '../theme/app_theme.dart';
 import '../widgets/rich_bold.dart';
 
@@ -212,6 +213,8 @@ class _DataBackupScreenState extends State<DataBackupScreen> {
           const SizedBox(height: 12),
           _statCard(),
           const SizedBox(height: 12),
+          _cloudCard(),
+          const SizedBox(height: 12),
           // 密钥默认不进备份（备份是可拷贝的明文文本）；勾上才能换机/重装后一键恢复。
           // 放在导出按钮上方，让「带不带」在点导出之前就能决定。
           Card(
@@ -295,6 +298,46 @@ class _DataBackupScreenState extends State<DataBackupScreen> {
             Text(body,
                 style: TextStyle(fontSize: 13, height: 1.7, color: AppColors.ink500)),
           ],
+        ),
+      );
+
+  Widget _cloudCard() => Container(
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          border: Border.all(color: AppColors.line),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const CloudBackupScreen())),
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(Icons.cloud_outlined, size: 20, color: AppColors.brandDeep),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text('自动云备份（坚果云 / WebDAV / S3）',
+                          style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.ink700)),
+                    ),
+                    Icon(Icons.chevron_right, color: AppColors.ink500),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  '配置你自己的云存储，多设备自动合并同步；凭证只存本机，不进文件备份。',
+                  style: TextStyle(fontSize: 12, height: 1.5, color: AppColors.ink500),
+                ),
+              ],
+            ),
+          ),
         ),
       );
 

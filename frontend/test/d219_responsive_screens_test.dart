@@ -29,6 +29,7 @@ import 'package:marxism_reader/screens/concept_graph_screen.dart';
 import 'package:marxism_reader/screens/chapter_guide_screen.dart';
 import 'package:marxism_reader/screens/concept_dictionary_screen.dart';
 import 'package:marxism_reader/screens/chapter_test.dart';
+import 'package:marxism_reader/screens/cloud_backup_screen.dart';
 import 'package:marxism_reader/screens/data_backup_screen.dart';
 import 'package:marxism_reader/screens/dialogue_history_screen.dart';
 import 'package:marxism_reader/screens/home_screen.dart';
@@ -110,6 +111,7 @@ void main() {
     '大模型配置': () => const LlmConfigScreen(),
     '语音包设置': () => const TtsSettingsScreen(),
     '本机数据': () => const DataBackupScreen(),
+    '云备份': () => const CloudBackupScreen(),
     '对话历史': () => const DialogueHistoryScreen(),
     '概念图谱': () => const ConceptGraphScreen(),
     '思想史脉络': () => const TimelineScreen(),

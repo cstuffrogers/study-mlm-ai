@@ -82,8 +82,8 @@ void main() {
       final src = _read('lib/screens/legal_screen.dart');
       expect(src, isNot(contains('只有两类')),
           reason: '正文实际列了三处（LLM / 查更新 / 网页版朗读），写「两类」再补一句等于自己打自己');
-      expect(src, contains('只有下面三处'),
-          reason: '列了几条就说几条，多一处少一处都是错话');
+      expect(src, contains('只有下面四处'),
+          reason: '列了几条就说几条（含可选自动云备份），多一处少一处都是错话');
       expect(src, contains('③ **网页版朗读**'),
           reason: '朗读是把正文发出去的请求，必须单独成条');
       expect(src, contains('安卓版用系统自带语音引擎在本机合成'),
