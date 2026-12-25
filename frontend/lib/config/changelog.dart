@@ -50,6 +50,17 @@ class ChangelogEntry {
 /// 更新说明正文。**最新版本在最前面。**
 const List<ChangelogEntry> kChangelog = [
   ChangelogEntry(
+    version: '1.7.31',
+    date: '2026-12-25',
+    groups: [
+      ChangelogGroup('修复', [
+        '修复自动云备份连接坚果云等 WebDAV 存储时提示「HTTP 409」的问题：父目录还没建好时，服务端可能用 409 表示「云端还没有备份」，现在会按首次同步处理并先创建目录。',
+        '兼容只接受带尾斜杠目录请求的 WebDAV 服务；如果坚果云服务器地址漏写了 /dav，会自动补齐到正确位置。',
+        '仍无法创建目录时会明确提示检查服务器地址、账号写入权限，或先把备份路径改成 backup.json；S3 遇到 409 也会显示具体原因与排查方向。',
+      ]),
+    ],
+  ),
+  ChangelogEntry(
     version: '1.7.30',
     date: '2026-12-25',
     groups: [

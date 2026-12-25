@@ -52,8 +52,20 @@ class WebDavStorage implements CloudStorage {
   final CloudBackupConfig config;
   final http.Client _client;
 
+  /// 坚果云 WebDAV 的根路径固定挂在 `/dav/` 下；用户少填 `/dav` 时自动补齐，
+  /// 避免 MKCOL / PUT 一直收到 409（找不到父目录）。
+  Uri get _base {
+    final parsed = Uri.parse(config.webdavUrl.trim());
+    if (parsed.host.toLowerCase() != 'dav.jianguoyun.com') return parsed;
+    final segs = parsed.pathSegments.where((s) => s.isNotEmpty).toList();
+    if (segs.isEmpty || segs.first != 'dav') {
+      return parsed.replace(pathSegments: ['dav', ...segs]);
+    }
+    return parsed;
+  }
+
   Uri get _uri {
-    final base = Uri.parse(config.webdavUrl.trim());
+    final base = _base;
     final segs = <String>[
       ...base.pathSegments.where((s) => s.isNotEmpty),
       ...config.webdavPath.trim().split('/').where((s) => s.isNotEmpty),
@@ -98,7 +110,9 @@ class WebDavStorage implements CloudStorage {
   Future<CloudRemoteFile?> fetch() async {
     final uri = _uri;
     final res = await _send('GET', uri);
-    if (res.statusCode == 404) return null;
+    // 文件不存在返回 404；部分 WebDAV 服务端（父目录尚未创建时）会返回 409，
+    // 同样表示「云端还没有备份」，随后首次上传会先建父目录。
+    if (res.statusCode == 404 || res.statusCode == 409) return null;
     _checkAuth(res.statusCode);
     if (res.statusCode == 200) {
       return CloudRemoteFile(
@@ -109,20 +123,36 @@ class WebDavStorage implements CloudStorage {
     throw CloudException('WebDAV 读取失败（HTTP ${res.statusCode}）');
   }
 
+  static bool _mkcolRetryWithSlash(int status) =>
+      status == 301 ||
+      status == 302 ||
+      status == 307 ||
+      status == 308 ||
+      status == 400 ||
+      status == 404 ||
+      status == 409;
+
   Future<void> _ensureParentDirs() async {
     final path = config.webdavPath.trim();
     final parts = path.split('/').where((s) => s.isNotEmpty).toList();
     if (parts.length <= 1) return;
-    final base = Uri.parse(config.webdavUrl.trim());
+    final base = _base;
     final baseSegs = base.pathSegments.where((s) => s.isNotEmpty).toList();
     for (var i = 1; i < parts.length; i++) {
-      final uri = base.replace(pathSegments: [...baseSegs, ...parts.sublist(0, i)]);
-      final res = await _send('MKCOL', uri);
+      final parents = [...baseSegs, ...parts.sublist(0, i)];
+      var res = await _send(
+          'MKCOL', base.replace(pathSegments: parents));
       _checkAuth(res.statusCode);
+      // 有些 WebDAV 服务端（含部分坚果云/网关实现）只接受带尾斜杠的 MKCOL；
+      // 不带斜杠会返回 409/400，目录其实没建出来，随后 PUT 也一直 409。
+      if (_mkcolRetryWithSlash(res.statusCode)) {
+        res = await _send(
+            'MKCOL', base.replace(pathSegments: [...parents, '']));
+        _checkAuth(res.statusCode);
+      }
       if (res.statusCode >= 400 &&
           res.statusCode != 405 &&
-          res.statusCode != 409 &&
-          res.statusCode != 301) {
+          res.statusCode != 409) {
         throw CloudException('WebDAV 创建目录失败（HTTP ${res.statusCode}）');
       }
     }
@@ -145,6 +175,12 @@ class WebDavStorage implements CloudStorage {
     _checkAuth(res.statusCode);
     if (res.statusCode == 200 || res.statusCode == 201 || res.statusCode == 204) {
       return;
+    }
+    if (res.statusCode == 409) {
+      final nested = config.webdavPath.trim().split('/').where((s) => s.isNotEmpty).length > 1;
+      throw CloudException(nested
+          ? 'WebDAV 上传失败（HTTP 409）：备份目录无法创建。请确认服务器地址（坚果云为 https://dav.jianguoyun.com/dav/）与账号有写入权限；也可把备份路径先改成 backup.json 再试'
+          : 'WebDAV 上传失败（HTTP 409）：云端路径冲突。请确认服务器地址（坚果云为 https://dav.jianguoyun.com/dav/）与备份路径正确');
     }
     throw CloudException('WebDAV 上传失败（HTTP ${res.statusCode}）');
   }
@@ -326,6 +362,10 @@ class S3Storage implements CloudStorage {
       return CloudException('S3 Region 或 Endpoint 不匹配${msg.isNotEmpty ? '：$msg' : ''}');
     }
     final detail = code.isNotEmpty ? '（$code${msg.isNotEmpty ? '：$msg' : ''}）' : '';
+    if (status == 409) {
+      return CloudException(
+          'S3 请求失败（HTTP 409）：存储端拒绝执行$detail，请检查 Bucket、对象路径与写入权限');
+    }
     return CloudException('S3 请求失败（HTTP $status）$detail');
   }
 

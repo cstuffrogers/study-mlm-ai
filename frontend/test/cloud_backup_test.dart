@@ -147,6 +147,81 @@ void main() {
       ]);
     });
 
+    test('MKCOL 只接受带尾斜杠：无斜杠 409 时补斜杠重试，随后 PUT 成功', () async {
+      final calls = <String>[];
+      var created = false;
+      final client = MockClient((req) async {
+        calls.add('${req.method} ${req.url}');
+        if (req.method == 'GET') return http.Response('', 404);
+        if (req.method == 'PUT') {
+          return http.Response('', created ? 201 : 409);
+        }
+        if (req.method == 'MKCOL') {
+          if (req.url.path.endsWith('/')) {
+            created = true;
+            return http.Response('', 201);
+          }
+          return http.Response('', 409);
+        }
+        return http.Response('', 500);
+      });
+      await WebDavStorage(_cfg(), client: client).save('{"app":"xxmz"}');
+      expect(calls, [
+        'PUT https://dav.example.com/dav/xxmz/backup.json',
+        'MKCOL https://dav.example.com/dav/xxmz',
+        'MKCOL https://dav.example.com/dav/xxmz/',
+        'PUT https://dav.example.com/dav/xxmz/backup.json',
+      ]);
+    });
+
+    test('坚果云地址漏写 /dav 自动补齐；409 给出可操作提示', () async {
+      final urls = <String>[];
+      var puts = 0;
+      final client = MockClient((req) async {
+        urls.add(req.url.toString());
+        if (req.method == 'GET') return http.Response('', 404);
+        if (req.method == 'MKCOL') return http.Response('', 201);
+        if (req.method == 'PUT') {
+          puts++;
+          return http.Response('', puts == 1 ? 409 : 201);
+        }
+        return http.Response('', 500);
+      });
+      const nut = CloudBackupConfig(
+        enabled: true,
+        autoSync: false,
+        webdavUrl: 'https://dav.jianguoyun.com/',
+        webdavUser: 'me@example.com',
+        webdavPassword: 'app-pass',
+        webdavPath: 'xxmz/backup.json',
+      );
+      final nutStore = WebDavStorage(nut, client: client);
+      expect(await nutStore.fetch(), isNull);
+      await nutStore.save('{}');
+      expect(urls.first, 'https://dav.jianguoyun.com/dav/xxmz/backup.json');
+      expect(urls, contains('https://dav.jianguoyun.com/dav/xxmz'));
+
+      final blocked = WebDavStorage(
+          _cfg(),
+          client: MockClient((req) async =>
+              req.method == 'GET' ? http.Response('', 404) : http.Response('', 409)));
+      await expectLater(
+        blocked.save('{}'),
+        throwsA(isA<CloudException>()
+            .having((e) => e.message, 'message', contains('HTTP 409'))
+            .having((e) => e.message, 'message', contains('备份目录'))),
+      );
+    });
+
+    test('GET 404 / 409 都按云端无备份处理（父目录未建）', () async {
+      for (final status in [404, 409]) {
+        final storage = WebDavStorage(
+            _cfg(), client: MockClient((_) async => http.Response('', status)));
+        expect(await storage.fetch(), isNull, reason: 'GET $status');
+        expect(await storage.testConnection(), contains('连接成功'));
+      }
+    });
+
     test('认证失败与 412 冲突给出明确错误', () async {
       final unauth = WebDavStorage(
           _cfg(), client: MockClient((_) async => http.Response('', 401)));
