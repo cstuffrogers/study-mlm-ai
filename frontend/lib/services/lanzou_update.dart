@@ -7,8 +7,10 @@
 //    App 内硬算那套随时会被站点改版打断，也不该把这种对抗逻辑塞进阅读器。
 //
 // 所以这里只做「不碰反爬」的两步（都实测可用、纯 HTTP + JSON）：
-//  ① GET 分享页 → 抠出 filemoreajax 需要的参数（fid/uid/puid/t/k）；
-//  ② POST `/filemoreajax.php` → 干净的 JSON 文件列表（文件名 / 大小 / 文件 id）。
+//  ① GET 分享页 → 抠出文件列表接口需要的参数（fid/uid/puid/t/k）；
+//  ② POST 文件列表接口 → 干净的 JSON 文件列表（文件名 / 大小 / 文件 id）。
+// 接口地址跟着页面里写的走，不写死：旧版是分享主机下的 `/filemoreajax.php`，
+// 2026-12-26 起改成 `https://apifile2.woozooo.com/ajaxfolder.php?file=<fid>`。
 // 拿到文件 id 后拼出 `https://<分享主机>/<文件id>`，交给系统浏览器去打开下载 ——
 // 反爬由浏览器过，我们不出手。
 //
@@ -30,6 +32,7 @@ import 'app_update.dart';
 class LanzouShareParams {
   const LanzouShareParams({
     required this.origin,
+    required this.apiUrl,
     required this.fid,
     required this.uid,
     required this.puid,
@@ -39,6 +42,12 @@ class LanzouShareParams {
 
   /// 分享主机（如 `https://wwawm.lanzouv.com`），后面拼文件页地址要用。
   final String origin;
+
+  /// 文件列表接口的完整地址（从分享页 HTML 里抠出来的，别写死）。
+  ///
+  /// 旧版页面写的是 `/filemoreajax.php?file=14338738`（相对分享主机），
+  /// 新版写的是 `https://apifile2.woozooo.com/ajaxfolder.php?file=14338738`。
+  final String apiUrl;
   final String fid;
   final String uid;
   final String puid;
@@ -52,19 +61,25 @@ class LanzouShareParams {
 
 /// 从分享页 HTML 里抠参数。抠不全返回 null（页面改版时走这条，别抛异常）。
 LanzouShareParams? parseShareParams(String html, {String? origin}) {
-  final fid = RegExp(r'filemoreajax\.php\?file=(\d+)').firstMatch(html);
+  // 文件列表接口地址以页面里写的为准（旧版 filemoreajax / 新版 ajaxfolder）。
+  final endpoint = RegExp(
+    r"""url\s*:\s*['"]([^'"]*(?:filemoreajax|ajaxfolder)\.php\?file=(\d+)[^'"]*)['"]""",
+  ).firstMatch(html);
   final uid = RegExp(r"'uid'\s*:\s*'(\d+)'").firstMatch(html);
   final puid = RegExp(r"'puid'\s*:\s*'([^']+)'").firstMatch(html);
   // 蓝奏把这两个变量名随机化（如 ibhahh / _hfmja），只能按值形状认
   final t = RegExp(r"var\s+\w+\s*=\s*'(\d{6,})'\s*;").firstMatch(html);
   final k = RegExp(r"var\s+\w+\s*=\s*'([0-9a-f]{32})'\s*;").firstMatch(html);
-  if (fid == null || uid == null || puid == null || t == null || k == null) {
+  if (endpoint == null || uid == null || puid == null || t == null || k == null) {
     return null;
   }
   final base = origin ?? Uri.parse(AppMeta.lanzouShareUrl).origin;
+  final originStr = base.endsWith('/') ? base.substring(0, base.length - 1) : base;
+  final apiUrl = Uri.parse('$originStr/').resolve(endpoint.group(1)!).toString();
   return LanzouShareParams(
-    origin: base.endsWith('/') ? base.substring(0, base.length - 1) : base,
-    fid: fid.group(1)!,
+    origin: originStr,
+    apiUrl: apiUrl,
+    fid: endpoint.group(2)!,
     uid: uid.group(1)!,
     puid: puid.group(1)!,
     t: t.group(1)!,
@@ -106,7 +121,7 @@ bool isArmOnlyApkName(String name) =>
 
 /// 文件夹列表 JSON → 最新 APK 的 [ReleaseInfo]（没有 APK 返回 null）。
 ///
-/// [origin] 用来拼文件页地址；[jsonText] 是 `/filemoreajax.php` 的原样响应。
+/// [origin] 用来拼文件页地址；[jsonText] 是文件列表接口的原样响应。
 /// [deviceIs64Bit] 为 false 时跳过只含 64 位的包（见 [isArmOnlyApkName]）。
 ReleaseInfo? pickLatestApk(
   String jsonText, {
@@ -189,8 +204,7 @@ Future<ReleaseInfo?> fetchLanzouRelease({
       debugPrint('蓝奏分享页结构变了（抠不到参数）');
       return null;
     }
-    final api = Uri.parse(
-        '${params.origin}/filemoreajax.php?file=${params.fid}');
+    final api = Uri.parse(params.apiUrl);
     final resp = await c
         .post(api, headers: {
           'Referer': AppMeta.lanzouShareUrl,

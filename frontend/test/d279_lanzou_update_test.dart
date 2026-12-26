@@ -1,7 +1,8 @@
 // D279：应用内更新接蓝奏云（国内通道）的门禁。
 //
 // 盯住的四件事：
-//  ① 能从分享页抠出 filemoreajax 需要的参数（蓝奏把变量名随机化，脚本不能写死名字）；
+//  ① 能从分享页抠出文件列表接口需要的参数（蓝奏把变量名随机化，脚本不能写死名字；
+//    接口地址也跟页面走：旧版 filemoreajax / 新版 apifile2 的 ajaxfolder）；
 //  ② 能从文件列表 JSON 里读出「最新是哪一版 + 那个文件的下载页地址」；
 //  ③ 查到就用浏览器下（蓝奏最后的 CDN 有阿里云反爬，App 内不硬算）；
 //  ④ 蓝奏查不到即按无更新处理，不查 GitHub，不打扰阅读。
@@ -48,6 +49,38 @@ const String _shareHtml = '''
 </script>
 ''';
 
+/// 新版分享页（2026-12-26 实测抓取）：列表接口换到 apifile2 的 ajaxfolder.php。
+const String _shareHtmlNew = '''
+<script>
+	var ingg3b ='唯物马哲精读App';
+	document.getElementById('sp_name').innerHTML=ingg3b;	var pwd;
+	var pgs;
+	var ibjrzp = '1798300666';
+	var _hi41i = 'fc6735b8423060bdc285e78ca78a31f4';
+	pgs =1;
+	function file(){
+		var pwd = document.getElementById('pwd').value;
+		\$.ajax({
+			type : 'post',
+			url : 'https://apifile2.woozooo.com/ajaxfolder.php?file=14338738',
+			data : {
+			'lx':2,
+			'fid':14338738,
+			'uid':'5616287',
+			'puid':'BjMBYAllBWdSNgBuAGNUeFE6BjRUMgsxVmIGMFwwUmMCNFAxD39QNgJkBWEDYVZnVTlXYl82',
+			'pg':pgs,
+			'rep':'0',
+			't':ibjrzp,
+			'k':_hi41i,
+			'up':1,
+						'ls':1,
+			'pwd':pwd			},
+			dataType : 'json'
+	});
+}
+</script>
+''';
+
 const String _listingJson = '''
 {"zt":1,"info":"sucess","text":[
  {"icon":"zip","t":0,"id":"ia7HC4j8kapc?webpage=ATBaOgltVDYCbQRjVzdda1Q4AjEEJwIzVmJVZVM8U2VXZwFhWzJVMwErAmU_c",
@@ -67,6 +100,19 @@ void main() {
       expect(p.t, '1796914145');
       expect(p.k, 'ef915c6c52b0782ba50c9581c474719f');
       expect(p.origin, 'https://wwawm.lanzouv.com');
+      expect(p.apiUrl, 'https://wwawm.lanzouv.com/filemoreajax.php?file=14338738');
+    });
+
+    test('新版分享页（apifile2 的 ajaxfolder.php）也认得', () {
+      final p = parseShareParams(_shareHtmlNew, origin: 'https://wwawm.lanzouv.com');
+      expect(p, isNotNull);
+      expect(p!.fid, '14338738');
+      expect(p.uid, '5616287');
+      expect(p.puid, startsWith('BjMBYAll'));
+      expect(p.t, '1798300666');
+      expect(p.k, 'fc6735b8423060bdc285e78ca78a31f4');
+      expect(p.apiUrl,
+          'https://apifile2.woozooo.com/ajaxfolder.php?file=14338738');
     });
 
     test('换了变量名也认得（蓝奏每次下发名字不同）', () {
@@ -233,6 +279,26 @@ void main() {
       });
       expect(await fetchLanzouRelease(client: client), isNull);
       expect(calls, 1);
+    });
+
+    test('新版分享页：第二步发到页面里写的 apifile2 接口', () async {
+      var calls = 0;
+      final client = MockClient((req) async {
+        calls++;
+        if (req.method == 'GET') {
+          return http.Response.bytes(utf8.encode(_shareHtmlNew), 200,
+              headers: {'content-type': 'text/html; charset=utf-8'});
+        }
+        expect(req.url.toString(),
+            'https://apifile2.woozooo.com/ajaxfolder.php?file=14338738');
+        expect(req.body, contains('pwd=${AppMeta.lanzouSharePwd}'));
+        expect(req.body, contains('k=fc6735b8423060bdc285e78ca78a31f4'));
+        return http.Response.bytes(utf8.encode(_listingJson), 200,
+            headers: {'content-type': 'application/json; charset=utf-8'});
+      });
+      final info = await fetchLanzouRelease(client: client);
+      expect(calls, 2);
+      expect(info?.version, '1.7.15');
     });
 
     test('网络异常返回 null（调用方按无更新处理）', () async {

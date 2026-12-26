@@ -50,6 +50,15 @@ class ChangelogEntry {
 /// 更新说明正文。**最新版本在最前面。**
 const List<ChangelogEntry> kChangelog = [
   ChangelogEntry(
+    version: '1.8.3',
+    date: '2026-12-26',
+    groups: [
+      ChangelogGroup('修复', [
+        '修复「检查更新」查不到新版本的问题：蓝奏云分享页改版后改用新的文件列表接口。已经装上旧版本的这一次请到下载页手动安装一次，装上本版后应用内检查更新即恢复可用。',
+      ]),
+    ],
+  ),
+  ChangelogEntry(
     version: '1.8.2',
     date: '2026-12-26',
     groups: [
