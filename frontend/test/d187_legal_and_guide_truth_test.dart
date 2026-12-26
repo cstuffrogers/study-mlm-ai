@@ -46,9 +46,12 @@ void main() {
           reason: '可选的云备份会上传备份文件，必须单独列出');
       expect(legal, contains('③ **网页版朗读**'),
           reason: '朗读请求把正文发出去，必须单独成条');
-      // D196：下载安装包也是向 GitHub 发的请求，要一并写明
+      // D196：查询更新与下载安装包也是外发请求，要一并写明；
+      // D294：更新只走蓝奏云、不再查 GitHub，法务页必须如实写蓝奏云
       expect(legal, contains('安卓版查更新'));
       expect(legal, contains('下载安装包'));
+      expect(legal, contains('蓝奏云'));
+      expect(legal, isNot(contains('向 GitHub')));
       expect(legal, isNot(contains('唯一可能的外发请求')));
     });
 
@@ -74,9 +77,11 @@ void main() {
       expect(guide, isNot(contains('章节测试的出题口径：每个知识点配')));
     });
 
-    test('「现在装吗」只出现一次（D187 前复制粘贴重复了一遍）', () {
-      final n = '现在装吗'.allMatches(guide).length;
-      expect(n, 1, reason: '同一句在更新说明里重复了，读者会以为要装两次');
+    test('更新流程按现行口径写：只走蓝奏云与浏览器，不再说后台下载', () {
+      expect(guide, contains('只走蓝奏云'));
+      expect(guide, contains('去蓝奏云下载'));
+      expect(guide, isNot(contains('后台下载')));
+      expect(guide, isNot(contains('现在装吗')));
     });
   });
 }

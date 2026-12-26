@@ -12,8 +12,8 @@
 //    （test/d165_changelog_test.dart 会比对 AppMeta.clientVersion）；
 //  · 文案写给用户看：说清「哪里变了、对他有什么用」，别写提交信息里的类名/文件名。
 //
-// 与远端的关系：`services/app_update.dart` 从 GitHub Release 抓的是「别人发的新版本说明」，
-// 用于更新提示框；这里是**已经装上的这个版本**说明。两者互不替代。
+// 与远端的关系：`services/app_update.dart` 只从蓝奏云文件列表读版本号，
+// 不拉远端更新说明；这里既是**已经装上的这个版本**的说明，也是升级后首次启动弹框的数据源。
 import 'app_meta.dart';
 
 class ChangelogGroup {
@@ -63,6 +63,7 @@ const List<ChangelogEntry> kChangelog = [
       ChangelogGroup('变化', [
         '检查更新与下载更新改为只从蓝奏云获取版本信息与下载地址，不再查询 GitHub；「去网页下载」与关于页的下载入口统一指向蓝奏云分享页（提取码 i418）。',
         '蓝奏云暂时查不到版本列表时按「已是最新版本」处理，不弹报错、不打扰阅读。',
+        '隐私政策与使用说明同步改为蓝奏云口径：写明查更新只向蓝奏云分享页查询公开文件列表，安装包由浏览器打开下载页下载安装，不再写成向 GitHub 查询或后台下载。',
       ]),
     ],
   ),

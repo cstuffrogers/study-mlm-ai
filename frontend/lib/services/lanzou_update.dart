@@ -1,6 +1,6 @@
 // 蓝奏云（国内下载通道）：查出文件夹里最新的 APK 是哪一版，并给出该文件的下载页地址。
 //
-// 为什么要这一层（而不是全靠 GitHub Releases）：
+// 为什么要这一层（应用内检查更新只走蓝奏云）：
 //  · GitHub 在国内经常连不上 / 慢到超时，而蓝奏云是国内直连；
 //  · 但蓝奏云**没有 API**，最后一跳到 CDN 还挂着阿里云 ESA 的 JS 反爬
 //    （实测：`X-Tengine-Error: denied by http_custom` + 混淆 JS 算 acw_sc__v2），
@@ -14,7 +14,7 @@
 //
 // 口径（别越线）：
 //  · 只读公开分享页，不登录、不采集用户信息；
-//  · 拿不到就返回 null（调用方退回 GitHub，绝不弹错误打扰阅读）；
+//  · 拿不到就返回 null（调用方按无更新处理，绝不弹错误打扰阅读）；
 //  · 版本号只从**文件名**里读（发版时命名固定 `xxmz-<版本>-android-universal.apk`），
 //    不猜、不编造。
 import 'dart:convert';
@@ -100,7 +100,7 @@ int sizeLabelToBytes(String label) {
 ///
 /// 为什么要有这个概念：通用包 107.7 MB，过了蓝奏云免费账户 100 MB 的上限传不上去，
 /// 所以蓝奏云那份是只打 64 位的（约 67 MB）。32 位老机装它只会得到
-/// `INSTALL_FAILED_NO_MATCHING_ABIS`，宁可当没查到、退回 GitHub 拿通用包。
+/// `INSTALL_FAILED_NO_MATCHING_ABIS`，宁可当没查到、按无更新处理。
 bool isArmOnlyApkName(String name) =>
     RegExp(r'-arm64', caseSensitive: false).hasMatch(name.trim());
 
@@ -166,7 +166,7 @@ Future<ReleaseInfo?> fetchLanzouRelease({
     final shareUrl = Uri.parse(AppMeta.lanzouShareUrl);
     // 默认不设 UA（见文件里关于阿里云 ESA 的说明），只声明接受的类型。
     // 抽两下：实测这台机器的出口偶尔被 WAF 甩一个空 400（连发几次会更明显），
-    // 隔 5 秒再取一次就好，再多就是站点限流，不硬撞（查不到就退回 GitHub）。
+    // 隔 5 秒再取一次就好，再多就是站点限流，不硬撞（查不到就按无更新处理）。
     http.Response? page;
     for (var i = 0; i < 2; i++) {
       final resp = await c
