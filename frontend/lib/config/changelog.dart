@@ -50,7 +50,7 @@ class ChangelogEntry {
 /// 更新说明正文。**最新版本在最前面。**
 const List<ChangelogEntry> kChangelog = [
   ChangelogEntry(
-    version: '1.7.32',
+    version: '1.8.1',
     date: '2026-12-26',
     groups: [
       ChangelogGroup('新增', [
