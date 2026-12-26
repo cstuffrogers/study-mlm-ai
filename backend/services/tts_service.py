@@ -53,29 +53,35 @@ _CACHE_MAX = 256          # 缓存条目上限
 _CACHE_MAX_BYTES = 48 * 1024 * 1024
 _SYNTH_TIMEOUT = 20.0     # 单次合成超时（秒）
 
-# 朗读停顿治理（实测 edge-tts：句末 。！？ 约 0.65s、逗号/分号约 0.28~0.30s）。
-# 只在合成前把**句间**长停顿降级为逗号级；保留结尾标点让收尾语调自然落下。
-# 缓存 key 里带版本号，部署新规则后不会误命中旧的长停顿音频。
-_TEXT_VERSION = "pause-v2"
-_TRAILING_HOLD = re.compile(r'[。！？!?]+(?:[”’」』）)》】"\']*\s*)$')
+# 朗读停顿治理（实测 edge-tts：句末 。！？ 约 0.65s、逗号/分号约 0.28~0.30s、
+# 无标点时只剩 0.13~0.26s 的自然换气）。用户要求朗读连续、不停顿：合成前
+# **去掉全部引起停顿的标点**（句读、顿逗、冒分、省略号、换行都不留），只保留
+# 引号/括号等不影响停顿的符号；ASCII 句点是小数点/缩写点，保留，否则数字会读错。
+# 注意：edge-tts 对「长文本且无任何标点」并不拒绝（实测 100+ 字可正常合成），
+# 但彻底无标点会让语调失去分组，实测听感仍连续；缓存 key 里带版本号，
+# 部署新规则后不会误命中旧的长停顿音频。
+_TEXT_VERSION = "pause-v3"
+
+# 引起停顿的标点：中文句读/顿逗/冒分/省略 + ASCII 逗号/分号/冒号/问叹。
+# ASCII 句点不在内（小数点/缩写点），ASCII 引号/括号不在内（不引起停顿）。
+_PAUSE_PUNCT = re.compile(r"[。！？!?；;，、：,:…]+")
+_NEWLINES = re.compile(r"[\n\r]+")
 
 
-def soften_pause_punctuation(text: str) -> str:
-    """把句间长停顿标点软化为逗号级短停顿，保留段落边界与结尾语调。
+def strip_pause_punctuation(text: str) -> str:
+    """去掉朗读路径上所有引起停顿的标点，让语音连续。
 
-    · 段落边界 `\n` → `；`（约 0.30s，比句号短一半以上，仍比普通逗号略长）；
-    · 句中/句间的 。！？!? → `，`（约 0.27s）；
-    · 省略号原样保留（实测停顿已约 0.29s）；
-    · 文本最后一个句末标点（含收尾引号/括号）原样保留，让句尾语调正常收束。
+    · 句末 。！？ 与分号、顿号、逗号、冒号、省略号：全部去掉（实测这些标点
+      各带来 0.27~0.65s 的静音，去掉后只剩 0.13~0.26s 的自然换气）；
+    · 换行（段落边界）：直接去掉，不再转换为任何停顿标点；
+    · 引号、书名号、括号：保留，它们不引起停顿，且去掉会破坏引述语义；
+    · ASCII 句点：保留（小数点/缩写点），去掉会把 3.14 读成 三一四。
     """
     if not text:
         return text
-    m = _TRAILING_HOLD.search(text)
-    keep = m.group(0) if m else ""
-    body = text[:m.start()] if m else text
-    body = re.sub(r"[。！？!?]", "，", body)
-    body = body.replace("\n", "；")
-    return (body + keep).strip()
+    out = _PAUSE_PUNCT.sub("", text)
+    out = _NEWLINES.sub("", out)
+    return out.strip()
 
 _cache: "OrderedDict[str, bytes]" = OrderedDict()
 _cache_lock = threading.Lock()
@@ -126,7 +132,7 @@ def _cache_put(key: str, data: bytes) -> None:
 
 
 async def _synth_async(text: str, voice: str, rate: str, pitch: str) -> bytes:
-    text = soften_pause_punctuation(text)
+    text = strip_pause_punctuation(text)
     kwargs = {'rate': rate}
     # edge-tts 的 pitch 形如 '-3Hz' / '+10Hz'；空字符串表示不传（用微软默认）。
     if pitch:

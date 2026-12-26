@@ -122,8 +122,9 @@ int estimateSpeechMs(int chars, {double speed = 1.0}) {
 
 
 /// 首句之后一次合成的上限：句数与字数双封顶，兼顾「少开播几次」与「低端机内存」。
-const int kSherpaChunkMaxSentences = 3;
-const int kSherpaChunkMaxChars = 90;
+/// 停顿治理 v3：一次合成的句子越多，段间空白越少，故上限放宽到 8 句/200 字。
+const int kSherpaChunkMaxSentences = 8;
+const int kSherpaChunkMaxChars = 200;
 
 /// 把 [splitSentences] 的短句合并成朗读块：
 ///   · 首句单独一块（先出声，首声延迟不退化）；

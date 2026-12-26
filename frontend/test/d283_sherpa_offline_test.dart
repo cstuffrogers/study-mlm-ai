@@ -118,19 +118,22 @@ void main() {
     test('首句单独一块，后续短句合并但有句数/字数上限', () {
       final sentences = <String>[
         '第一句。', '第二句。', '第三句。', '第四句。', '第五句。',
-        '第六句。', '第七句。',
+        '第六句。', '第七句。', '第八句。', '第九句。', '第十句。',
       ];
       final chunks = groupSentencesForTts(sentences);
       // 首句不合并：第一声仍尽快出来
       expect(chunks.first, '第一句。');
-      // 后续每块最多 3 句
-      expect(chunks.sublist(1).every((c) => c.split('。').where((x) => x.isNotEmpty).length <= 3), isTrue);
-      expect(chunks.sublist(1), <String>['第二句。第三句。第四句。', '第五句。第六句。第七句。']);
-      // 句数没到上限但字数超 90 也要切块
-      final long = <String>['开头。', '${'长' * 50}。', '${'句' * 50}。'];
+      // 后续每块最多 8 句
+      expect(chunks.sublist(1).every((c) => c.split('。').where((x) => x.isNotEmpty).length <= 8), isTrue);
+      expect(chunks.sublist(1), <String>[
+        '第二句。第三句。第四句。第五句。第六句。第七句。第八句。第九句。',
+        '第十句。',
+      ]);
+      // 句数没到上限但字数超 200 字也要切块
+      final long = <String>['开头。', '${'长' * 110}。', '${'句' * 110}。'];
       final byLen = groupSentencesForTts(long);
       expect(byLen.first, '开头。');
-      expect(byLen.length, 3, reason: '两句相加超过 90 字必须分开');
+      expect(byLen.length, 3, reason: '两句相加超过 200 字必须分开');
       expect(groupSentencesForTts(const <String>[]), isEmpty);
     });
 

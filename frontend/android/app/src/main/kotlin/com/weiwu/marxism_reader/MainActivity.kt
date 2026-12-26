@@ -125,7 +125,7 @@ class MainActivity : FlutterActivity() {
     /**
      * 一次投给引擎的分段数。
      *
-     * 为什么不是一次全投：`splitForTts` 按 ~200 字切一段，一页长文 + 断点续播
+     * 为什么不是一次全投：`splitForTts` 按 ~800 字切一段，一页长文 + 断点续播
      * 可能一下投出几十段；个别引擎/机型对宿主队列长度有限制，超了会把多余的分段
      * 悄悄丢掉（speak 返回成功，却既不 onStart 也不 onError），用户看到的就是
      * 喇叭一直亮着、一点声音也没有（D286）。10 段 ≈ 2000 字，念完一批再投下一批，
@@ -1263,7 +1263,7 @@ class MainActivity : FlutterActivity() {
      * 句读处（。！？；换行），所以听起来仍是自然停顿，不会在句子中间断开。
      */
     private fun splitForTts(text: String): List<String> {
-        val max = 200
+        val max = 800
         if (text.length <= max) return listOf(text)
         val out = ArrayList<String>()
         val sb = StringBuilder()

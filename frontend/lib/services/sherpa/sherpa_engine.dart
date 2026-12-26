@@ -665,8 +665,10 @@ void _workerMain(SendPort out) {
             provider: 'cpu',
           ),
           ruleFsts: '${raw['ruleFsts'] ?? ''}',
-          maxNumSentences: 1,
-          silenceScale: 0.15,
+          // 停顿治理 v3：一次批量合成多句（官方参数），句间空白随批量增大而减少；
+          // 静音缩放到上游下限 0.01，句内停顿只留引擎必需的最小值。
+          maxNumSentences: 8,
+          silenceScale: 0.01,
         );
         final engine = sherpa.OfflineTts(cfg);
         if (engine.sampleRate <= 0) {
