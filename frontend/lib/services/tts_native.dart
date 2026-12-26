@@ -471,3 +471,14 @@ void ttsResume() {
 
 /// 提前合成下一段音频：安卓是系统 TTS 本地离线合成，没有网络等待，无需预热。
 void ttsPrefetch(String text, {double rate = 1.0}) {}
+
+/// 连续朗读的「后台保活」开关：把 Dart 侧的后台续播要求告诉安卓原生（D295）。
+///
+/// 只在 Dart 侧不喊停（ttsBackgroundKeepAlive）不够：App 退到后台会被系统当
+/// 缓存进程冻结、息屏后 CPU 还会休眠；而朗读靠本进程里的回调一段段接力
+/// （念完一段回 done 才接下一页，本地语音包每句播完才播下一句），进程一停
+/// 就断在当前这句/页。原生侧据此起/收 mediaPlayback 前台服务 + WakeLock。
+void ttsSetBackgroundKeepAlive(bool on) {
+  if (!ttsAvailable()) return;
+  _ch.invokeMethod<void>('keepAlive', {'on': on}).catchError((Object _) {});
+}

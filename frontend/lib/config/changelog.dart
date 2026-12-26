@@ -50,6 +50,15 @@ class ChangelogEntry {
 /// 更新说明正文。**最新版本在最前面。**
 const List<ChangelogEntry> kChangelog = [
   ChangelogEntry(
+    version: '1.8.2',
+    date: '2026-12-26',
+    groups: [
+      ChangelogGroup('修复', [
+        '修复原文自动连续发声切到后台或息屏后就停下的问题：连续朗读期间会保持朗读在后台运行（通知栏显示一条静音的「连续朗读中」通知，点它回到应用），退出原文页或停止朗读后自动收起，锁屏也能一页接一页接着念。',
+      ]),
+    ],
+  ),
+  ChangelogEntry(
     version: '1.8.1',
     date: '2026-12-26',
     groups: [

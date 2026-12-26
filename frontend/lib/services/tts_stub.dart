@@ -37,3 +37,4 @@ void ttsPrefetch(String text, {double rate = 1.0}) {}
 void ttsStop() {}
 void ttsPause() {}
 void ttsResume() {}
+void ttsSetBackgroundKeepAlive(bool on) {}

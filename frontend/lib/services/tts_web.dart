@@ -466,6 +466,12 @@ void ttsPrefetch(String text, {double rate = 1.0}) {
   _warmUrl(_neuralUrl(segs.first, _rateToEdge(rate)));
 }
 
+/// 连续朗读的「后台保活」开关（D295）：Web 端无事可做。
+///
+/// 浏览器切标签页/最小化后 `<audio>` 本就会接着播，没有「进程被冻结」这回事；
+/// 这里只保证与安卓端的门面签名一致（安卓那边要起前台服务 + WakeLock）。
+void ttsSetBackgroundKeepAlive(bool on) {}
+
 // ------------------------- 长文分段（整页朗读） -------------------------
 
 // 当前朗读任务的分段队列（整页长文按句切分，逐段合成播放，避免 URL/合成超长被截断）。

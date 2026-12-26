@@ -5,6 +5,12 @@
     <!-- 应用内更新：下载完 APK 后交给系统安装器装。Android 8+ 必须声明此权限，
          否则安装器直接拒绝；用户仍需在系统里允许「安装未知应用」（本 App 不静默安装）。 -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
+    <!-- 连续朗读后台保活（D295）：退后台/息屏还要接着念，见 MainActivity 的
+         ReadingKeepAliveService。Android 14+ 前台服务按类型还要单独声明
+         FOREGROUND_SERVICE_MEDIA_PLAYBACK；WAKE_LOCK 让息屏时 CPU 不睡。 -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
+    <uses-permission android:name="android.permission.WAKE_LOCK"/>
     <!-- 朗读用系统 TTS 引擎（Android 11+ 需要显式声明才能查询到已安装的语音引擎） -->
     <queries>
         <intent>
@@ -59,6 +65,12 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths" />
         </provider>
+        <!-- 连续朗读期间的保活前台服务（D295）：进程保持前台 + WakeLock，
+             否则退后台会被系统冻结、息屏 CPU 休眠，朗读停在当前句/页。 -->
+        <service
+            android:name=".ReadingKeepAliveService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback"/>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data

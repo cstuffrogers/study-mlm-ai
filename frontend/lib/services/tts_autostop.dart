@@ -101,12 +101,27 @@ class _TtsAutoStopScopeState extends State<TtsAutoStopScope>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    // 后台保活开关一变就同步给原生（D295，见 [_syncNativeKeepAlive]）。
+    ttsBackgroundKeepAlive.addListener(_syncNativeKeepAlive);
+    _syncNativeKeepAlive();
   }
 
   @override
   void dispose() {
+    ttsBackgroundKeepAlive.removeListener(_syncNativeKeepAlive);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
+  }
+
+  /// 把「后台继续念」同步给原生。
+  ///
+  /// 以前只做了 Dart 侧不喊停（[ttsBackgroundKeepAlive]），可安卓退后台会把
+  /// 进程当缓存进程冻结、息屏后 CPU 还会休眠；朗读偏靠本进程里的回调一段段
+  /// 接力，进程一停就断在当前这句/页。原生侧据此起 mediaPlayback 前台服务
+  /// + WakeLock，进程在后台照样跑。Web/空实现是 no-op（浏览器切标签页本来就
+  /// 会接着播）。
+  void _syncNativeKeepAlive() {
+    ttsSetBackgroundKeepAlive(ttsBackgroundKeepAlive.value);
   }
 
   @override

@@ -1,6 +1,13 @@
 package com.weiwu.marxism_reader
 
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Context
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
@@ -9,10 +16,14 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
+import android.os.IBinder
 import android.os.Looper
+import android.os.PowerManager
 import android.os.SystemClock
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
+import android.util.Log
+import androidx.core.app.NotificationCompat
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import androidx.core.content.FileProvider
@@ -231,6 +242,11 @@ class MainActivity : FlutterActivity() {
                     val ok = applyVoice(name)
                     if (ok) voiceName = name.ifBlank { null }
                     result.success(ok)
+                }
+                "keepAlive" -> {
+                    // 连续朗读的后台保活：起/收 ReadingKeepAliveService（见其注释）。
+                    setReadingKeepAlive(call.argument<Boolean>("on") == true)
+                    result.success(null)
                 }
                 else -> result.notImplemented()
             }
@@ -1279,7 +1295,40 @@ class MainActivity : FlutterActivity() {
         return out
     }
 
+    /**
+     * 连续朗读的「后台保活」开关（D295）。
+     *
+     * 只让 Dart 侧不喊停（ttsBackgroundKeepAlive）在真机上不够：App 退到后台后
+     * 会被系统当缓存进程冻结，息屏后 CPU 还会进休眠；而朗读靠本进程里的回调
+     * 一段段接力（系统引擎念完回 done 才接下一批/下一页，本地语音包每句播完
+     * 才播下一句），进程一停就断在当前这句/页。
+     * 这里在连读期间起 mediaPlayback 前台服务（进程保持前台）+ 拿
+     * PARTIAL_WAKE_LOCK（息屏也不睡），停读就收掉。置 true 时 App 一定在前台
+     * （用户刚点下连读），不碰 Android 12+「后台不许启动前台服务」的限制。
+     */
+    private fun setReadingKeepAlive(on: Boolean) {
+        try {
+            val intent = Intent(this, ReadingKeepAliveService::class.java)
+            if (on) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    startForegroundService(intent)
+                } else {
+                    startService(intent)
+                }
+            } else {
+                stopService(intent)
+            }
+        } catch (e: Throwable) {
+            // 个别 ROM/时机系统拒绝启动：退回「没有保活」，别把朗读本身弄崩
+            Log.w("xxmz", "reading keepAlive=$on failed: $e")
+        }
+    }
+
     override fun onDestroy() {
+        try {
+            stopService(Intent(this, ReadingKeepAliveService::class.java))
+        } catch (_: Throwable) {
+        }
         try {
             tts?.stop()
             tts?.shutdown()
@@ -1290,5 +1339,122 @@ class MainActivity : FlutterActivity() {
         stopSherpaAudio()
         sherpaAudio = null
         super.onDestroy()
+    }
+}
+
+/**
+ * 连续朗读的后台保活前台服务（D295）。
+ *
+ * 为什么非要前台服务 + WakeLock：
+ *  · Android 8+ 的普通后台服务随时会被系统掐掉；Android 11+ 还会把退到后台的
+ *    应用进程当缓存进程冻结，Dart 的定时器与每句播完的回调都不再跑——
+ *    表现出来就是「一切后台/息屏，念完这一句（或这一页）就没声了」；
+ *  · 前台服务（mediaPlayback 类型）让进程保持前台优先级，PARTIAL_WAKE_LOCK
+ *    让息屏时 CPU 不休眠，朗读才能一页接一页地念下去。
+ * 通知必须完全静音：提示音会抢音频焦点，反倒把正在念的朗读打断。
+ */
+class ReadingKeepAliveService : Service() {
+    private var wakeLock: PowerManager.WakeLock? = null
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        startForegroundCompat()
+        acquireWakeLock()
+        return START_NOT_STICKY
+    }
+
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        // 从最近任务里划掉应用：本来就不该再念了，不留下常驻通知
+        stopSelf()
+        super.onTaskRemoved(rootIntent)
+    }
+
+    override fun onDestroy() {
+        releaseWakeLock()
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                stopForeground(STOP_FOREGROUND_REMOVE)
+            } else {
+                @Suppress("DEPRECATION")
+                stopForeground(true)
+            }
+        } catch (_: Throwable) {
+        }
+        super.onDestroy()
+    }
+
+    private fun startForegroundCompat() {
+        val channelId = KEEPALIVE_CHANNEL
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val nm = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+            if (nm != null && nm.getNotificationChannel(channelId) == null) {
+                val ch = NotificationChannel(
+                    channelId,
+                    "连续朗读",
+                    NotificationManager.IMPORTANCE_LOW
+                )
+                ch.setSound(null, null)
+                ch.enableVibration(false)
+                ch.setShowBadge(false)
+                nm.createNotificationChannel(ch)
+            }
+        }
+        val open = Intent(this, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val pi = PendingIntent.getActivity(
+            this,
+            0,
+            open,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val notif: Notification = NotificationCompat.Builder(this, channelId)
+            .setSmallIcon(android.R.drawable.ic_media_play)
+            .setContentTitle("连续朗读中")
+            .setContentText("正在朗读原文，点此回到应用")
+            .setContentIntent(pi)
+            .setOngoing(true)
+            .setSilent(true)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setCategory(NotificationCompat.CATEGORY_TRANSPORT)
+            .build()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            startForeground(
+                KEEPALIVE_NOTIF_ID,
+                notif,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
+            )
+        } else {
+            startForeground(KEEPALIVE_NOTIF_ID, notif)
+        }
+    }
+
+    private fun acquireWakeLock() {
+        try {
+            val held = wakeLock
+            if (held != null && held.isHeld) return
+            val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return
+            val wl = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "xxmz:reading_keepalive")
+            wl.setReferenceCounted(false)
+            wl.acquire()
+            wakeLock = wl
+        } catch (e: Throwable) {
+            Log.w("xxmz", "acquire wakeLock failed: $e")
+        }
+    }
+
+    private fun releaseWakeLock() {
+        try {
+            val wl = wakeLock
+            wakeLock = null
+            if (wl != null && wl.isHeld) wl.release()
+        } catch (_: Throwable) {
+        }
+    }
+
+    companion object {
+        private const val KEEPALIVE_CHANNEL = "xxmz_reading_keepalive"
+        private const val KEEPALIVE_NOTIF_ID = 4713
     }
 }

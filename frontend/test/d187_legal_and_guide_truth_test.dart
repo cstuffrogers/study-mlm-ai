@@ -60,6 +60,10 @@ void main() {
       expect(legal, isNot(contains('只申请网络权限')));
       // 仍然要守住「不申请这些」的清单
       expect(legal, contains('不申请相机、麦克风、通讯录、位置、存储、后台自启'));
+      // D295：连续朗读后台保活用到前台服务与唤醒锁，隐私政策必须如实写明
+      expect(legal, contains('前台服务与唤醒锁'));
+      expect(legal, contains('连续朗读中'));
+      expect(legal, isNot(contains('只申请两项系统权限')));
     });
 
     test('备份是文件导出，不是「一段文本」', () {
