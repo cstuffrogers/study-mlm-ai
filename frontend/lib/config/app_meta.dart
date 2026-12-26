@@ -11,7 +11,7 @@ class AppMeta {
   static const appName = '唯物 · 马哲精读';
   static const productName = '正统马哲深度学习系统';
   static const tagline = '三路线 · 逐章精读 · AI 测试';
-  static const clientVersion = '1.7.32+123';
+  static const clientVersion = '1.7.32+124';
   static const serverVersion = '0.1.0-mvp';
   static const packageName = 'marxism_reader';
 
@@ -31,6 +31,9 @@ class AppMeta {
   /// 查到就用浏览器打开对应 APK 的下载页，由浏览器过验证、系统接管安装。
   static const lanzouShareUrl = 'https://wwawm.lanzouv.com/b01jtlqgti';
   static const lanzouSharePwd = 'i418';
+
+  /// 读者交流群群号（关于页展示，复制方便加群）。
+  static const discussionGroup = '1135072478';
 
   /// 作者 / 版权署名（与 LICENSE 的 `Copyright (c) 2026 xxmz contributors` 一致）。
   static const author = 'xxmz contributors';

@@ -92,6 +92,13 @@ class _AboutScreenState extends State<AboutScreen> {
     );
   }
 
+  void _copyGroup(BuildContext context) {
+    Clipboard.setData(ClipboardData(text: AppMeta.discussionGroup));
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('已复制群号'), duration: Duration(seconds: 1)),
+    );
+  }
+
   void _openPan() {
     if (!AppMeta.isValidUrl(_panUrl)) return;
     openExternal(_panUrl);
@@ -406,6 +413,22 @@ class _AboutScreenState extends State<AboutScreen> {
                   label: const Text('打开 GitHub'),
                 ),
               ]),
+            ]),
+
+            _card('交流群', [
+              _row('读者交流群', AppMeta.discussionGroup,
+                  trailing: IconButton(
+                    tooltip: '复制群号',
+                    icon: Icon(Icons.copy_all_outlined, size: 18, color: AppColors.brand),
+                    onPressed: () => _copyGroup(context),
+                    constraints: const BoxConstraints(),
+                    padding: EdgeInsets.zero,
+                  )),
+              const SizedBox(height: 8),
+              Text(
+                '使用上的问题、学习心得都可以在群里交流；群号复制后到 QQ 加群即可。',
+                style: TextStyle(fontSize: 11.5, height: 1.6, color: AppColors.ink400),
+              ),
             ]),
 
             _changelogCard(),
