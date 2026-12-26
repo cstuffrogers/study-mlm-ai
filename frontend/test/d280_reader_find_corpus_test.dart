@@ -18,7 +18,7 @@ import 'package:marxism_reader/services/reader_paginator.dart';
 import 'helpers/offline_assets_guard.dart';
 
 const _style = TextStyle(fontSize: 16, height: 1.6);
-const _corpus = 'assets/offline/chunks/w0106.json'; // 大众哲学
+const _corpus = 'assets/offline/chunks/w0107.json'; // 大众哲学（D294 新书入库后整体后移一号）
 
 /// 按阅读页的口径把离线分片拼成段落（只取正文层、丢隐藏分片）。
 List<String> _readerParagraphs(String path) {

@@ -64,6 +64,18 @@ BOOKS: list[dict] = [
         authority_score=1.0,
     ),
     dict(
+        # 教科书：李达《唯物辩证法大纲》（人民出版社 1978 年版重录本，文字层）。
+        # 节选：第四篇全部四章（对立统一／量变质变／肯定否定／唯物辩证法的诸成对范畴）
+        # ＋ 第五篇第一章（科学的革命的认识论）；出版说明与重录者自述不入库，原文一字不改。
+        file="0-唯物辩证法大纲节选.txt",
+        work="唯物辩证法大纲（节选）",
+        author="李达",
+        id_prefix="CH-LDBZ-",
+        slug="ldbz",
+        orthodoxy_tag="经典原著",
+        authority_score=1.0,
+    ),
+    dict(
         file="1-哲学笔记.txt",
         work="哲学笔记",
         author="列宁",

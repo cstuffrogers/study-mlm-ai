@@ -4,7 +4,7 @@
 //  ① 能从分享页抠出 filemoreajax 需要的参数（蓝奏把变量名随机化，脚本不能写死名字）；
 //  ② 能从文件列表 JSON 里读出「最新是哪一版 + 那个文件的下载页地址」；
 //  ③ 查到就用浏览器下（蓝奏最后的 CDN 有阿里云反爬，App 内不硬算）；
-//  ④ 蓝奏查不到时仍退回 GitHub，绝不因此漏掉更新提示。
+//  ④ 蓝奏查不到即按无更新处理，不查 GitHub，不打扰阅读。
 import 'dart:convert';
 import 'dart:io';
 
@@ -149,7 +149,7 @@ void main() {
           'https://h/uni');
     });
 
-    test('32 位机：只含 64 位的包当没查到（宁可退回 GitHub 拿通用包）', () {
+    test('32 位机：只含 64 位的包当没查到（拿不到能装的包即无更新）', () {
       final json = jsonEncode({
         'zt': 1,
         'text': [
@@ -242,15 +242,16 @@ void main() {
   });
 
   group('更新来源顺序与展示', () {
-    test('checkUpdate 先查蓝奏、失败才查 GitHub', () {
+    test('checkUpdate 只查蓝奏云，不查 GitHub', () {
       final src = File('lib/services/app_update.dart').readAsStringSync();
       final iLanzou = src.indexOf('fetchLanzouRelease(');
-      final iGithub = src.indexOf('fetchLatestRelease(client: client)');
-      expect(iLanzou, greaterThan(-1));
-      expect(iGithub, greaterThan(iLanzou),
-          reason: '蓝奏在国内更通，必须排在最前面');
-      // 蓝奏给得出列表就以它为准，不再等 GitHub 超时
-      expect(src, contains('if (lanzou != null)'));
+      expect(iLanzou, greaterThan(-1),
+          reason: '更新来源只有蓝奏云，必须查它');
+      // 不查 GitHub：蓝奏查不到即按无更新处理，不留兜底
+      expect(src, isNot(contains('fetchLatestRelease')));
+      expect(src, isNot(contains('api.github.com')));
+      // 蓝奏给不出列表就直接返回 null，不回退
+      expect(src, contains('if (lanzou == null) return null;'));
     });
 
     test('蓝奏地址与提取码写死在 AppMeta，且是真实可用的 https', () {

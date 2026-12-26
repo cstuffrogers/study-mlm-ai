@@ -255,7 +255,31 @@ void main() {
       final prefetch = slice(web, 'void ttsPrefetch(', 'List<String> _splitForTts(');
       expect(prefetch, contains('segs.first'),
           reason: '最多只提前生成一段，不许全文合成');
-      expect(prefetch, contains('_warm.length > 3'), reason: '预热缓存要封顶，别越拉越多');
+      // 预热缓存的淘汰封顶在共享的 _warmUrl 里（ttsPrefetch 与页内下一段预热共用）
+      final warm = slice(web, 'void _warmUrl(String url)', '/// 提前抓取');
+      expect(warm, contains('_warm.length > 3'), reason: '预热缓存要封顶，别越拉越多');
+      // 页内分段边界也要预热下一段：否则每段念完要干等后端合成，出现秒级长停顿
+      final seg = slice(web, 'void _playSegment() {', '// -------------- 对外接口');
+      expect(seg, contains('_warmUrl(_neuralUrl(_segments[_segIndex + 1]'),
+          reason: '当前段出声时要预热下一段，段边界不能等合成');
+    });
+
+    test('④ 切分先按自然段，不跨段合并（切点不再落在段落中间）', () {
+      final web = readFile('lib/services/tts_web.dart');
+      final split = slice(web, 'List<String> _splitForTts(', 'void _playSegment() {');
+      // 先按自然段（\n）切
+      expect(split, contains("text.split('\\n')"),
+          reason: '切分第一步是按自然段切，段落是天然停顿边界');
+      // 段落内不跨段合并：短段整段即一段，不拼进别的段落
+      expect(split, contains('if (p.length <= maxLen)'),
+          reason: '不超过上限的段落整段成段，不跨段拼');
+      // 超长段落才按句末标点切
+      expect(split, contains('超长段落：按句末标点切'),
+          reason: '只有超长段落才落到句末标点切分');
+      // 句末标点清单里不许再含 \n：段落边界已经在上面单独处理，
+      // 否则句读切分又会把段落中间当切点，两套口径打架。
+      expect(split, isNot(contains("s == '\\n'")),
+          reason: '句末标点清单不能再把 \n 当切点，段落边界单独处理');
     });
 
     test('④ 念完一页靠 onDone 接下一页，不靠定时器轮询', () {

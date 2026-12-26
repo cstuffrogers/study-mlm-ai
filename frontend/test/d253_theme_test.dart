@@ -89,9 +89,9 @@ void main() {
     });
 
     test('总结句切主词兜底，只报真正命中的那一个词', () async {
-      // 知识点标题常是总结句（「实践观点」），原文不会这样连写；整词与拆词都
+      // 知识点标题常是总结句（「实践的直接现实性」），原文不会这样连写；整词与拆词都
       // 零命中时切出主词再搜。切法只认明确切分点（是 / 的 / ： / 括号 / 名词尾巴）。
-      final a = await LocalTheme.paragraphs('实践观点');
+      final a = await LocalTheme.paragraphs('实践的直接现实性');
       expect(a['found'], true);
       expect(a['splitKind'], 'head');
       expect((a['split'] as List).map((e) => '$e').toList(), ['实践']);
@@ -178,11 +178,11 @@ void main() {
       tester.view.devicePixelRatio = 3;
       addTearDown(tester.view.reset);
       await tester.runAsync(() async {
-        await LocalTheme.paragraphs('实践观点');
+        await LocalTheme.paragraphs('实践的直接现实性');
       });
       await tester.pumpWidget(MaterialApp(
         theme: AppTheme.build(),
-        home: const ThemeReadingScreen(initialName: '实践观点'),
+        home: const ThemeReadingScreen(initialName: '实践的直接现实性'),
       ));
       await tester.runAsync(() async {
         await Future<void>.delayed(const Duration(milliseconds: 300));

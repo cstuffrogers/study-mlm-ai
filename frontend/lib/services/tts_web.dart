@@ -429,17 +429,13 @@ void _playNeuralAttempt(
   });
 }
 
-/// 提前抓取 [text] 开头的这一段音频（只一段，<= _segMaxLen）。
+/// 把 [url] 对应的音频提前拉进预热池（已在拉就跳过）。
 ///
-/// 连续朗读换页时用它把「下一页的第一段」先拉下来，避免念完一页要等 1~3 秒合成。
-/// 已经选了本机浏览器语音（不走后端）时无事可做；安卓端不等网络，见 tts_native.dart。
-void ttsPrefetch(String text, {double rate = 1.0}) {
-  if (_neuralDisabled) return;
-  final t = sanitizeForSpeech(text);
-  if (t.isEmpty) return;
-  final segs = _splitForTts(t);
-  if (segs.isEmpty) return;
-  final url = _neuralUrl(segs.first, _rateToEdge(rate));
+/// 段边界的空档来源：页内分段是**串行**的——前一段 onDone 后才请求下一段，
+/// 请求要等后端合成（1~3 秒）+ 下载，用户听到的就是秒级长停顿。所以在一段
+/// 开始播放时就把下一段的 URL 拉进来，`_playNeuralAttempt()` 命中预热池
+/// 直接播，段边界零等待。
+void _warmUrl(String url) {
   if (_warm.containsKey(url)) return; // 已经在拉了
   try {
     final a = html.AudioElement();
@@ -455,6 +451,19 @@ void ttsPrefetch(String text, {double rate = 1.0}) {
       _release(_warm.remove(key));
     }
   } catch (_) {}
+}
+
+/// 提前抓取 [text] 开头的这一段音频（只一段，<= _segMaxLen）。
+///
+/// 连续朗读换页时用它把「下一页的第一段」先拉下来，避免念完一页要等 1~3 秒合成。
+/// 已经选了本机浏览器语音（不走后端）时无事可做；安卓端不等网络，见 tts_native.dart。
+void ttsPrefetch(String text, {double rate = 1.0}) {
+  if (_neuralDisabled) return;
+  final t = sanitizeForSpeech(text);
+  if (t.isEmpty) return;
+  final segs = _splitForTts(t);
+  if (segs.isEmpty) return;
+  _warmUrl(_neuralUrl(segs.first, _rateToEdge(rate)));
 }
 
 // ------------------------- 长文分段（整页朗读） -------------------------
@@ -483,45 +492,63 @@ void _finishChain() {
 }
 
 /// 按句末标点切句，再把句子合并到 <= maxLen，保证语义边界不被切断。
+/// 把整页文本切成「一段一个朗读单元」：
+///
+/// **先按自然段（`\n`）切**——段落是天然的朗读停顿边界，切点不再落在段落中间；
+/// 段落本身不超过 [maxLen] 时整段即一段，超长段落再按句末标点切并合并到 [maxLen]
+/// 以内（无标点的超长句按硬长度再切）。不跨段合并，保持段落边界干净。
 List<String> _splitForTts(String text, {int maxLen = _segMaxLen}) {
-  final sentences = <String>[];
-  final cur = StringBuffer();
-  for (final r in text.runes) {
-    final s = String.fromCharCode(r);
-    cur.write(s);
-    if (s == '。' ||
-        s == '！' ||
-        s == '？' ||
-        s == '；' ||
-        s == '!' ||
-        s == '?' ||
-        s == ';' ||
-        s == '\n') {
-      sentences.add(cur.toString());
-      cur.clear();
-    }
+  final paras = <String>[];
+  for (final p in text.split('\n')) {
+    final t = p.trim();
+    if (t.isNotEmpty) paras.add(t);
   }
-  if (cur.isNotEmpty) sentences.add(cur.toString());
+  if (paras.isEmpty) return <String>[text];
 
   final parts = <String>[];
-  final buf = StringBuffer();
-  for (final s in sentences) {
-    if (buf.length + s.length > maxLen && buf.isNotEmpty) {
-      parts.add(buf.toString());
-      buf.clear();
+  for (final p in paras) {
+    if (p.length <= maxLen) {
+      parts.add(p);
+      continue;
     }
-    // 单句本身超长（无标点长段）时按硬长度再切
-    if (s.length > maxLen) {
-      for (var i = 0; i < s.length; i += maxLen) {
-        final end = (i + maxLen < s.length) ? i + maxLen : s.length;
-        parts.add(s.substring(i, end));
+    // 超长段落：按句末标点切，再合并到 maxLen 以内。
+    final sentences = <String>[];
+    final cur = StringBuffer();
+    for (final r in p.runes) {
+      final s = String.fromCharCode(r);
+      cur.write(s);
+      if (s == '。' ||
+          s == '！' ||
+          s == '？' ||
+          s == '；' ||
+          s == '!' ||
+          s == '?' ||
+          s == ';') {
+        sentences.add(cur.toString());
+        cur.clear();
       }
-    } else {
-      buf.write(s);
     }
+    if (cur.isNotEmpty) sentences.add(cur.toString());
+
+    final buf = StringBuffer();
+    for (final s in sentences) {
+      if (buf.length + s.length > maxLen && buf.isNotEmpty) {
+        parts.add(buf.toString());
+        buf.clear();
+      }
+      // 单句本身超长（无标点长段）时按硬长度再切
+      if (s.length > maxLen) {
+        for (var i = 0; i < s.length; i += maxLen) {
+          final end = (i + maxLen < s.length) ? i + maxLen : s.length;
+          parts.add(s.substring(i, end));
+        }
+      } else {
+        buf.write(s);
+      }
+    }
+    if (buf.isNotEmpty) parts.add(buf.toString());
   }
-  if (buf.isNotEmpty) parts.add(buf.toString());
-  return parts.isEmpty ? <String>[text] : parts;
+  return parts;
 }
 
 void _playSegment() {
@@ -539,6 +566,11 @@ void _playSegment() {
       if (ttsCurrent.value == _segId) _playSegment();
     },
   );
+  // 当前段出声的同时预热下一段：否则段边界要干等后端合成 1~3 秒，
+  // 用户听到的就是「念着念着突然停一大截」。（只预热一段，不预生成整篇。）
+  if (_segIndex + 1 < _segments.length) {
+    _warmUrl(_neuralUrl(_segments[_segIndex + 1], _rateToEdge(_segRate)));
+  }
 }
 
 // ------------------------- 对外接口 -------------------------

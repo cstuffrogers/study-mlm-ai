@@ -2455,7 +2455,15 @@ class _WorkReaderScreenState extends State<WorkReaderScreen> {
   String _pageSpeechAt(int page) {
     final doc = _doc;
     if (doc == null || page < 0 || page >= doc.pages.length) return '';
-    return stripFootnoteMarkers(doc.pages[page].text).replaceAll(RegExp(r'\s+'), ' ').trim();
+    // 保留自然段边界：分页器用 `\n\n` 分隔段落，这里拆成段、段内空白折成空格、
+    // 再以单个 `\n` 连回。朗读切分（_splitForTts）才能在段落处断句，
+    // 而不是把整页压成一行、切点落在段落中间。
+    return stripFootnoteMarkers(doc.pages[page].text)
+        .split(RegExp(r'\n\s*\n'))
+        .map((p) => p.replaceAll(RegExp(r'\s+'), ' ').trim())
+        .where((p) => p.isNotEmpty)
+        .join('\n')
+        .trim();
   }
 
   // ─────────────────── 自动连续发声 ───────────────────

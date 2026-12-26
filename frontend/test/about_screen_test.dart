@@ -18,10 +18,6 @@ void main() {
     expect(AppMeta.githubUrl, 'https://github.com/cstuffrogers/study-mlm-ai');
     expect(AppMeta.isValidUrl(AppMeta.githubUrl), isTrue);
     expect(AppMeta.githubUrl, isNot(contains('example')));
-    // 下载页指向 GitHub Releases
-    expect(AppMeta.releasesUrl, startsWith(AppMeta.githubUrl));
-    expect(AppMeta.releasesUrl, contains('/releases'));
-    expect(AppMeta.isValidUrl(AppMeta.releasesUrl), isTrue);
     // D280：网盘通道换成蓝奏云分享页。地址必须能直接打开、提取码不能空，
     // 否则「打开网盘」是死按钮、用户到浏览器还得回头找密码。
     expect(AppMeta.isValidUrl(AppMeta.lanzouShareUrl), isTrue);

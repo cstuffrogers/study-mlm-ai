@@ -75,10 +75,13 @@ void main() {
     expect(quotesOf(a).join(), contains('阶级是一个历史的范畴'));
   });
 
-  test('主语前有「的」的段不算主题句：《主要矛盾》仍落《矛盾论》', () async {
+  test('主语前有「的」的段不算主题句：《主要矛盾》落真主题句', () async {
     final a = await ask('什么是主要矛盾');
-    expect(quotesOf(a).first, contains('主要的矛盾'));
-    expect(sourcesOf(a).first, contains('矛盾论'),
+    // D294：李达《唯物辩证法大纲》入库后，顶到第一的是它第三篇里专讲
+    // 「主要的矛盾和主要的矛盾方面」的真主题句（整句在阐释主要矛盾本身，
+    // 不是「帝国主义的主要矛盾」那种下属议题），出处随之换成新书。
+    expect(quotesOf(a).first, contains('主要矛盾'));
+    expect(sourcesOf(a).first, contains('唯物辩证法大纲'),
         reason: '「帝国主义的主要矛盾」是帝国主义的下属议题，不是主题句');
   });
 

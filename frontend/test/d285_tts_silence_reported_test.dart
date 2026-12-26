@@ -116,8 +116,8 @@ void main() {
       expect(sanitizeForSpeech('第一章@@CHAPTER@@正文。'), '第一章 正文。');
     });
 
-    test('换行 / 制表 / 全角空格 / NBSP 归一成一个半角空格', () {
-      expect(sanitizeForSpeech('甲\r\n\r\n乙\u3000\u3000丙\u00A0丁\t戊'), '甲 乙 丙 丁 戊');
+    test('换行归一成单个换行（自然段边界），制表 / 全角空格 / NBSP 归一成单个半角空格', () {
+      expect(sanitizeForSpeech('甲\r\n\r\n乙\u3000\u3000丙\u00A0丁\t戊'), '甲\n乙 丙 丁 戊');
     });
 
     test('正常中文一字不改（只洗不给引擎吃的字符）', () {

@@ -35,12 +35,14 @@ void main() {
     await OfflineContent.ensureChunks();
   });
 
-  test('带不带「的」都要能检到：《主要矛盾》→《矛盾论》', () async {
+  test('带不带「的」都要能检到：《主要矛盾》落真主题句', () async {
     final a = await ask('什么是主要矛盾');
     final q = quotesOf(a).toList();
     expect(q, isNotEmpty, reason: '「什么是主要矛盾」必须摘出原文');
-    expect(q.first, contains('主要的矛盾'), reason: '库里的写法是「主要的矛盾」');
-    expect(sourcesOf(a).first, contains('矛盾论'));
+    // D294：李达《唯物辩证法大纲》入库后，专节「主要的矛盾和主要的矛盾方面」
+    // 用不带「的」的写法，顶到第一的是它的真主题句；变体匹配依然成立。
+    expect(q.first, contains('主要矛盾'), reason: '用户写法与库里写法都要能对上');
+    expect(sourcesOf(a).first, contains('唯物辩证法大纲'));
   });
 
   test('词块回退要落到实词尾巴上：《反对本本主义》', () async {

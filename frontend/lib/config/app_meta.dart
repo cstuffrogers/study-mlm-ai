@@ -4,14 +4,14 @@
 // · appName / productName / tagline 取自 lib/main.dart:32、web/manifest.json、根 README.md:1。
 // · clientVersion 取自 pubspec.yaml，**改版本号时两处必须同步**（有测试盯着，见 version_sync_test.dart）；
 //   serverVersion 取自离线内容资源导出版本（沿用 0.1.0-mvp）。二者是两套编号体系，页面分别标注。
-// · githubUrl / releasesUrl / author：仓库已上线，地址**固定**在这里（2026-11-16 建库）。
+// · githubUrl / author：仓库已上线，地址**固定**在这里（2026-11-16 建库）。
 //   客户端不提供修改入口（D193/D194）：地址就是来源凭据，fork 者请改这里后重新构建。
 // · 仓库：https://github.com/cstuffrogers/study-mlm-ai （public，默认分支 main）
 class AppMeta {
   static const appName = '唯物 · 马哲精读';
   static const productName = '正统马哲深度学习系统';
   static const tagline = '三路线 · 逐章精读 · AI 测试';
-  static const clientVersion = '1.7.31+119';
+  static const clientVersion = '1.7.32+120';
   static const serverVersion = '0.1.0-mvp';
   static const packageName = 'marxism_reader';
 
@@ -23,10 +23,6 @@ class AppMeta {
 
   /// 项目 GitHub 仓库地址（权威值，已固定）。
   static const githubUrl = 'https://github.com/cstuffrogers/study-mlm-ai';
-
-  /// 最新版本下载页（GitHub Releases）。关于页「下载最新安卓版」按钮指向这里。
-  static const releasesUrl =
-      'https://github.com/cstuffrogers/study-mlm-ai/releases/latest';
 
   /// 国内下载通道：蓝奏云分享（文件夹「唯物马哲精读App」）+ 提取码。
   ///
@@ -48,7 +44,7 @@ class AppMeta {
 
   /// 技术栈与部署说明（来自 README.md，用于「关于」页如实描述系统构成）
   static const stack =
-      'Flutter 单机应用 · 内置 229 部原著正文库（正文与测试全在本机，不依赖后端）';
+      'Flutter 单机应用 · 内置 230 部原著正文库（正文与测试全在本机，不依赖后端）';
   static const localUrls = '全部数据随安装包内置；学习记录默认只存本机，可选自动云备份到自己填写的云存储';
 
   // ---- 合规与运营者信息（占位，发布前必须由运营者填真实值）----
@@ -65,15 +61,15 @@ class AppMeta {
   static const appFilingNo = '';
 
   /// 内容数据版权与来源说明版本号（改内容库时同步递增，便于追溯）。
-  static const contentNoticeVersion = '2026-12-02';
+  static const contentNoticeVersion = '2026-12-26';
 
   /// 内置原著正文部数（= `sources/texts/` 里**入库**的书目数，改内容库时同步）。
   ///
   /// 注意它比 `sources/texts/*.txt` 的文件数少 1：《关于费尔巴哈的提纲（1845年
-  /// 原稿）》是通行本的对照抄件，切成了附档、不单列一部（D192 核对：230 个 txt
-  /// / 229 部）。书目名和文件名不完全一致（书目用全名，文件名用简名），
+  /// 原稿）》是通行本的对照抄件，切成了附档、不单列一部（D192 核对：231 个 txt
+  /// / 230 部）。书目名和文件名不完全一致（书目用全名，文件名用简名），
   /// 对账时要先去掉书名号和标点再比。
-  static const contentWorkCount = 229;
+  static const contentWorkCount = 230;
 
   /// 著作权保护期届满日：毛泽东（1976-09-09 逝世，48 部）+ 周恩来（1976-01-08 逝世，27 部）。
   ///

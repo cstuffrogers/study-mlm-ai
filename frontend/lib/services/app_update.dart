@@ -1,11 +1,11 @@
-// 应用内更新：查 GitHub 最新 Release → 直接下载 APK → 调系统安装器装。
+// 应用内更新：查蓝奏云文件列表 → 浏览器下载 APK → 调系统安装器装。
 //
 // 为什么要自己做（而不是「打开网页手动下载」）：
 // 用户要求「自动提示有新版本 + 点一下自动下载安装」，开浏览器再手点下载装包
 // 对普通用户门槛太高（下到 Downloads 里还要自己去文件管理器点）。
 //
 // 口径（别越线，也别骗用户）：
-//  · 只查 GitHub Releases API —— 不引入任何第三方升级 SDK、不采集设备信息；
+//  · 更新只走蓝奏云 —— 不查 GitHub Releases、不引入任何第三方升级 SDK、不采集设备信息；
 //  · 只比 versionName（1.3.7），不比 versionCode —— 两者在发布时同步递增，
 //    但 versionName 是用户能看到的那个；
 //  · **不静默安装**：下载完交给系统安装器，用户确认才算数（安卓不允许 App 静默装包）；
@@ -18,7 +18,6 @@
 //  ② Android 8+ 需要 REQUEST_INSTALL_PACKAGES 权限 + 用户允许「安装未知应用」；
 //  ③ file_paths 里要声明 cache-path，因为 APK 下到缓存目录。
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -102,54 +101,6 @@ bool isNewerVersion(String remote, String local) {
   return false;
 }
 
-/// 发布地址（GitHub API），可被测试替换。
-const String kReleaseApiUrl =
-    'https://api.github.com/repos/cstuffrogers/study-mlm-ai/releases/latest';
-
-/// 拉最新 Release。失败（网络/限流/无 Release）返回 null —— 调用方按「无更新」处理。
-Future<ReleaseInfo?> fetchLatestRelease({http.Client? client}) async {
-  final c = client ?? http.Client();
-  try {
-    final resp = await c
-        .get(Uri.parse(kReleaseApiUrl), headers: {
-          'Accept': 'application/vnd.github+json',
-          'User-Agent': 'xxmz-${AppMeta.clientVersion}',
-        })
-        .timeout(const Duration(seconds: 8));
-    if (resp.statusCode != 200) {
-      debugPrint('检查更新失败：HTTP ${resp.statusCode}');
-      return null;
-    }
-    final map = jsonDecode(utf8.decode(resp.bodyBytes)) as Map<String, dynamic>;
-    final tag = '${map['tag_name'] ?? ''}';
-    if (tag.isEmpty) return null;
-    final assets = (map['assets'] as List?) ?? const [];
-    String? apkUrl;
-    var apkSize = 0;
-    for (final a in assets) {
-      final m = (a as Map).cast<String, dynamic>();
-      final name = '${m['name'] ?? ''}';
-      if (name.toLowerCase().endsWith('.apk')) {
-        apkUrl = '${m['browser_download_url'] ?? ''}';
-        apkSize = (m['size'] as num?)?.toInt() ?? 0;
-        break;
-      }
-    }
-    return ReleaseInfo(
-      version: tag.replaceFirst(RegExp('^[vV]'), ''),
-      tagName: tag,
-      apkUrl: apkUrl,
-      apkSize: apkSize,
-      notes: '${map['body'] ?? ''}',
-    );
-  } catch (e) {
-    debugPrint('检查更新异常：$e');
-    return null;
-  } finally {
-    if (client == null) c.close();
-  }
-}
-
 /// 当前已安装的版本名（`1.3.7`，不含 +build）。取不到就返回 null。
 Future<String?> currentVersionName() async {
   try {
@@ -192,7 +143,7 @@ Future<File?> downloadApk(
       }
     }
     await sink.close();
-    // 校验大小：GitHub CDN 偶尔半截断流，装坏包比不装更糟
+    // 校验大小：下载偶尔半截断流，装坏包比不装更糟
     if (info.apkSize > 0 && got != info.apkSize) {
       debugPrint('APK 大小不符：$got != ${info.apkSize}');
       await file.delete();
@@ -263,11 +214,13 @@ Future<bool> installApk(File apk) async {
   }
 }
 
-/// 打开 GitHub Releases 下载页（兜底路径）。
+/// 打开蓝奏云分享页（下载兜底路径）。
+///
+/// 更新下载只走蓝奏云：蓝奏最后一跳有阿里云 ESA 反爬，App 内不硬算，交给浏览器过验证。
 Future<bool> openDownloadPage() async {
   try {
     return await launchUrl(
-      Uri.parse(AppMeta.releasesUrl),
+      Uri.parse(AppMeta.lanzouShareUrl),
       mode: LaunchMode.externalApplication,
     );
   } catch (e) {
@@ -277,7 +230,7 @@ Future<bool> openDownloadPage() async {
 }
 
 /// 打开「这个版本」的下载页：优先用 [ReleaseInfo.downloadPageUrl]（蓝奏云文件页），
-/// 没有才回退到 GitHub Releases。
+/// 没有就打开蓝奏云分享页。
 Future<bool> openReleasePage(ReleaseInfo info) async {
   final page = info.downloadPageUrl;
   if (page == null || page.isEmpty) return openDownloadPage();
@@ -294,7 +247,7 @@ Future<bool> openReleasePage(ReleaseInfo info) async {
 
 /// 本机是否为 64 位安卓。
 ///
-/// 用来避开「蓝奏云只放得下 64 位包」带来的问题：32 位机拿不到能装的包时退回 GitHub。
+/// 用来避开「蓝奏云只放得下 64 位包」带来的问题：32 位机拿不到能装的包时不提示更新。
 /// 查不到就按 64 位算 —— 宁可多推一次（用户自己会看到装不上），也别把更新提示全关掉。
 Future<bool> deviceIs64Bit() async {
   if (kIsWeb || !Platform.isAndroid) return true;
@@ -309,22 +262,17 @@ Future<bool> deviceIs64Bit() async {
 
 /// 是否值得显示「有新版本」：只有安卓、且能取到当前版本、且远端更新时才返回 true。
 ///
-/// 查的顺序：**蓝奏云 → GitHub**。
-///  · 蓝奏云是国内直连，只要它给出了文件列表就以它为准（不再等 GitHub 十几秒超时）；
-///  · 蓝奏查不到（分享页改版 / 网络不通）时，才去查 GitHub Releases 的直链。
+/// **只查蓝奏云**：用户要求检查更新、下载更新都只走蓝奏云，不再查 GitHub。
+///  · 蓝奏云是国内直连，给出文件列表就以它为准；
+///  · 蓝奏查不到（分享页改版 / 网络不通）时按「无更新」处理，不查 GitHub、不打扰阅读。
 Future<ReleaseInfo?> checkUpdate({http.Client? client}) async {
   if (kIsWeb || !Platform.isAndroid) return null;
   final local = await currentVersionName();
   if (local == null) return null;
   // 本机是不是 64 位：蓝奏云那份只含 arm64 的包，32 位机装上会失败，
-  // 所以查不到「能用的包」时退回 GitHub 拿通用包（见 lanzou_update.dart）。
+  // 所以 32 位机只认通用包（见 lanzou_update.dart）；拿不到能装的包就按无更新处理。
   final is64 = await deviceIs64Bit();
   final lanzou = await fetchLanzouRelease(client: client, deviceIs64Bit: is64);
-  if (lanzou != null) {
-    return isNewerVersion(lanzou.version, local) ? lanzou : null;
-  }
-  final latest = await fetchLatestRelease(client: client);
-  if (latest == null) return null;
-  if (!isNewerVersion(latest.version, local)) return null;
-  return latest;
+  if (lanzou == null) return null;
+  return isNewerVersion(lanzou.version, local) ? lanzou : null;
 }

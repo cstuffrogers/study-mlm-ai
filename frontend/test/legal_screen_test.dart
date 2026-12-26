@@ -59,7 +59,7 @@ void main() {
     await t.pumpAndSettle();
 
     expect(AppMeta.copyrightPendingCount, 75);
-    expect(AppMeta.contentWorkCount, 229);
+    expect(AppMeta.contentWorkCount, 230);
     expect(textLike('2026 年 12 月 31 日'), findsWidgets);
     expect(textLike('75 部作品'), findsWidgets);
     // 不得把法律结论说成确定意见

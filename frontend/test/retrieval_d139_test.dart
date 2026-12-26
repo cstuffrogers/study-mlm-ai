@@ -41,15 +41,17 @@ void main() {
     await OfflineContent.ensureChunks();
   });
 
-  test('① 长整块先切：「如何理解矛盾的普遍性与特殊性」主语是矛盾，落《矛盾论》',
+  test('① 长整块先切：「如何理解矛盾的普遍性与特殊性」主语是矛盾，落真主题句',
       () async {
     final a = await ask('如何理解矛盾的普遍性与特殊性？');
     expect(sourcesOf(a), isNotEmpty, reason: '必须摘出原文');
-    expect(sourcesOf(a).first, contains('矛盾论'),
-        reason: '去噪顺序错了会切出「理解矛盾」，首条依据跑到 1844 年手稿');
+    // D294：李达《唯物辩证法大纲》入库后，它有专节「矛盾的普遍性和特殊性」，
+    // 顶到第一的是该专节的真主题句（《矛盾论》的原文句仍在其后），出处随之更新。
+    expect(sourcesOf(a).first, contains('唯物辩证法大纲'),
+        reason: '去噪顺序错了会切出「理解矛盾」，首条依据跑到错的工作');
     expect(a, isNot(contains('理解矛盾')), reason: '提问动词不是检索词');
     expect(a, isNot(contains('没有直接回答这个问题')),
-        reason: '命中了《矛盾论》还报「没有直接回答」就是假警报');
+        reason: '命中了真主题句还报「没有直接回答」就是假警报');
   });
 
   test('② 选中原文再问不报假警报：前 3 段 + 选区逐字重合都算命中', () async {

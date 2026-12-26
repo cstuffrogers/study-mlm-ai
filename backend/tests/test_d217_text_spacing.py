@@ -110,6 +110,6 @@ def test_chunk_structure_unchanged():
     标题行单独成片（目录锚点）使总数从 22330 增至 23445，属有意的结构变化，
     非清空格引入。
     """
-    assert len(CHUNKS) == 23445
+    assert len(CHUNKS) == 23962
     assert CHUNKS[0]["id"] == "CH-DZ-001"
     assert CHUNKS[-1]["id"].startswith("CH-")

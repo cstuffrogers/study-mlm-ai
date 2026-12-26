@@ -31,9 +31,13 @@ final RegExp _speechJunk = RegExp(
   r'\u2060-\u2064\u206A-\u206F\uFEFF\uFFFD]',
 );
 
-/// 需要归一成单个半角空格的空白（含全角空格与 NBSP）。
+/// 换行类空白（`\r\n` / `\r` / `\n` / 行分隔符，含连续多个）：归一成**单个** `\n`，
+/// 作为自然段边界保留，切分时能在段落处断句（见 tts_web.dart 的 `_splitForTts`）。
+final RegExp _speechNewline = RegExp(r'[\r\n\u2028\u2029]+');
+
+/// 需要归一成单个半角空格的空白（含全角空格与 NBSP；换行单独处理，见 [_speechNewline]）。
 final RegExp _speechSpace =
-    RegExp(r'[\t\n\r\u000B\u000C\u0085\u2028\u2029\u3000\u00A0]+');
+    RegExp(r'[\t\u000B\u000C\u0085\u3000\u00A0]+');
 
 /// 连续半角空格压成一个。
 final RegExp _speechGap = RegExp(r' {2,}');
@@ -47,6 +51,8 @@ final RegExp _speechGap = RegExp(r' {2,}');
 ///
 /// 所以朗读这一路只保留「引擎念得出来」的字符：汉字、拉丁/希腊/西里尔字母、
 /// 数字、常用标点；其余一律换成空格——宁可少念一个符号，也不要整段不出声。
+/// 类里显式放行 `\n`：它是自然段边界，由 [_speechNewline] 归一后保留给切分，
+/// 不能在这里被当「念不出来的字符」吞掉。
 final RegExp _speechUnspeakable = RegExp(
   r'[^\u0020-\u007E'
   r'\u00A1-\u024F'
@@ -55,17 +61,23 @@ final RegExp _speechUnspeakable = RegExp(
   r'\u2030\u2032-\u2037\u20AC'
   r'\u3001-\u303F'
   r'\u4E00-\u9FFF\u3400-\u4DBF'
-  r'\uFF01-\uFF65]',
+  r'\uFF01-\uFF65\n]',
 );
 
 /// 朗读前把文本洗成「引擎一定吃得下」的样子：无控制字符、无零宽、空白归一。
 ///
-/// 换行/制表/全角空格一律变单个半角空格：引擎按空格断句不会出错，
-/// sherpa 侧的分句器把换行当切句点，两种口径听起来一致。
+/// 换行保留为**自然段边界**（归一成单个 `\n`）：朗读切分先按段落断，段落之间
+/// 才念，切点不再落在段落中间；sherpa 侧的分句器与安卓系统的 `splitForTts`
+/// 本来就把 `\n` 当切句点，三端口径一致。制表/全角空格/NBSP 仍归一成单个
+/// 半角空格（段落内的空白不产生断句）。
 /// 洗空了返回空串 —— 调用方据此提示「这一段没有可朗读的文字」，而不是静默不响。
 String sanitizeForSpeech(String s) {
   if (s.isEmpty) return '';
   var out = s.replaceAll('@@CHAPTER@@', ' ');
+  // 换行最先归一：`\r\n` / `\r` / `\n` → 单个 `\n`，作为自然段边界保留。
+  // 必须放在 _speechJunk / _speechUnspeakable 之前——它们会把 `\r`、`\n`
+  // 当控制字符/念不出来的字符换成空格，段落边界就丢了。
+  out = out.replaceAll(_speechNewline, '\n');
   out = out.replaceAll(_speechJunk, ' ');
   // 罕用字符（emoji / 私用区 / 数学符号 / 非 BMP 汉字）：引擎会整段哑掉，换成空格。
   out = out.replaceAll(_speechUnspeakable, ' ');

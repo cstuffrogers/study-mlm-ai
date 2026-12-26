@@ -76,7 +76,9 @@ void main() {
     });
 
     test('预热缓存淘汰时也释放，不能只是从 map 里删掉', () {
-      final pre = slice(web, 'void ttsPrefetch(', 'List<String> _splitForTts(');
+      // 预热逻辑已抽到共享的 _warmUrl（ttsPrefetch 与页内下一段预热共用），
+      // 淘汰释放的断言跟着指向它。
+      final pre = slice(web, 'void _warmUrl(String url)', '/// 提前抓取');
       expect(pre, contains('_release(_warm.remove(key))'));
       expect(pre, contains('_warm.length > 3'), reason: '上限 3 条，多读几页不许积');
     });

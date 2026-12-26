@@ -1,4 +1,4 @@
-// D144 门禁：应用内自动更新（查 GitHub Release → 下载 APK → 唤起安装器）。
+// D144 门禁：应用内自动更新（查蓝奏云 → 浏览器下载 APK → 唤起安装器）。
 //
 // 为什么这些点必须各自钉住：
 //  · 版本比较写错 = 「永远说已是最新」或「天天说我更新了」，两者都是不可接受的缺陷；
@@ -9,7 +9,6 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:marxism_reader/config/app_meta.dart';
 import 'package:marxism_reader/services/app_update.dart';
 
 String readFile(String p) => File(p).readAsStringSync();
@@ -74,15 +73,6 @@ void main() {
         notes: '',
       );
       expect(emptyUrl.hasApk, isFalse);
-    });
-  });
-
-  group('查最新版本的接口地址', () {
-    test('走 GitHub Releases API，且仓库与 AppMeta 一致', () {
-      expect(kReleaseApiUrl,
-          'https://api.github.com/repos/cstuffrogers/study-mlm-ai/releases/latest');
-      // 仓库名必须和「关于」页展示的仓库同一份，不能出现两处各写各的
-      expect(AppMeta.githubUrl, contains('cstuffrogers/study-mlm-ai'));
     });
   });
 

@@ -187,7 +187,7 @@ def test_d100_book_registration_unique_and_files_exist():
         assert len(vals) == len(set(vals)), f"BOOKS.{key} 有重复"
     for b in BOOKS:
         assert (TEXTS / b["file"]).exists(), f"正文文件缺失: {b['file']}"
-    assert len(BOOKS) == len(_ALL_WORKS) == 229
+    assert len(BOOKS) == len(_ALL_WORKS) == 230
 
 
 # ============================================================================
@@ -361,7 +361,7 @@ def test_d101_trim_reproduces_current_texts():
         assert mod.apply_trim(f, full) == cur, f"{f} 裁剪结果不可复现（原文被改写？）"
     # 其余著作不属于本轮裁剪范围，且文件齐备
     from content.book_chunks import BOOKS as _BOOKS
-    assert len(_BOOKS) == 229
+    assert len(_BOOKS) == 230
     assert all((TEXTS / b["file"]).exists() for b in _BOOKS)
 
 
@@ -414,7 +414,7 @@ def test_d101_book_registration_and_chunk_ids_still_valid():
     chunks = all_book_chunks()
     ids = [c["id"] for c in chunks]
     assert len(ids) == len(set(ids))
-    assert len(BOOKS) == len(_ALL_WORKS) == 229
+    assert len(BOOKS) == len(_ALL_WORKS) == 230
     assert len(SECTIONS) == 33
 
 # 依赖 sources/texts/ 原著正文；无正文时由 conftest.py 自动跳过。

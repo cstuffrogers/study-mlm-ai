@@ -76,12 +76,12 @@ class _AboutScreenState extends State<AboutScreen> {
     openExternal(AppMeta.githubUrl);
   }
 
-  void _openReleases() => openExternal(AppMeta.releasesUrl);
+  void _openReleases() => openExternal(_panUrl);
 
   void _copyReleases(BuildContext context) {
-    Clipboard.setData(const ClipboardData(text: AppMeta.releasesUrl));
+    Clipboard.setData(ClipboardData(text: '$_panUrl\n提取码：$_panPwd'));
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('已复制下载页地址'), duration: Duration(seconds: 1)),
+      const SnackBar(content: Text('已复制下载地址与提取码'), duration: Duration(seconds: 1)),
     );
   }
 
@@ -350,7 +350,7 @@ class _AboutScreenState extends State<AboutScreen> {
                           padding: EdgeInsets.zero,
                         )
                       : null),
-              _row('最新版本下载', AppMeta.releasesUrl.replaceFirst('https://', ''),
+              _row('最新版本下载', _panUrl.replaceFirst('https://', ''),
                   trailing: IconButton(
                     tooltip: '复制下载页地址',
                     icon: Icon(Icons.copy_all_outlined, size: 18, color: AppColors.brand),
