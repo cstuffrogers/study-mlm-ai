@@ -151,3 +151,30 @@ def test_cache_bytes_counts_replacement_once():
     tts_service.cache_clear()
     assert tts_service.cache_bytes() == 0
     assert tts_service.cache_size() == 0
+
+
+# ── 停顿治理：句间长停顿标点在合成前软化 ────────────────────────────
+
+def test_soften_pause_punctuation_shrinks_inner_sentence_pauses():
+    tts_service.soften_pause_punctuation("第一句话。第二句话！第三句话？第三句话。")
+    out = tts_service.soften_pause_punctuation("第一句话。第二句话！第三句话？最后一句。")
+    assert out == "第一句话，第二句话，第三句话，最后一句。"
+    assert "。" not in out[:-1]
+    assert "！" not in out and "？" not in out
+    # 结尾标点（含收尾引号）保留，句子语调正常收束
+    assert tts_service.soften_pause_punctuation("他说：“你好。”然后走了。") == "他说：“你好，”然后走了。"
+    assert tts_service.soften_pause_punctuation("真的吗？") == "真的吗？"
+
+
+def test_soften_pause_punctuation_keeps_paragraph_break_shorter():
+    out = tts_service.soften_pause_punctuation("第一段。\n第二段。")
+    assert out == "第一段，；第二段。"
+    # 省略号本身停顿已短，不动
+    assert tts_service.soften_pause_punctuation("他想了想……然后说。") == "他想了想……然后说。"
+
+
+def test_cache_key_version_changes_when_pause_rules_change(monkeypatch):
+    a = tts_service._cache_key(tts_service.DEFAULT_VOICE, "+0%", "", "你好")
+    monkeypatch.setattr(tts_service, "_TEXT_VERSION", "pause-v3")
+    b = tts_service._cache_key(tts_service.DEFAULT_VOICE, "+0%", "", "你好")
+    assert a != b, "停顿规则升级后必须换缓存键，否则会播到旧的长停顿音频"

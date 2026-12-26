@@ -6,7 +6,8 @@
 //   · 播放交给安卓原生（通道 `xxmz/audio`：首选 AudioTrack 喂裸 PCM，
 //     MediaPlayer 兜底），播完回 `done`、播不出来回 `failed`，这样才能像系统 TTS
 //     一样在「念完」时接下一段（连续朗读靠它）。
-//   · 流水线：第 i 句在念的时候，后台已在合成 i+1，尽量减少句间空档。
+//   · 流水线：第 i 块在念的时候，后台已在合成下一块，尽量减少块间空档。
+//   · 停顿治理：首句之后相邻短句合并成块，且每块 wav 裁掉首尾静音。
 //
 // 性能红线：没有常驻 Timer/动画。唯一的定时器是每句一次的「兜底超时」
 // （防止某些机型 MediaPlayer 不回调 done 导致连续朗读永远卡住），
@@ -338,7 +339,7 @@ class SherpaEngine {
     void Function()? onDone,
     void Function(String message)? onError,
   }) {
-    final sentences = splitSentences(text);
+    final sentences = groupSentencesForTts(splitSentences(text));
     if (sentences.isEmpty) {
       onDone?.call();
       return;
@@ -391,7 +392,7 @@ class SherpaEngine {
       _finish(t, error: '语音合成线程没起来，去「语音包设置」里重新装一次本地语音包');
       return;
     }
-    // 只预取一句：内存里同时只有 1~2 个 wav，低端机不至于被 44.1k 音频撑爆。
+    // 只预取一块：内存里同时只有 1~2 个 wav，低端机不至于被 44.1k 音频撑爆。
     while (t.requested < t.sentences.length && t.requested <= t.next + 1) {
       final i = t.requested;
       final path = sherpaWavPath(t.wavDir, t.seq, i);
@@ -714,9 +715,10 @@ void _workerMain(SendPort out) {
           });
           return;
         }
+        final samples = trimSilenceEdges(audio.samples, audio.sampleRate);
         final ms = writeWavPcm16(
           File('${raw['path']}'),
-          audio.samples,
+          samples,
           audio.sampleRate,
         );
         out.send(<String, Object?>{

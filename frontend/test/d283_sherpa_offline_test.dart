@@ -115,6 +115,25 @@ void main() {
       expect(r[1], '然后走了。');
     });
 
+    test('首句单独一块，后续短句合并但有句数/字数上限', () {
+      final sentences = <String>[
+        '第一句。', '第二句。', '第三句。', '第四句。', '第五句。',
+        '第六句。', '第七句。',
+      ];
+      final chunks = groupSentencesForTts(sentences);
+      // 首句不合并：第一声仍尽快出来
+      expect(chunks.first, '第一句。');
+      // 后续每块最多 3 句
+      expect(chunks.sublist(1).every((c) => c.split('。').where((x) => x.isNotEmpty).length <= 3), isTrue);
+      expect(chunks.sublist(1), <String>['第二句。第三句。第四句。', '第五句。第六句。第七句。']);
+      // 句数没到上限但字数超 90 也要切块
+      final long = <String>['开头。', '${'长' * 50}。', '${'句' * 50}。'];
+      final byLen = groupSentencesForTts(long);
+      expect(byLen.first, '开头。');
+      expect(byLen.length, 3, reason: '两句相加超过 90 字必须分开');
+      expect(groupSentencesForTts(const <String>[]), isEmpty);
+    });
+
     test('时长估算随字数增长，且带下限', () {
       expect(estimateSpeechMs(0), 400);
       expect(estimateSpeechMs(10), greaterThanOrEqualTo(400));
@@ -182,6 +201,25 @@ void main() {
       expect(data.length, 5);
       expect(data[3], 32767);
       expect(data[4], -32767);
+    });
+
+    test('裁掉首尾静音但保留中间信号，整段静音原样返回', () {
+      const sr = 16000;
+      final samples = Float32List(sr); // 1 秒静音
+      for (var i = 0; i < 1600; i++) {
+        samples[4000 + i] = (i % 2 == 0) ? 0.5 : -0.5; // 中间 100ms 有声
+      }
+      final trimmed = trimSilenceEdges(samples, sr);
+      // 有声段 1600 + 左右各 20ms 余量（320 × 2）
+      expect(trimmed.length, 2240);
+      expect(trimmed.any((v) => v.abs() > 0.1), isTrue);
+      expect(trimmed.first.abs(), lessThan(0.01));
+      expect(trimmed.last.abs(), lessThan(0.01));
+
+      final silent = Float32List(1000);
+      expect(trimSilenceEdges(silent, sr).length, 1000,
+          reason: '整段静音别把它裁成 0 时长，交由上层判空报错');
+      expect(trimSilenceEdges(Float32List(0), sr).length, 0);
     });
 
     test('空样本也写出合法头（44 字节）', () {

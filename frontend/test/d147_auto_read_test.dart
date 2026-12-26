@@ -264,15 +264,19 @@ void main() {
           reason: '当前段出声时要预热下一段，段边界不能等合成');
     });
 
-    test('④ 切分先按自然段，不跨段合并（切点不再落在段落中间）', () {
+    test('④ 切分先按自然段，整段尽量合并进一次合成', () {
       final web = readFile('lib/services/tts_web.dart');
       final split = slice(web, 'List<String> _splitForTts(', 'void _playSegment() {');
       // 先按自然段（\n）切
       expect(split, contains("text.split('\\n')"),
           reason: '切分第一步是按自然段切，段落是天然停顿边界');
-      // 段落内不跨段合并：短段整段即一段，不拼进别的段落
+      // 普通段落整段不拆；相邻段落再合并进同一个朗读单元，减少每段一次请求的首尾静音
       expect(split, contains('if (p.length <= maxLen)'),
-          reason: '不超过上限的段落整段成段，不跨段拼');
+          reason: '不超过上限的段落整段不拆');
+      expect(split, contains("buf.write('\\n')"),
+          reason: '合并段落时保留 \\n 作为段落边界');
+      expect(split, contains('buf.length + 1 + u.length <= maxLen'),
+          reason: '合并后仍受 maxLen 限制，且段边界单独算 1 个字符');
       // 超长段落才按句末标点切
       expect(split, contains('超长段落：按句末标点切'),
           reason: '只有超长段落才落到句末标点切分');

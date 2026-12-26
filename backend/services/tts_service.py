@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import re
 import threading
 import time
 from collections import OrderedDict
@@ -52,6 +53,30 @@ _CACHE_MAX = 256          # 缓存条目上限
 _CACHE_MAX_BYTES = 48 * 1024 * 1024
 _SYNTH_TIMEOUT = 20.0     # 单次合成超时（秒）
 
+# 朗读停顿治理（实测 edge-tts：句末 。！？ 约 0.65s、逗号/分号约 0.28~0.30s）。
+# 只在合成前把**句间**长停顿降级为逗号级；保留结尾标点让收尾语调自然落下。
+# 缓存 key 里带版本号，部署新规则后不会误命中旧的长停顿音频。
+_TEXT_VERSION = "pause-v2"
+_TRAILING_HOLD = re.compile(r'[。！？!?]+(?:[”’」』）)》】"\']*\s*)$')
+
+
+def soften_pause_punctuation(text: str) -> str:
+    """把句间长停顿标点软化为逗号级短停顿，保留段落边界与结尾语调。
+
+    · 段落边界 `\n` → `；`（约 0.30s，比句号短一半以上，仍比普通逗号略长）；
+    · 句中/句间的 。！？!? → `，`（约 0.27s）；
+    · 省略号原样保留（实测停顿已约 0.29s）；
+    · 文本最后一个句末标点（含收尾引号/括号）原样保留，让句尾语调正常收束。
+    """
+    if not text:
+        return text
+    m = _TRAILING_HOLD.search(text)
+    keep = m.group(0) if m else ""
+    body = text[:m.start()] if m else text
+    body = re.sub(r"[。！？!?]", "，", body)
+    body = body.replace("\n", "；")
+    return (body + keep).strip()
+
 _cache: "OrderedDict[str, bytes]" = OrderedDict()
 _cache_lock = threading.Lock()
 _cache_bytes_total = 0
@@ -63,6 +88,8 @@ def available() -> bool:
 
 def _cache_key(voice: str, rate: str, pitch: str, text: str) -> str:
     h = hashlib.sha256()
+    h.update(_TEXT_VERSION.encode("utf-8"))
+    h.update(b"\x00")
     h.update(voice.encode("utf-8"))
     h.update(b"\x00")
     h.update(rate.encode("utf-8"))
@@ -99,6 +126,7 @@ def _cache_put(key: str, data: bytes) -> None:
 
 
 async def _synth_async(text: str, voice: str, rate: str, pitch: str) -> bytes:
+    text = soften_pause_punctuation(text)
     kwargs = {'rate': rate}
     # edge-tts 的 pitch 形如 '-3Hz' / '+10Hz'；空字符串表示不传（用微软默认）。
     if pitch:

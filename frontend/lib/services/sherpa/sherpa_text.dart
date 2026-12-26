@@ -1,9 +1,10 @@
-// 把一个自然段切成「一次合成一句」的短句（纯 Dart，可单测）。
+// 把文本切成短句（纯 Dart，可单测），再按小批合并成朗读块。
 //
 // 为什么要切：
 //   · 离线 VITS 在手机上大概比实时慢（见项目记忆里的 RTF 数据），整段一次合成
-//     用户要干等十几秒；切成 20~40 字一句，第一声 1~3 秒就能出来；
-//   · 相邻两句分别合成再排队播放，等于「边合成边播」，等待感最低。
+//     用户要干等十几秒；首句切成 20~40 字，第一声 1~3 秒就能出来；
+//   · 首句之后按「相邻 2~3 句/90 字」合并成一次合成，减少每句单独开播
+//     带来的播放器启动耗时与首尾静音叠加（用户实报顿挫太长）。
 // 切法：
 //   · 先按中文句末标点（。！？；…）与换行切；
 //   · 单句过长再按逗号/顿号/冒号切成小段（不进小数点、不进省略号中间）；
@@ -117,4 +118,44 @@ int estimateSpeechMs(int chars, {double speed = 1.0}) {
   final s = speed <= 0 ? 1.0 : speed;
   final perChar = 165 / s; // 中文约 165ms/字（正常语速）
   return math.max(400, (chars * perChar).round());
+}
+
+
+/// 首句之后一次合成的上限：句数与字数双封顶，兼顾「少开播几次」与「低端机内存」。
+const int kSherpaChunkMaxSentences = 3;
+const int kSherpaChunkMaxChars = 90;
+
+/// 把 [splitSentences] 的短句合并成朗读块：
+///   · 首句单独一块（先出声，首声延迟不退化）；
+///   · 之后相邻短句合并，最多 [maxSentences] 句且总长不超过 [maxChars]。
+/// 每块仍由一次 generate 产出（内部逐句合成后拼接），一个 wav 一次播放。
+List<String> groupSentencesForTts(
+  List<String> sentences, {
+  int maxSentences = kSherpaChunkMaxSentences,
+  int maxChars = kSherpaChunkMaxChars,
+}) {
+  if (sentences.isEmpty) return const <String>[];
+  final out = <String>[];
+  out.add(sentences.first);
+  final buf = StringBuffer();
+  var count = 0;
+
+  void flush() {
+    if (buf.isEmpty) return;
+    out.add(buf.toString());
+    buf.clear();
+    count = 0;
+  }
+
+  for (var i = 1; i < sentences.length; i++) {
+    final s = sentences[i];
+    if (buf.isNotEmpty &&
+        (count >= maxSentences || buf.length + s.length > maxChars)) {
+      flush();
+    }
+    buf.write(s);
+    count++;
+  }
+  flush();
+  return out;
 }

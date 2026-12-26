@@ -492,11 +492,13 @@ void _finishChain() {
 }
 
 /// 按句末标点切句，再把句子合并到 <= maxLen，保证语义边界不被切断。
-/// 把整页文本切成「一段一个朗读单元」：
+/// 把整页文本切成「一次合成/一次播放」的朗读单元：
 ///
-/// **先按自然段（`\n`）切**——段落是天然的朗读停顿边界，切点不再落在段落中间；
-/// 段落本身不超过 [maxLen] 时整段即一段，超长段落再按句末标点切并合并到 [maxLen]
-/// 以内（无标点的超长句按硬长度再切）。不跨段合并，保持段落边界干净。
+/// ① 先按自然段（`\n`）拆开，段落是天然的朗读停顿边界；
+/// ② 单个自然段不超过 [maxLen] 时整段不拆；超长段落才按句末标点切到 [maxLen] 内；
+/// ③ 再把相邻段落合并进同一个单元（用 `\n` 保留段边界），直到接近 [maxLen]。
+///    早先每段单独一次请求，段与段之间要串行等合成、还要各带一段首尾静音，
+///    用户听到的就是「每一段之间停顿太长」。合并后一页通常只需一次请求。
 List<String> _splitForTts(String text, {int maxLen = _segMaxLen}) {
   final paras = <String>[];
   for (final p in text.split('\n')) {
@@ -505,10 +507,11 @@ List<String> _splitForTts(String text, {int maxLen = _segMaxLen}) {
   }
   if (paras.isEmpty) return <String>[text];
 
-  final parts = <String>[];
+  // 每段先拆成不超过 maxLen 的片段；普通段落整段就是一个片段。
+  final units = <String>[];
   for (final p in paras) {
     if (p.length <= maxLen) {
-      parts.add(p);
+      units.add(p);
       continue;
     }
     // 超长段落：按句末标点切，再合并到 maxLen 以内。
@@ -530,24 +533,41 @@ List<String> _splitForTts(String text, {int maxLen = _segMaxLen}) {
     }
     if (cur.isNotEmpty) sentences.add(cur.toString());
 
-    final buf = StringBuffer();
+    final sbuf = StringBuffer();
     for (final s in sentences) {
-      if (buf.length + s.length > maxLen && buf.isNotEmpty) {
-        parts.add(buf.toString());
-        buf.clear();
+      if (sbuf.length + s.length > maxLen && sbuf.isNotEmpty) {
+        units.add(sbuf.toString());
+        sbuf.clear();
       }
       // 单句本身超长（无标点长段）时按硬长度再切
       if (s.length > maxLen) {
         for (var i = 0; i < s.length; i += maxLen) {
           final end = (i + maxLen < s.length) ? i + maxLen : s.length;
-          parts.add(s.substring(i, end));
+          units.add(s.substring(i, end));
         }
       } else {
-        buf.write(s);
+        sbuf.write(s);
       }
     }
-    if (buf.isNotEmpty) parts.add(buf.toString());
+    if (sbuf.isNotEmpty) units.add(sbuf.toString());
   }
+
+  // 合并相邻片段：段边界用单个换行保留（服务端会转成短停顿）。
+  final parts = <String>[];
+  final buf = StringBuffer();
+  for (final u in units) {
+    if (buf.isEmpty) {
+      buf.write(u);
+    } else if (buf.length + 1 + u.length <= maxLen) {
+      buf.write('\n');
+      buf.write(u);
+    } else {
+      parts.add(buf.toString());
+      buf.clear();
+      buf.write(u);
+    }
+  }
+  if (buf.isNotEmpty) parts.add(buf.toString());
   return parts;
 }
 
