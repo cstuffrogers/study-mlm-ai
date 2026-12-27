@@ -85,19 +85,25 @@ def test_source_location_still_short(chunks):
 
 
 def test_chapter_prefix_still_first(dzj):
-    """section_scopes 用章名前缀裁区间：插了节名之后章名必须仍在最前面。"""
+    """section_scopes 用章/节标题前缀裁区间：第五章各片都被某一章的范围接住。"""
     import re
+
+    from content.routes import get_section
+    from content.source_links import chapter_source
 
     for c in dzj:
         loc = c["source_location"]
         assert re.match(r"^第[一二三四五六七八九十]+章 ", loc), (c["id"], loc)
-    # 节名嵌在章名与段号之间，仍以登记的前缀（「第五章」）开头 → 范围能裁住
-    sec_a10 = [c for c in dzj if c["source_location"].startswith("第五章")]
-    assert len(sec_a10) == 142, len(sec_a10)
-    for c in sec_a10:
-        if c["id"] >= "CH-DZ-247":
-            assert any(
-                c["source_location"].startswith(s["chapters"][0])
-                for s in SECTION_SCOPES.values()
-                if s.get("chapters")
-            ), c["source_location"]
+    ch5 = [c for c in dzj if c["source_location"].startswith("第五章")]
+    assert len(ch5) == 142
+    covered: dict[str, str] = {}
+    for sid in ("sec_A_10", "sec_A_15"):
+        scope = chapter_source(get_section(sid), sid)["scope"]
+        ids = [c["id"] for c in ch5]
+        lo, hi = ids.index(scope["first_chunk_id"]), ids.index(scope["last_chunk_id"])
+        for cid in ids[lo:hi + 1]:
+            assert cid not in covered, f"{cid} 同时落进 {covered[cid]} 和 {sid}"
+            covered[cid] = sid
+    assert set(covered) == {c["id"] for c in ch5}
+    assert sum(1 for v in covered.values() if v == "sec_A_15") == 38
+    assert sum(1 for v in covered.values() if v == "sec_A_10") == 104

@@ -75,6 +75,7 @@ ALIASES: dict[str, tuple[str, ...]] = {
     "国家消亡": ("消亡的国家",),
     "两类矛盾": ("敌我矛盾和人民内部矛盾", "敌我之间和人民内部这两类矛盾"),
     "社会主义社会的基本矛盾": ("社会基本矛盾",),
+    "形式逻辑": ("形式论理学",),
 }
 
 # 「常见误解」三层数据（D264）。**只做 20 个高频概念**，其余概念不给这块内容——
@@ -990,6 +991,80 @@ _CONCEPTS: tuple[dict, ...] = (
         authority_score=1.0,
         source_chunk_id="CH-GJGM-291",
     ),
+    # D297：形式逻辑基础进入概念图谱。认识论补「概念—判断—推理—三段论」，
+    # 辩证法补形式论理学的三条思想定律及其与辩证法论理学的从属关系。
+    dict(
+        id="C-概念",
+        name="概念",
+        definition="把性质相同而表面不同的事物分门别类地概括起来、给每一类别一个名字的思想形式；包括范围最广的概念叫范畴。",
+        category="认识论",
+        camp="primary",
+        authority_score=1.0,
+        source_chunk_id="CH-DZ-271",
+    ),
+    dict(
+        id="C-判断",
+        name="判断",
+        definition="由概念与概念结合而成的思想形式，用来说明事物是什么或不是什么。",
+        category="认识论",
+        camp="primary",
+        authority_score=1.0,
+        source_chunk_id="CH-DZ-275",
+    ),
+    dict(
+        id="C-推理",
+        name="推理",
+        definition="由许多判断结合起来形成一连串思想活动、并由此得出新判断的思想形式。",
+        category="认识论",
+        camp="primary",
+        authority_score=1.0,
+        source_chunk_id="CH-DZ-276",
+    ),
+    dict(
+        id="C-三段论",
+        name="三段论",
+        definition="由大前提、小前提和结论三句话构成的推理最简单形式。",
+        category="认识论",
+        camp="primary",
+        authority_score=1.0,
+        source_chunk_id="CH-DZ-283",
+    ),
+    dict(
+        id="C-同一律",
+        name="同一律",
+        definition="形式论理学的思想定律之一，公式是甲是甲、甲等于甲，要求在同一条件下保持思想的同一。",
+        category="辩证法",
+        camp="primary",
+        authority_score=0.9,
+        source_chunk_id="CH-DZ-294",
+    ),
+    dict(
+        id="C-矛盾律",
+        name="矛盾律",
+        definition="形式论理学的思想定律之一，公式是甲不是非甲，要求思想不自相矛盾，但它把对立绝对化了。",
+        category="辩证法",
+        camp="primary",
+        authority_score=0.9,
+        source_chunk_id="CH-DZ-294",
+    ),
+    dict(
+        id="C-排中律",
+        name="排中律",
+        definition="形式论理学的思想定律之一，公式是甲是乙或者非乙，不能同时是乙又是非乙，不容许骑墙。",
+        category="辩证法",
+        camp="primary",
+        authority_score=0.9,
+        source_chunk_id="CH-DZ-294",
+    ),
+    dict(
+        id="C-形式逻辑",
+        name="形式逻辑",
+        definition="研究思维形式及其规律、把同一与对立绝对化的逻辑学说；《大众哲学》称形式论理学，只反映思想活动的一小部分规律，只能包括在辩证法论理学里应用。",
+        category="辩证法",
+        camp="primary",
+        authority_score=0.9,
+        source_chunk_id="CH-DZ-304",
+    ),
 )
 
 # (from, to, type, note, source)。source = 该关系在原著中被表述的分片 id。
@@ -1294,6 +1369,29 @@ _RELATIONS: tuple[tuple, ...] = (
     # CH-FLNZ-100「现代工业的进步促使资本和劳动之间的阶级对立更为发展、扩大和深化。」
     ("C-资本", "C-劳动", "opposes", "资本与劳动之间是阶级对立（剥削与被剥削）的关系",
      "CH-FLNZ-100"),
+    # —— D297 形式逻辑基础：概念、判断、推理、三段论与三条思想定律。
+    # CH-DZ-276「思想反映世界，就是用概念、判断和推理的方法」「我们的理性认识，有推理的能力」
+    ("C-概念", "C-认识", "form_of", "概念是认识的一种思想形式，思想反映世界用概念、判断和推理的方法",
+     "CH-DZ-276"),
+    # CH-DZ-275「概念与概念结合，就成为判断」
+    ("C-判断", "C-概念", "derives", "判断由概念与概念结合而成",
+     "CH-DZ-275"),
+    # CH-DZ-275「许多判断结合，就成为推理」
+    ("C-推理", "C-判断", "derives", "推理由许多判断结合起来形成一连串思想活动并得出新判断",
+     "CH-DZ-275"),
+    # CH-DZ-283「这是推理最简单形式，在论理学上叫做三段论法」
+    ("C-三段论", "C-推理", "form_of", "三段论是大前提、小前提、结论三句话构成的推理最简单形式",
+     "CH-DZ-283"),
+    # CH-DZ-294「这三条思想定律的名字，就叫做同一律、矛盾律和排中律」
+    ("C-同一律", "C-形式逻辑", "form_of", "同一律是形式论理学规定的三条思想定律之一",
+     "CH-DZ-294"),
+    ("C-矛盾律", "C-形式逻辑", "form_of", "矛盾律是形式论理学规定的三条思想定律之一",
+     "CH-DZ-294"),
+    ("C-排中律", "C-形式逻辑", "form_of", "排中律是形式论理学规定的三条思想定律之一",
+     "CH-DZ-294"),
+    # CH-DZ-304「形式论理学是低级的思想方法，只能把它包括在辩证法里应用，不能有单独地盘」
+    ("C-形式逻辑", "C-辩证法", "form_of", "形式论理学只能包括在辩证法里应用，不能有单独地盘",
+     "CH-DZ-304"),
 )
 
 

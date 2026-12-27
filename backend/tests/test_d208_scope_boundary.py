@@ -16,7 +16,7 @@
    （国家消亡的经济基础），只把第六章（批判机会主义）留在范围外；本章 source_note
    自称「侧重组织行动」，切掉考茨基论战正好对上。
 
-带章标题的四本著作（大众哲学 380 片 / 资本论第一卷节选 1221 片 /
+带章标题的四本著作（大众哲学 408 片 / 资本论第一卷节选 1332 片 /
 辩证唯物主义历史唯物主义 448 片 / 国家与革命 446 片）至此全都有结论。
 """
 from __future__ import annotations
@@ -111,7 +111,11 @@ def test_capital_volume_one_stays_whole():
     # 要覆盖全部引用，范围必须一直伸到第二十三章（锚点 CH-ZBL-908 在资本主义积累
     # 的一般规律）；按章取整后是 0–1085 共 1086 片占全书 89%，只能把末尾
     # 第二十四章原始积累（1086–1220）切出去——收益为零，还藏掉全卷最出名的一章。
-    last_ref_loc = chunks[refs[-1]]["source_location"]
+    # CH-ZBL-1300 起是补入的「第一卷第二版跋」，分片位置沿用了第二十四章标签，
+    # 它不属于正文的章结构，单独排除后再看正文最后一处引用。
+    postface_at = pos["CH-ZBL-1300"]
+    body_refs = [i for i in refs if i < postface_at]
+    last_ref_loc = chunks[body_refs[-1]]["source_location"]
     last_chapter = last_ref_loc.split(" ")[0]
     assert last_chapter == "第二十三章", last_ref_loc
     span = _chapter_first_last(ZBL, last_chapter)[1] + 1
@@ -150,22 +154,34 @@ def test_b02_scope_leaves_out_only_chapter_six():
 
 # ── 通用：范围的首尾必须真的是某章的首片/末片 ───────────────────────────
 @pytest.mark.parametrize("sid", sorted(SECTION_SCOPES))
-def test_scope_boundaries_snap_to_chapter_edges(sid):
-    """范围首片是该章第一段、末片是该章最后一段：切半章等于把正文藏起来。"""
+def test_scope_boundaries_snap_to_chapter_or_section_edges(sid):
+    """范围首片是该章/节第一段、末片是该章/节最后一段：切半段等于藏正文。
+
+    D297 起《大众哲学》第五章按节拆成 sec_A_15（十八～十九）与 sec_A_10
+    （二十～二十四），边界落在节的首尾；其余仍可落在一章的首尾。
+    """
     sec = get_section(sid)
     work = (sec.get("local_work") or "").strip()
     scope = chapter_source(sec, sid)["scope"]
-    ids = [c["id"] for c in _chunks(work)]
+    chunks = _chunks(work)
+    ids = [c["id"] for c in chunks]
     lo = ids.index(scope["first_chunk_id"])
     hi = ids.index(scope["last_chunk_id"])
     locs = _locs(work)
     head, tail = _CHAPTER.match(locs[lo]), _CHAPTER.match(locs[hi])
     assert head and tail, f"{sid} 范围首尾不在章标题开头的分片上"
-    assert lo == _chapter_first_last(work, head.group(1))[0], (
-        f"{sid} 范围起点不是 {head.group(1)} 的第一段：{locs[lo]}"
+
+    # 把去掉段号后的 source_location 当作「章/节块」：边界必须整块取，不许切半块。
+    def block(title: str) -> str:
+        return re.sub(r"\s*第\d+段$", "", title).strip()
+
+    blocks = [block(x) for x in locs]
+    lo_block, hi_block = blocks[lo], blocks[hi]
+    assert lo == blocks.index(lo_block), (
+        f"{sid} 范围起点不是 {lo_block} 的第一段：{locs[lo]}"
     )
-    assert hi == _chapter_first_last(work, tail.group(1))[1], (
-        f"{sid} 范围终点不是 {tail.group(1)} 的最后一段：{locs[hi]}"
+    assert hi == len(blocks) - 1 - blocks[::-1].index(hi_block), (
+        f"{sid} 范围终点不是 {hi_block} 的最后一段：{locs[hi]}"
     )
 
 

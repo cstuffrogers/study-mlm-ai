@@ -302,13 +302,13 @@ def main():
     print(f'共 {len(node_map)} 个知识点，涉及 {len(section_ids)} 个章节')
 
     # 处理四个题库文件
-    # route_A.json: sec_A_00, sec_A_01, sec_A_03, sec_A_04, sec_A_05, sec_A_06, sec_A_07, sec_A_08, sec_A_09, sec_A_11, sec_A_12, sec_A_13, sec_A_14
+    # route_A.json: sec_A_00, sec_A_01, sec_A_03, sec_A_04, sec_A_05, sec_A_06, sec_A_07, sec_A_08, sec_A_09, sec_A_10, sec_A_11, sec_A_12, sec_A_13, sec_A_14, sec_A_15
     # route_B.json: sec_B_00~sec_B_06, sec_B_08, sec_B_09, sec_B_10
     # route_C.json: sec_C_00~sec_C_07
     # outline_chapter.json: sec_A_02
 
     file_sections = {
-        'route_A.json': {'sec_A_00', 'sec_A_01', 'sec_A_10', 'sec_A_03', 'sec_A_04', 'sec_A_05',
+        'route_A.json': {'sec_A_00', 'sec_A_01', 'sec_A_10', 'sec_A_15', 'sec_A_03', 'sec_A_04', 'sec_A_05',
                          'sec_A_06', 'sec_A_07', 'sec_A_08', 'sec_A_09',
                          'sec_A_11', 'sec_A_12', 'sec_A_13', 'sec_A_14'},
         'route_B.json': {'sec_B_00', 'sec_B_01', 'sec_B_02', 'sec_B_03', 'sec_B_04',

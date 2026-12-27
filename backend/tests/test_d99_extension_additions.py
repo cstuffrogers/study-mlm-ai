@@ -4,7 +4,7 @@
 更新（D 盘镜像补录 22 部原文后）：D99 大部分条目已由 `content.mirror_upgrades`
 升级为「可阅读原文」——挂 local_work、caution 改为版本/节选声明；
 仍无正文的条目保持导读。两种状态都不得带外链、不得伪造正文。
-另守「不膨胀」：章节数不变（32 章），只向既有章节追加条目。
+另守「不膨胀」：章节数不变（34 章），只向既有章节追加条目。
 """
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ import pytest
 from content.reading_extensions import READING_EXTENSIONS, extensions_for, KIND_CLASSIC
 from content.routes import SECTIONS
 
-EXPECTED_SECTION_COUNT = 33
+EXPECTED_SECTION_COUNT = 34
 
 # A 组：sec_B_04「怎样做一个好的领导者」——精简后保留 3 条核心
 # （本章主文《怎样做一个好的领导者》不列入本表：它就是本章正文，列为延伸阅读是零增量的重复条目，

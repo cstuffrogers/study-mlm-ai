@@ -115,10 +115,10 @@ void main() {
     expect(clipped, isEmpty,
         reason: '这些概念的名字被省略号截了（应折两行而不是截断）：$clipped');
 
-    // 78 个点时挤不下的会退成「只有点、没有字」，但不能大面积消失。
+    // 89 个点时挤不下的会退成「只有点、没有字」，但不能大面积消失（约不超过 16%）。
     final hidden = _hiddenNames(tester);
-    expect(hidden.length, lessThanOrEqualTo(12),
-        reason: '全图里 ${hidden.length} 个概念没有标签（上限 12）：$hidden');
+    expect(hidden.length, lessThanOrEqualTo(14),
+        reason: '全图里 ${hidden.length} 个概念没有标签（上限 14）：$hidden');
     expect(rects.length + hidden.length, names.length,
         reason: '每个节点要么有标签、要么记进 labelHidden，不能两边都漏');
 
@@ -133,13 +133,13 @@ void main() {
     }
   });
 
-  testWidgets('认识论：13 个概念全部带标签，「思维的此岸性」看得见字',
+  testWidgets('认识论：17 个概念全部带标签，「思维的此岸性」看得见字',
       (tester) async {
     await pumpGraph(tester);
     await tapCategory(tester, '认识论');
 
     final names = _nodeNames(tester);
-    expect(names.length, 13, reason: '认识论应有 13 个概念，实际 ${names.length}');
+    expect(names.length, 17, reason: '认识论应有 17 个概念，实际 ${names.length}');
     expect(names.values, contains('思维的此岸性'));
 
     final hidden = _hiddenNames(tester);

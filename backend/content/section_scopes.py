@@ -1,13 +1,14 @@
 """章节 → 原著「原文范围」映射（同一部著作被拆成多章学时的切分口径）。
 
 背景（用户实报）：「可以全文放入，学习路径上不是分开两部分来学吗？每个部分对应的
-原文也要分开来。」——《大众哲学》整本入库（380 片），但路线上它是两章：
+原文也要分开来。」——《大众哲学》整本入库（408 片），但路线上它是两章：
 「建坐标系」（第一章 绪论）与「体系化」（唯物论·辩证法·认识论，即第二～四章）。
 原先两章的「查看原文」都从全书第一段开始，读的人要自己在 16.6 万字里找本章那部分。
 
 本模块只描述「范围」，不改任何正文：
-  · `chapters` 是**原书自带的小节/章标题前缀**（如「第一章」），解析时按分片
-    `source_location` 前缀匹配；
+  · `chapters` 是**原书自带的小节/章标题前缀**（如「第一章」，也可细到
+    「第五章 思想和范畴 十八」这样的节前缀），解析时按分片 `source_location`
+    前缀匹配；`include_chapter_heading` 为真时把该章章标题片一并算入范围；
   · 解析不出（标题前缀对不上、命中 0 片）就返回 None，调用方退回「整本」——
     宁可多给，不能让「查看原文」变成打不开的死链；
   · 没登记的章节一律整本（多数章节的 local_work 就是那一整份原典）。
@@ -49,12 +50,23 @@ SECTION_SCOPES: dict[str, dict] = {
         "partial": True,
         "why": "全书 448 片，本章只读下篇（第十～十六章）做历史唯物主义收口，导读已写明",
     },
-    # D266：第五章「思想和范畴」（134 片 / 5.2 万字，全书最长的一章）原先不在任何
-    # 章节任务里，本次新设 sec_A_10 收它，范围按原书章标题前缀取正章，不含别章。
+    # D266：第五章「思想和范畴」（142 片 / 5.2 万字，全书最长的一章）原先不在任何
+    # 章节任务里；D297 起把开头的十八、十九两节拆给 sec_A_15（讲概念、判断、推理
+    # 与形式论理学），sec_A_10 只保留第二十至二十四节讲各对范畴。两段按原书节标题
+    # 前缀解析；sec_A_15 另把第五章章标题片（CH-DZ-267）一并纳入，避免入口落在
+    # 节标题片上。
     "sec_A_10": {
         "work": "大众哲学",
-        "chapters": ["第五章"],
-        "label": "第五章 思想和范畴",
+        "chapters": ["第五章 思想和范畴 二十", "第五章 思想和范畴 二十一",
+                     "第五章 思想和范畴 二十二", "第五章 思想和范畴 二十三",
+                     "第五章 思想和范畴 二十四"],
+        "label": "第五章 思想和范畴 二十 ～ 二十四",
+    },
+    "sec_A_15": {
+        "work": "大众哲学",
+        "chapters": ["第五章 思想和范畴 十八", "第五章 思想和范畴 十九"],
+        "include_chapter_heading": True,
+        "label": "第五章 思想和范畴 十八 ～ 十九",
     },
     # D208：《国家与革命》446 片带六章标题，本章三处锚点（CH-GJGM-015/121/183）
     # 全在前三章，导读的「打碎与重建」又收到第五章（国家消亡的经济基础），
@@ -77,7 +89,7 @@ SECTION_SCOPES: dict[str, dict] = {
 #     （CH-GDGB-044/049/050/052/085），两章是「同一块原文的两种讲法」，不拆。
 #
 # D208：为什么 32 章里只有 4 本著作能登记范围（`.local/audit_d208_scope.txt` 实测）——
-#   带章标题的只有《大众哲学》380 片、《资本论（第一卷节选）》1221 片、
+#   带章标题的只有《大众哲学》408 片、《资本论（第一卷节选）》1221 片、
 #   《辩证唯物主义历史唯物主义》448 片、《国家与革命》446 片；其余 24 部著作的分片
 #   `source_location` 全是「第N段」，正文里没有可依据的章结构（《共产党宣言》是
 #   「一、资产者和无产者」体例，《德意志意识形态》是片段笔记体），按「章标题前缀」
@@ -211,7 +223,16 @@ def resolve_scope(section_id: str, work: str, index) -> dict | None:
     chapters = [c for c in (spec.get("chapters") or []) if c]
     if not chapters:
         return None
-    rows = [r for r in index if any((r[2] or "").startswith(c) for c in chapters)]
+    hit_i = [i for i, r in enumerate(index)
+             if any((r[2] or "").startswith(c) for c in chapters)]
+    if not hit_i:
+        return None
+    if spec.get("include_chapter_heading") and hit_i[0] > 0:
+        prev = index[hit_i[0] - 1]
+        head_token = chapters[0].split()[0]
+        if (prev[2] or "").startswith(head_token):
+            hit_i.insert(0, hit_i[0] - 1)
+    rows = [index[i] for i in hit_i]
     if not rows:
         return None
     return {

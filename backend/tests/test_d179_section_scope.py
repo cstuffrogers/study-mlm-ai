@@ -9,8 +9,9 @@ sec_A_01「体系化」= 第三章 + 第四章（173 片，锚点全在认识论
 
 本文件钉住四件事：
   ① 两章各自的范围正确、互不重叠、合起来正好是前四章；
-  ② D266 之后第五章「思想和范畴」（142 片 / 5.2 万字）归 sec_A_10，范围正好是第五章，
-     与前三章的范围互不重叠，三章合起来正好是全书五章 408 片（全文放入，不裁剪）；
+  ② D266 之后第五章「思想和范畴」（142 片 / 5.2 万字）归 sec_A_10；D297 又把
+     第五章按节拆开：sec_A_15 收十八～十九节（38 片），sec_A_10 收二十～二十四节
+     （104 片）。各段与前三章互不重叠，合起来正好是全书 408 片（全文放入，不裁剪）；
   ③ 没登记的章节不带范围（整本），且旧调用方式（不传 section_id）行为不变；
   ④ 解析不出（著作不符 / index 为空）时退回整本，绝不产生打不开的死链。
 """
@@ -74,23 +75,34 @@ def test_scopes_are_disjoint_and_cover_the_first_four_chapters():
     assert a["chunk_count"] == 93 and b["chunk_count"] == 173
 
 
-def test_chapter_five_is_covered_by_a10_and_stays_disjoint():
-    """D266：第五章「思想和范畴」归 sec_A_10，范围正好是第五章，不与前四章重叠。"""
-    scope = chapter_source(get_section("sec_A_10"), "sec_A_10")["scope"]
+def test_chapter_five_is_covered_by_a15_and_a10_and_stays_disjoint():
+    """D297：第五章按节拆给 sec_A_15（十八～十九）与 sec_A_10（二十～二十四）。"""
+    a15 = chapter_source(get_section("sec_A_15"), "sec_A_15")["scope"]
+    a10 = chapter_source(get_section("sec_A_10"), "sec_A_10")["scope"]
     ch5 = _in_scope(DZ, ["第五章"])
-    assert scope["chapters"] == ["第五章"]
-    assert scope["chunk_count"] == len(ch5) == 142
-    assert scope["first_chunk_id"] == ch5[0]["id"] == "CH-DZ-267"
-    assert scope["last_chunk_id"] == ch5[-1]["id"] == "CH-DZ-408"
-    ids5 = {c["id"] for c in ch5}
+    assert a15["chapters"] == ["第五章 思想和范畴 十八", "第五章 思想和范畴 十九"]
+    assert a15["chunk_count"] == 38
+    assert a15["first_chunk_id"] == ch5[0]["id"] == "CH-DZ-267"
+    assert a15["last_chunk_id"] == "CH-DZ-304"
+    assert a10["chapters"] == ["第五章 思想和范畴 二十", "第五章 思想和范畴 二十一",
+                               "第五章 思想和范畴 二十二", "第五章 思想和范畴 二十三",
+                               "第五章 思想和范畴 二十四"]
+    assert a10["chunk_count"] == 104
+    assert a10["first_chunk_id"] == "CH-DZ-305"
+    assert a10["last_chunk_id"] == ch5[-1]["id"] == "CH-DZ-408"
     span = [c["id"] for c in _chunks(DZ)]
+    ids15 = set(span[span.index(a15["first_chunk_id"]):span.index(a15["last_chunk_id"]) + 1])
+    ids10 = set(span[span.index(a10["first_chunk_id"]):span.index(a10["last_chunk_id"]) + 1])
+    assert not (ids15 & ids10), "第五章两段范围重叠"
+    ids5 = ids15 | ids10
+    assert len(ids15) == 38 and len(ids10) == 104 and len(ids5) == 142
     for sid in ("sec_A_00", "sec_A_01"):
         other = chapter_source(get_section(sid), sid)["scope"]
         lo = span.index(other["first_chunk_id"])
         hi = span.index(other["last_chunk_id"])
         assert not (ids5 & set(span[lo:hi + 1])), f"{sid} 的范围混进了第五章"
-    # 三章范围合起来正好是全书五章 380 片（全文放入，不裁剪）
-    covered = 142 + 93 + 173
+    # 各段合起来正好是全书五章 408 片（全文放入，不裁剪）
+    covered = 38 + 104 + 93 + 173
     assert covered == len(span) == 408
 
 

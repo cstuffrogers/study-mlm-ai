@@ -625,6 +625,13 @@ for _sid, _items in _D266.items():
     READING_EXTENSIONS.setdefault(_sid, []).extend(_items)
 del _sid, _items, _D266
 
+# D297：新增章节 sec_A_15（形式逻辑基础）的延伸阅读。
+from content.reading_extensions_d297 import D297_EXTENSIONS as _D297
+
+for _sid, _items in _D297.items():
+    READING_EXTENSIONS.setdefault(_sid, []).extend(_items)
+del _sid, _items, _D297
+
 # 镜像补录：D98/D99 写作时此处无正文，故一律导读；现已从 D 盘镜像照录 22 部入库，
 # 对其中确有原文的条目挂 local_work 并更新 caution（其余仍保持导读）。
 # D100 的条目自带 local_work，apply_upgrades 只处理匹配到且尚无 local_work 的条目。
