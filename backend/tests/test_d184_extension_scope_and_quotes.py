@@ -179,7 +179,7 @@ def test_scoped_entries_point_into_the_real_chapter(section_id, title_part,
 def test_scope_slice_matches_the_promised_range():
     """范围给的是首尾 id + 章标题：前端按 id 切出来的段数必须与 chunk_count 一致。"""
     for sid in ("sec_C_01", "sec_A_08", "sec_B_06", "sec_A_01", "sec_A_09",
-                "sec_C_06"):
+                "sec_C_06", "sec_A_15"):
         for e in extensions_payload(sid):
             scope = e.get("scope")
             if not scope:
@@ -201,6 +201,25 @@ def test_scope_slice_matches_the_promised_range():
             assert titled or untitled or loc.strip() == ""
             assert scope["chunk_count"] < len(ids), (
                 f"{work} 的范围等于整本，不该下发")
+
+
+def test_philosophy_notes_card_opens_two_short_excerpts_not_whole_book():
+    """D297 补：结集本《哲学笔记》300 段无章标题，但条目名点的是其中摘要，
+    不能把 13.6 万字的整本丢给读者；两条各取相关节选（8 + 11 段）。"""
+    items = [e for e in extensions_payload("sec_A_15")
+             if "哲学笔记" in (e.get("title") or "")]
+    assert len(items) == 2
+    got = sorted((e["scope"]["first_chunk_id"], e["scope"]["last_chunk_id"],
+                  e["scope"]["chunk_count"]) for e in items)
+    assert got == [
+        ("CH-ZXBJ-053", "CH-ZXBJ-063", 11),
+        ("CH-ZXBJ-097", "CH-ZXBJ-104", 8),
+    ]
+    for e in items:
+        assert e["local_work"] == "哲学笔记"
+        assert e["scope"]["chunk_count"] < e["local_work_chunks"]
+        assert e["scope"]["label"].strip()
+        assert "excerpt" not in e
 
 
 def test_ambiguous_chapter_title_falls_back_to_whole_book():

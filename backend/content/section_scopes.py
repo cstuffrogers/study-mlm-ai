@@ -82,6 +82,23 @@ SECTION_SCOPES: dict[str, dict] = {
     },
 }
 
+# 延伸阅读条目的节选（D297 补）：按 (section_id, 条目标题) 登记首尾分片 id。
+# 《哲学笔记》是结集，分片 source_location 只有「第 N 段」没有章标题；条目标题点名
+# 其中一篇时，标题解析不出范围，前端就会打开 300 段整本。这里只给延伸阅读入口用，
+# 不改 SECTION_SCOPES（章节范围仍由章标题解析），也不进条目数据本身。
+EXTENSION_EXCERPTS: dict[tuple[str, str], dict] = {
+    ("sec_A_15", "《哲学笔记》黑格尔《逻辑学》摘要（概念、判断、推理）"): {
+        "label": "概念、判断、推理（概念论·主观性）",
+        "first_chunk_id": "CH-ZXBJ-097",
+        "last_chunk_id": "CH-ZXBJ-104",
+    },
+    ("sec_A_15", "《哲学笔记》黑格尔《逻辑学》摘要（同一律、矛盾与充足理由律）"): {
+        "label": "同一、矛盾与根据（同一律、矛盾律、充足理由律）",
+        "first_chunk_id": "CH-ZXBJ-053",
+        "last_chunk_id": "CH-ZXBJ-063",
+    },
+}
+
 # 备注：其余「一部著作被多章共用」的情况不在此登记，理由各不同：
 #   · 《关于费尔巴哈的提纲》：sec_A_02 / sec_B_00 / sec_C_00 三章读的就该是同样那 11 条
 #     （引用区间 0–9 / 0–4 / 1–4 互相重叠），按章切会把它切成碎片；
@@ -194,6 +211,41 @@ def resolve_title_scope(title: str, work: str, index) -> dict | None:
         "first_chunk_id": rows[0][0],
         "last_chunk_id": rows[-1][0],
         "chunk_count": len(rows),
+        "work": work,
+    }
+
+
+def resolve_excerpt_scope(excerpt: dict | None, work: str, index) -> dict | None:
+    """条目手写的节选范围 → 真实分片区间。
+
+    《哲学笔记》这类结集的分片 `source_location` 只有「第 N 段」，没有可解析的
+    章标题；条目标题点名其中一篇（如《逻辑学》摘要）时，可在条目里用
+    `excerpt` 直接给首尾分片 id。范围必须落在本书内、不等于整本，否则返回
+    None，调用方继续退回标题解析或整本。
+    """
+    if not isinstance(excerpt, dict) or not index:
+        return None
+    if (excerpt.get("work") or "").strip() not in ("", work):
+        return None
+    first = (excerpt.get("first_chunk_id") or "").strip()
+    last = (excerpt.get("last_chunk_id") or "").strip()
+    if not first or not last:
+        return None
+    ids = [r[0] for r in index]
+    if first not in ids or last not in ids:
+        return None
+    a, b = ids.index(first), ids.index(last)
+    if b < a:
+        return None
+    count = b - a + 1
+    if count >= len(ids):
+        return None
+    return {
+        "label": (excerpt.get("label") or "").strip() or first,
+        "chapters": [],
+        "first_chunk_id": first,
+        "last_chunk_id": last,
+        "chunk_count": count,
         "work": work,
     }
 

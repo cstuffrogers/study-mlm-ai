@@ -20,7 +20,13 @@ from functools import lru_cache
 
 from services import content_provider
 
-from .section_scopes import resolve_scope, resolve_title_scope, title_chapters
+from .section_scopes import (
+    EXTENSION_EXCERPTS,
+    resolve_excerpt_scope,
+    resolve_scope,
+    resolve_title_scope,
+    title_chapters,
+)
 
 _PUNCT = re.compile(r"[^\u4e00-\u9fffA-Za-z0-9]+")
 
@@ -269,13 +275,18 @@ def extensions_payload(section_id: str) -> list[dict]:
     out: list[dict] = []
     for e in extensions_for(section_id) or []:
         item = dict(e)
+        title = (item.get("title") or "").strip()
         work = (item.get("local_work") or "").strip()
         n, chars = _work_size(work)
         item["local_work_chunks"] = n
         item["local_work_chars"] = chars
         item["has_local_text"] = bool(n)
         if n:
-            scope = _entry_scope((item.get("title") or "").strip(), work)
+            excerpt = EXTENSION_EXCERPTS.get((section_id, title))
+            scope = (resolve_excerpt_scope(excerpt, work, _work_index(work))
+                     if excerpt else None)
+            if scope is None:
+                scope = _entry_scope(title, work)
             if scope:
                 item["scope"] = scope
             else:

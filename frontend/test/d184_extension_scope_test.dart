@@ -108,6 +108,30 @@ void main() {
       expect(hit['local_work_chunks'], greaterThan(394));
     });
 
+    test('《哲学笔记》两张摘要卡只各取一段节选，不再打开整本 300 段', () {
+      final sec = jsonDecode(
+              File('assets/offline/sections/sec_A_15.json').readAsStringSync())
+          .cast<String, dynamic>();
+      final exts = (sec['extensions'] as List)
+          .map((e) => (e as Map).cast<String, dynamic>())
+          .where((e) => '${e['title']}'.contains('哲学笔记'))
+          .toList();
+      expect(exts.length, 2);
+      final got = exts.map((e) {
+        final s = (e['scope'] as Map).cast<String, dynamic>();
+        return '${s['first_chunk_id']}-${s['last_chunk_id']}:${s['chunk_count']}';
+      }).toList();
+      expect(got, <String>[
+        'CH-ZXBJ-097-CH-ZXBJ-104:8',
+        'CH-ZXBJ-053-CH-ZXBJ-063:11',
+      ]);
+      for (final e in exts) {
+        expect(e['local_work'], '哲学笔记');
+        expect((e['scope'] as Map)['chunk_count'] as int,
+            lessThan(e['local_work_chunks'] as int));
+      }
+    });
+
     test('裁不了的（节选本没有章标题）带定位提示，不是乾净整本', () {
       final sec = jsonDecode(
               File('assets/offline/sections/sec_A_00.json').readAsStringSync())

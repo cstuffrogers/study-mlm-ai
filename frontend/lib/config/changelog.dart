@@ -50,6 +50,15 @@ class ChangelogEntry {
 /// 更新说明正文。**最新版本在最前面。**
 const List<ChangelogEntry> kChangelog = [
   ChangelogEntry(
+    version: '1.8.5',
+    date: '2026-12-28',
+    groups: [
+      ChangelogGroup('修复', [
+        '修复《哲学笔记》延伸阅读一打开就进入整本 300 段、13.6 万字的问题：现在拆成两张节选卡，一张只取概念、判断、推理的部分，一张只取同一律、矛盾律和充足理由律的部分，点开直接到对应节选。',
+      ]),
+    ],
+  ),
+  ChangelogEntry(
     version: '1.8.4',
     date: '2026-12-27',
     groups: [
