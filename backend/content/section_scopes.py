@@ -97,6 +97,80 @@ EXTENSION_EXCERPTS: dict[tuple[str, str], dict] = {
         "first_chunk_id": "CH-ZXBJ-053",
         "last_chunk_id": "CH-ZXBJ-063",
     },
+    # D300：其余体量过大的延伸阅读，按条目导读写明的读法收敛到首尾分片区间。
+    # 这些著作的分片 source_location 没有可解析的章标题（或同名章标题冲突、
+    # 或区间跨过不相邻的篇目），只能由条目显式给 id 区间；正文一字不改。
+    ("sec_A_08", "《资本论》第一卷「第二版跋」（1873）"): {
+        "label": "《资本论》第一卷第二版跋（含卷末注释）",
+        "first_chunk_id": "CH-ZBL-1300",
+        "last_chunk_id": "CH-ZBL-1332",
+    },
+    ("sec_A_08", "《1857-1858 年经济学手稿》（《大纲》）节选"): {
+        "label": "导言·政治经济学的方法 ～ 货币章·三大形态与个人全面发展",
+        "first_chunk_id": "CH-DG-048",
+        "last_chunk_id": "CH-DG-243",
+    },
+    ("sec_B_08", "《怎么办？》第一章、第二章（批评自由与自觉性）"): {
+        "label": "第一章 教条主义和“批评自由” ～ 第二章 群众的自发性和社会民主党的自觉性",
+        "first_chunk_id": "CH-ZMB-001",
+        "last_chunk_id": "CH-ZMB-114",
+    },
+    ("sec_B_08", "《中国职工运动简史》第七章「京汉路大罢工——“二七”惨杀」（1930）"): {
+        "label": "第七章 京汉路大罢工——“二七”惨杀（含原著附录章程）",
+        "first_chunk_id": "CH-ZGYD-045",
+        "last_chunk_id": "CH-ZGYD-119",
+    },
+    ("sec_A_00", "《路德维希·费尔巴哈和德国古典哲学的终结》第二章（哲学的基本问题）（1886）"): {
+        "label": "第二章 哲学的基本问题",
+        "first_chunk_id": "CH-FEBH-025",
+        "last_chunk_id": "CH-FEBH-048",
+    },
+    ("sec_C_01", "《读苏联〈政治经济学教科书〉的谈话》（节选·关于社会主义商品生产与价值规律部分）"): {
+        "label": "第十九节 两种所有制与商品生产 ～ 第四十五节 价值规律与计划工作",
+        "first_chunk_id": "CH-DJKS-075",
+        "last_chunk_id": "CH-DJKS-200",
+    },
+    ("sec_A_13", "《辩证唯物主义 历史唯物主义》"): {
+        "label": "第一篇 第四章 对立统一规律",
+        "first_chunk_id": "CH-DZJX-082",
+        "last_chunk_id": "CH-DZJX-124",
+    },
+    ("sec_A_10", "《哲学笔记》"): {
+        "label": "黑格尔《逻辑学》摘要：存在论 ～ 本质论（范畴、同一律、可能性与必然性）",
+        "first_chunk_id": "CH-ZXBJ-005",
+        "last_chunk_id": "CH-ZXBJ-080",
+    },
+    ("sec_A_04", "《唯物主义和经验批判主义》"): {
+        "label": "第二章 经验批判主义的认识论和辩证唯物主义的认识论（二）",
+        "first_chunk_id": "CH-WP-205",
+        "last_chunk_id": "CH-WP-332",
+    },
+    ("sec_B_00", "《唯物主义和经验批判主义》"): {
+        "label": "第二章 实践标准与认识的客观性（节选）",
+        "first_chunk_id": "CH-WP-322",
+        "last_chunk_id": "CH-WP-332",
+    },
+    # D301：第 1 批大体量延伸阅读收敛（只收敛经典原著；第二国际/历史文献不扩读）。
+    ("sec_A_08", "《资本论》第二卷"): {
+        "label": "第一篇 资本形态变化及其循环 ～ 第二篇 资本周转",
+        "first_chunk_id": "CH-ZBL2-090",
+        "last_chunk_id": "CH-ZBL2-587",
+    },
+    ("sec_A_08", "《资本论》第三卷"): {
+        "label": "第一篇 剩余价值转化为利润和剩余价值率转化为利润率",
+        "first_chunk_id": "CH-ZBL3-063",
+        "last_chunk_id": "CH-ZBL3-241",
+    },
+    ("sec_A_08", "《剩余价值理论》（《资本论》第四卷 节选）"): {
+        "label": "第四章 关于生产劳动和非生产劳动的理论（含章末注释）",
+        "first_chunk_id": "CH-SYZ-181",
+        "last_chunk_id": "CH-SYZ-778",
+    },
+    ("sec_A_14", "《论一元论历史观的发展》"): {
+        "label": "第五章 现代唯物主义",
+        "first_chunk_id": "CH-YYL-151",
+        "last_chunk_id": "CH-YYL-497",
+    },
 }
 
 # 备注：其余「一部著作被多章共用」的情况不在此登记，理由各不同：

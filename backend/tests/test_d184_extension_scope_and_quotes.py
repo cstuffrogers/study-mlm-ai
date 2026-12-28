@@ -170,6 +170,29 @@ def _scope_of(section_id: str, title_part: str) -> dict | None:
          27, "CH-DZJX-169", "CH-DZJX-195"),
         ("sec_A_15", "第八章 认识和实践、第九章 真理",
          62, "CH-DZJX-196", "CH-DZJX-257"),
+        # D300：无章标题/同名章标题/大整本条目改走显式分片区间（EXTENSION_EXCERPTS）。
+        ("sec_A_08", "第二版跋", 33, "CH-ZBL-1300", "CH-ZBL-1332"),
+        ("sec_A_08", "1857-1858", 196, "CH-DG-048", "CH-DG-243"),
+        ("sec_B_08", "怎么办", 114, "CH-ZMB-001", "CH-ZMB-114"),
+        ("sec_B_08", "中国职工运动简史", 75, "CH-ZGYD-045", "CH-ZGYD-119"),
+        ("sec_A_00", "费尔巴哈", 24, "CH-FEBH-025", "CH-FEBH-048"),
+        ("sec_C_01", "读苏联", 126, "CH-DJKS-075", "CH-DJKS-200"),
+        ("sec_A_13", "辩证唯物主义 历史唯物主义",
+         43, "CH-DZJX-082", "CH-DZJX-124"),
+        ("sec_A_10", "《哲学笔记》", 76, "CH-ZXBJ-005", "CH-ZXBJ-080"),
+        ("sec_A_04", "唯物主义和经验批判主义",
+         128, "CH-WP-205", "CH-WP-332"),
+        ("sec_B_00", "唯物主义和经验批判主义",
+         11, "CH-WP-322", "CH-WP-332"),
+        # D301：第 1 批大体量延伸阅读按 how_to_use 收敛到对应篇/章。
+        ("sec_A_08", "资本论》第二卷",
+         498, "CH-ZBL2-090", "CH-ZBL2-587"),
+        ("sec_A_08", "资本论》第三卷",
+         179, "CH-ZBL3-063", "CH-ZBL3-241"),
+        ("sec_A_08", "剩余价值理论",
+         598, "CH-SYZ-181", "CH-SYZ-778"),
+        ("sec_A_14", "论一元论历史观的发展",
+         347, "CH-YYL-151", "CH-YYL-497"),
     ],
 )
 def test_scoped_entries_point_into_the_real_chapter(section_id, title_part,
@@ -185,7 +208,8 @@ def test_scoped_entries_point_into_the_real_chapter(section_id, title_part,
 def test_scope_slice_matches_the_promised_range():
     """范围给的是首尾 id + 章标题：前端按 id 切出来的段数必须与 chunk_count 一致。"""
     for sid in ("sec_C_01", "sec_A_08", "sec_B_06", "sec_A_01", "sec_A_09",
-                "sec_C_06", "sec_A_10", "sec_A_15"):
+                "sec_C_06", "sec_A_10", "sec_A_15", "sec_A_00", "sec_A_04",
+                "sec_A_13", "sec_B_00", "sec_B_08", "sec_A_14"):
         for e in extensions_payload(sid):
             scope = e.get("scope")
             if not scope:
@@ -204,7 +228,9 @@ def test_scope_slice_matches_the_promised_range():
             titled = any(loc.startswith(p) for p in scope["chapters"])
             # 序言/导言段没有章标题，source_location 只是「第 N 段」
             untitled = re.fullmatch(r"第\d+段", loc.strip()) is not None
-            assert titled or untitled or loc.strip() == ""
+            # 显式分片区间（EXTENSION_EXCERPTS）不按章标题取，chapters 为空
+            explicit_excerpt = not scope["chapters"]
+            assert titled or untitled or explicit_excerpt or loc.strip() == ""
             assert scope["chunk_count"] < len(ids), (
                 f"{work} 的范围等于整本，不该下发")
 
@@ -228,13 +254,20 @@ def test_philosophy_notes_card_opens_two_short_excerpts_not_whole_book():
         assert "excerpt" not in e
 
 
-def test_ambiguous_chapter_title_falls_back_to_whole_book():
-    """《中国职工运动简史》里「第七章」出现两次（正文 + 附录章程），不猜。"""
+def test_ambiguous_chapter_title_uses_explicit_excerpt():
+    """《中国职工运动简史》里「第七章」出现两次（正文 + 附录章程），解析标题时
+    不猜（见上一测试）；该条目改由 EXTENSION_EXCERPTS 显式给分片区间。"""
     items = extensions_payload("sec_B_08")
     hit = [e for e in items if "中国职工运动简史" in (e.get("title") or "")]
     assert hit, "sec_B_08 应有《中国职工运动简史》条目"
-    for e in hit:
-        assert e.get("scope") is None
+    assert resolve_title_scope(
+        hit[0]["title"], hit[0]["local_work"], _work_index(hit[0]["local_work"])
+    ) is None
+    scope = hit[0].get("scope")
+    assert scope is not None
+    assert scope["first_chunk_id"] == "CH-ZGYD-045"
+    assert scope["last_chunk_id"] == "CH-ZGYD-119"
+    assert scope["chunk_count"] == 75
 
 
 def test_books_without_chapter_titles_stay_whole():
@@ -270,9 +303,9 @@ def test_entries_naming_a_chapter_always_get_a_hint():
                 assert e.get("locate_hint"), (
                     f"{sid} 《{e['title'][:24]}》点了章节却没有定位提示")
                 locates.append((sid, e["title"], e["locate_hint"]))
-    assert scopes >= 6, f"能解析出范围的条目不该变少（现在 {scopes}）"
+    assert scopes >= 20, f"能解析出范围的条目不该变少（现在 {scopes}）"
     assert len(locates) <= 10, f"退化成提示的条目太多了：{len(locates)}"
-    hints = {sid: h for sid, _, h in locates}
-    assert hints.get("sec_B_08", "").startswith("第七章") or any(
-        h.startswith("第七章") for sid, _, h in locates if sid == "sec_B_08")
-    assert any(h == "第二章" for sid, _, h in locates if sid == "sec_A_00")
+    # D300：中职史/费尔巴哈等标题点了章号的条目已改为显式分片范围，不再退化提示；
+    # 其余确实没有章结构的条目仍必须给出可搜的章号。
+    assert any(h == "第二章" for sid, _, h in locates if sid == "sec_A_08")
+    assert any(h == "第一章" for sid, _, h in locates if sid == "sec_A_14")

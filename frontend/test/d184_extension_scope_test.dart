@@ -163,7 +163,9 @@ void main() {
       expect(s10['chapters'], <String>['第七章']);
     });
 
-    test('裁不了的（节选本没有章标题）带定位提示，不是乾净整本', () {
+    test('没有章标题可解析的节选本，后台用显式分片区间给出范围', () {
+      // D300：费尔巴哈论分片 source_location 全是「第 N 段」，标题写第二章
+      // 解析不出章边界；改由 EXTENSION_EXCERPTS 显式给 CH-FEBH-025..048。
       final sec = jsonDecode(
               File('assets/offline/sections/sec_A_00.json').readAsStringSync())
           .cast<String, dynamic>();
@@ -171,8 +173,57 @@ void main() {
           .map((e) => (e as Map).cast<String, dynamic>());
       final hit = exts.firstWhere(
           (e) => '${e['title']}'.contains('费尔巴哈和德国古典哲学的终结'));
-      expect(hit['scope'], isNull);
-      expect('${hit['locate_hint']}', contains('第二章'));
+      final scope = (hit['scope'] as Map).cast<String, dynamic>();
+      expect(scope['chunk_count'], 24);
+      expect(scope['first_chunk_id'], 'CH-FEBH-025');
+      expect(scope['last_chunk_id'], 'CH-FEBH-048');
+      expect('${scope['label']}', contains('第二章'));
+      expect(hit['locate_hint'], isNull);
+    });
+
+    test('第 1 批大体量条目按篇/章取区间，李达节选本标明实际收录范围', () {
+      final sec8 = jsonDecode(
+              File('assets/offline/sections/sec_A_08.json').readAsStringSync())
+          .cast<String, dynamic>();
+      final exts8 = (sec8['extensions'] as List)
+          .map((e) => (e as Map).cast<String, dynamic>())
+          .toList();
+      final cap2 = exts8.firstWhere((e) => '${e['title']}'.contains('资本论》第二卷'));
+      final s2 = (cap2['scope'] as Map).cast<String, dynamic>();
+      expect(s2['chunk_count'], 498);
+      expect(s2['first_chunk_id'], 'CH-ZBL2-090');
+      expect(s2['last_chunk_id'], 'CH-ZBL2-587');
+      final cap3 = exts8.firstWhere((e) => '${e['title']}'.contains('资本论》第三卷'));
+      final s3 = (cap3['scope'] as Map).cast<String, dynamic>();
+      expect(s3['chunk_count'], 179);
+      expect(s3['first_chunk_id'], 'CH-ZBL3-063');
+      expect(s3['last_chunk_id'], 'CH-ZBL3-241');
+      final sv = exts8.firstWhere((e) => '${e['title']}'.contains('剩余价值理论'));
+      final svScope = (sv['scope'] as Map).cast<String, dynamic>();
+      expect(svScope['chunk_count'], 598);
+      expect(svScope['first_chunk_id'], 'CH-SYZ-181');
+      expect(svScope['last_chunk_id'], 'CH-SYZ-778');
+
+      final sec14 = jsonDecode(
+              File('assets/offline/sections/sec_A_14.json').readAsStringSync())
+          .cast<String, dynamic>();
+      final yyl = (sec14['extensions'] as List)
+          .map((e) => (e as Map).cast<String, dynamic>())
+          .firstWhere((e) => '${e['title']}'.contains('论一元论历史观的发展'));
+      final yylScope = (yyl['scope'] as Map).cast<String, dynamic>();
+      expect(yylScope['chunk_count'], 347);
+      expect(yylScope['first_chunk_id'], 'CH-YYL-151');
+      expect(yylScope['last_chunk_id'], 'CH-YYL-497');
+
+      final sec13 = jsonDecode(
+              File('assets/offline/sections/sec_A_13.json').readAsStringSync())
+          .cast<String, dynamic>();
+      final lida = (sec13['extensions'] as List)
+          .map((e) => (e as Map).cast<String, dynamic>())
+          .firstWhere((e) => '${e['title']}'.contains('唯物辩证法大纲'));
+      expect(lida['title'], '《唯物辩证法大纲》（节选）');
+      expect('${lida['caution']}', contains('仅收第四篇'));
+      expect(lida['scope'], isNull);
     });
   });
 
