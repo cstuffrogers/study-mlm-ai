@@ -51,3 +51,22 @@ def test_anti_duhring_philosophy_both_note_excluded_parts():
         assert "未收" in caution and "第二编政治经济学" in caution and "第三编社会主义" in caution, (
             sid, caution
         )
+
+
+def test_visible_extension_copy_has_no_internal_paths():
+    """读者可见文案不得出现内部路径（如 sources/...、备份目录）。"""
+    from content.routes import SECTIONS
+    from content.source_links import extensions_payload
+
+    for sec in SECTIONS:
+        for e in extensions_payload(sec["id"]):
+            fields = [e.get("title"), e.get("author"), e.get("intro"),
+                      e.get("how_to_use"), e.get("caution")]
+            fields += list(e.get("points") or [])
+            scope = e.get("scope")
+            if scope:
+                fields.append(scope.get("label"))
+            hay = "\n".join(str(x) for x in fields if x)
+            assert "sources/" not in hay and "_backup" not in hay, (
+                f"{sec['id']} 《{e.get('title')}》含内部路径"
+            )
