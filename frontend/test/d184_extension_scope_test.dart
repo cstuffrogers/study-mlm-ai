@@ -132,6 +132,37 @@ void main() {
       }
     });
 
+    test('艾思奇教科书按相关章取范围：sec_A_15 只取第八、九章，sec_A_10 只取第七章', () {
+      final sec15 = jsonDecode(
+              File('assets/offline/sections/sec_A_15.json').readAsStringSync())
+          .cast<String, dynamic>();
+      final e15 = (sec15['extensions'] as List)
+          .map((e) => (e as Map).cast<String, dynamic>())
+          .firstWhere((e) => '${e['title']}'.contains('辩证唯物主义历史唯物主义'));
+      expect(e15['local_work'], '辩证唯物主义历史唯物主义（艾思奇）');
+      expect(e15['local_work_chunks'], greaterThan(62));
+      final s15 = (e15['scope'] as Map).cast<String, dynamic>();
+      expect(s15['chunk_count'], 62);
+      expect(s15['first_chunk_id'], 'CH-DZJX-196');
+      expect(s15['last_chunk_id'], 'CH-DZJX-257');
+      expect(s15['chapters'], <String>['第八章', '第九章']);
+      expect('${s15['label']}', contains('第八章'));
+
+      final sec10 = jsonDecode(
+              File('assets/offline/sections/sec_A_10.json').readAsStringSync())
+          .cast<String, dynamic>();
+      final e10 = (sec10['extensions'] as List)
+          .map((e) => (e as Map).cast<String, dynamic>())
+          .firstWhere((e) => '${e['title']}'.contains('辩证唯物主义历史唯物主义'));
+      expect(e10['local_work'], '辩证唯物主义历史唯物主义（艾思奇）');
+      expect(e10['local_work_chunks'], greaterThan(27));
+      final s10 = (e10['scope'] as Map).cast<String, dynamic>();
+      expect(s10['chunk_count'], 27);
+      expect(s10['first_chunk_id'], 'CH-DZJX-169');
+      expect(s10['last_chunk_id'], 'CH-DZJX-195');
+      expect(s10['chapters'], <String>['第七章']);
+    });
+
     test('裁不了的（节选本没有章标题）带定位提示，不是乾净整本', () {
       final sec = jsonDecode(
               File('assets/offline/sections/sec_A_00.json').readAsStringSync())

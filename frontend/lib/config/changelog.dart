@@ -50,6 +50,15 @@ class ChangelogEntry {
 /// 更新说明正文。**最新版本在最前面。**
 const List<ChangelogEntry> kChangelog = [
   ChangelogEntry(
+    version: '1.8.6',
+    date: '2026-12-28',
+    groups: [
+      ChangelogGroup('修复', [
+        '修复《辩证唯物主义历史唯物主义》延伸阅读点开就进入整本 468 段的问题：「思维的逻辑」一章的卡片现在只读第八章「认识和实践」和第九章「真理」，「唯物辩证法的基本范畴」一章的卡片只读第七章，点开直接到对应章节。',
+      ]),
+    ],
+  ),
+  ChangelogEntry(
     version: '1.8.5',
     date: '2026-12-28',
     groups: [

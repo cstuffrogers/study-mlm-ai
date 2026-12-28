@@ -164,6 +164,12 @@ def _scope_of(section_id: str, title_part: str) -> dict | None:
          394, "CH-ZBL-475", "CH-ZBL-868"),
         ("sec_A_01", "唯物主义和经验批判主义》第二章",
          143, "CH-WP-205", "CH-WP-347"),
+        # D299：艾思奇教科书在 sec_A_10 / sec_A_15 的延伸阅读按相关章取范围
+        # （第十一至十三章那类写法），不再让读者点进 468 片整本。
+        ("sec_A_10", "第七章 唯物辩证法的基本范畴",
+         27, "CH-DZJX-169", "CH-DZJX-195"),
+        ("sec_A_15", "第八章 认识和实践、第九章 真理",
+         62, "CH-DZJX-196", "CH-DZJX-257"),
     ],
 )
 def test_scoped_entries_point_into_the_real_chapter(section_id, title_part,
@@ -179,7 +185,7 @@ def test_scoped_entries_point_into_the_real_chapter(section_id, title_part,
 def test_scope_slice_matches_the_promised_range():
     """范围给的是首尾 id + 章标题：前端按 id 切出来的段数必须与 chunk_count 一致。"""
     for sid in ("sec_C_01", "sec_A_08", "sec_B_06", "sec_A_01", "sec_A_09",
-                "sec_C_06", "sec_A_15"):
+                "sec_C_06", "sec_A_10", "sec_A_15"):
         for e in extensions_payload(sid):
             scope = e.get("scope")
             if not scope:
