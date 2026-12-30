@@ -21,7 +21,8 @@ class LocalReport {
 
   static const Map<String, String> levelLabels = {
     'unseen': '未学',
-    'introduced': '初识',
+    'beginner': '初学',
+    'familiar': '熟悉',
     'proficient': '熟练',
     'mastered': '掌握',
   };
@@ -117,9 +118,10 @@ class LocalReport {
     final rec = LocalInsight.nextRecommendation(routeId);
 
     // 只统计**本机收录且有记录**的分解，与学情页的展示顺序一致。
+    // D315：等级键必须跟 LocalMastery.kLevels / LocalInsight.overview 的分布键
+    // 一致；旧代码写成 introduced，导致初学/熟悉两档在周报里永远显示 0。
     final distText = [
-      for (final lv in ['unseen', 'introduced', 'proficient', 'mastered'])
-        '${levelLabels[lv] ?? lv} ${dist[lv] ?? 0}',
+      for (final lv in kLevels) '${levelLabels[lv] ?? lv} ${dist[lv] ?? 0}',
     ].join(' · ');
 
     return {

@@ -4,12 +4,14 @@ import 'package:flutter/material.dart';
 import '../widgets/rich_bold.dart';
 import '../offline/local_concepts.dart';
 import '../offline/local_db.dart';
+import '../offline/local_dialogue_insight.dart';
 import '../offline/local_quiz.dart';
 import '../services/analytics_service_api.dart';
 import '../services/api_client.dart';
 import '../services/motivation_service_api.dart';
 import '../services/review_service_api.dart';
 import '../services/sync_controller.dart';
+import '../widgets/dialogue_insight_card.dart';
 import '../widgets/motivation_banner.dart';
 import '../widgets/anim.dart';
 import 'chapter_test.dart';
@@ -190,12 +192,20 @@ class _AnalyticsDashboardScreenState extends State<AnalyticsDashboardScreen> {
     final errs = (d['error_breakdown'] as Map?)?.cast<String, dynamic>() ?? {};
     final ability = (d['ability_radar'] as Map?)?.cast<String, dynamic>() ?? {};
     final weakest = (d['weakest_dim'] as Map?)?.cast<String, dynamic>() ?? {};
+    final insights = LocalDialogueInsight.byNode(widget.routeId);
 
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
         if (_motivation != null) AnimatedEntrance(child: MotivationBanner(state: _motivation!)),
         AnimatedEntrance(child: _healthCard(health, d)),
+        if (insights.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          AnimatedEntrance(
+            delayMs: 40,
+            child: DialogueInsightCard(insights: insights),
+          ),
+        ],
         const SizedBox(height: 12),
         AnimatedEntrance(
           delayMs: 60,

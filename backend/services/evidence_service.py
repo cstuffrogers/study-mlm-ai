@@ -40,6 +40,10 @@ REPEAT_WINDOW_DAYS = 7
 # 对话证据单独作用时的证据强度上限（不许单靠对话跨到 familiar 以上）
 DIALOGUE_ONLY_MAX_LEVEL = 2
 
+# D315：对话分量本身封顶 0.5，与单机 LocalEvidence/D309 归并上限和云端分析一致；
+# 否则纯对话即使 level 被压回 familiar，score 仍可能 >0.8 并绕过门控。
+DIALOGUE_BASIS_CAP = 0.5
+
 _LEVELS = ["unseen", "beginner", "familiar", "proficient", "mastered"]
 
 
@@ -204,7 +208,9 @@ def _evidence_to_basis(events: list[dict]) -> dict:
     if dialogue:
         num = sum(_w(e) * _val(e) for e in dialogue)
         den = sum(_w(e) for e in dialogue)
-        basis["dialogue"] = round(num / den, 4) if den else 0.0
+        basis["dialogue"] = (
+            round(min(DIALOGUE_BASIS_CAP, num / den), 4) if den else 0.0
+        )
 
     feyn = [e for e in events if e["source"] == "feynman"]
     if feyn:
