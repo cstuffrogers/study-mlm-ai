@@ -201,8 +201,27 @@ class LocalStoreKeys {
   /// 有了副本，读不到主存储时能从副本自愈，不用用户重填。
   static const String llmConfigShadow = 'off_llm_config_shadow';
 
+  /// 匿名云端身份与访问令牌（JSON 字符串，见 services/cloud/cloud_identity.dart）。
+  ///
+  /// 为什么单独成键、不放进 settings 也不进备份：
+  ///   · 身份是本机凭证，跟着备份同步到另一台设备会导致两台设备共用一个
+  ///     云端账号（数据归属、配额、按账号删除云端数据都会串）；
+  ///   · 本地学习与本地学情分析永远不需要它，没开启云端功能就一直是空；
+  ///   · 清空本机数据时随 extras 一起删掉，重置学习进度则保留。
+  static const String cloudIdentity = 'off_cloud_identity';
+
+  /// 云端对话分析设置（云端地址 + 用户同意开关；JSON 字符串）。
+  ///
+  /// 与匿名身份一样不进学习备份：它只控制「是否启用云端能力」，
+  /// 换设备时由用户自己决定是否重新开启，不把授权状态跟着备份搬走。
+  static const String cloudAnalysis = 'off_cloud_analysis';
+
   /// 全部「独立小键」（LocalDb 启动时会一次性读进内存）
-  static const List<String> extras = [llmConfigShadow];
+  static const List<String> extras = [
+    llmConfigShadow,
+    cloudIdentity,
+    cloudAnalysis,
+  ];
 
   // —— 其它 ——
   /// 学习记录同步队列

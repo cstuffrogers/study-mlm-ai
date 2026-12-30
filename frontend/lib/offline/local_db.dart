@@ -117,7 +117,8 @@ class LocalDb {
   static List<dynamic> writingSubmissions = [];
 
   /// 独立小键（不属于七份文档）的运行时副本，`ensure()` 时一次读进内存。
-  /// 用途：存那些「不能跟大文档一起丢」的小东西（目前只有大模型配置的冗余副本）。
+  /// 用途：存那些「不能跟大文档一起丢」的小东西（大模型配置的冗余副本、
+  /// 匿名云端身份；见 LocalStoreKeys.extras）。
   static final Map<String, String> _extras = <String, String>{};
 
   /// 读一个独立小键（未设置时为 null）。同步、不碰磁盘。

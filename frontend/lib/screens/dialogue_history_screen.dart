@@ -30,7 +30,16 @@ import '../widgets/speak_button.dart';
 import '../theme/app_theme.dart';
 
 class DialogueHistoryScreen extends StatefulWidget {
-  const DialogueHistoryScreen({super.key});
+  const DialogueHistoryScreen({
+    super.key,
+    this.initialDialogueId,
+    this.initialMessageSeq,
+  });
+
+  /// D312：从学情档案「从对话看你的理解」点进来时，直接打开对应会话；
+  /// [initialMessageSeq] 指向用户说过那句话的消息下标，用来高亮原话。
+  final String? initialDialogueId;
+  final int? initialMessageSeq;
 
   @override
   State<DialogueHistoryScreen> createState() => _DialogueHistoryScreenState();
@@ -44,6 +53,8 @@ class _DialogueHistoryScreenState extends State<DialogueHistoryScreen> {
   /// 窄屏下「已进到哪一段会话」；宽屏忽略它，用 _selectedId。
   String? _openId;
   String? _selectedId;
+  /// 需要高亮的用户消息下标（来自 D312 的「点回原话」）。
+  int? _focusSeq;
 
   /// 当前绑到哪一段会话的聊天服务：同一段会话复用同一个实例，
   /// 切到别的会话时把旧的释放掉（它带在途计时器）。
@@ -149,6 +160,31 @@ class _DialogueHistoryScreenState extends State<DialogueHistoryScreen> {
       if (_openId != null && !docs.any((d) => '${d['id']}' == _openId)) {
         _openId = null;
       }
+      // D312：带目标会话进来时直接定位；窄屏同时打开消息页，宽屏选中右栏。
+      final want = widget.initialDialogueId;
+      if (want != null && want.isNotEmpty) {
+        Map<String, dynamic>? target;
+        for (final d in docs) {
+          if ('${d['id']}' == want) {
+            target = d;
+            break;
+          }
+        }
+        if (target != null) {
+          _selectedId = want;
+          _openId = want;
+          final total = ((target['messages'] as List?) ?? const []).length;
+          // ChatService.connect() 只读回最近 40 条：消息多于 40 时换算下标。
+          final shown = total > 40 ? 40 : total;
+          final offset = total - shown;
+          final seq = widget.initialMessageSeq;
+          if (seq != null && seq >= offset && seq - offset < shown) {
+            _focusSeq = seq - offset;
+          } else {
+            _focusSeq = null;
+          }
+        }
+      }
     });
   }
 
@@ -226,7 +262,10 @@ class _DialogueHistoryScreenState extends State<DialogueHistoryScreen> {
                 : IconButton(
                     icon: const Icon(Icons.arrow_back),
                     tooltip: '返回列表',
-                    onPressed: () => setState(() => _openId = null),
+                    onPressed: () => setState(() {
+                      _openId = null;
+                      _focusSeq = null;
+                    }),
                   ),
             actions: doc == null ? [_refreshBtn()] : null,
           ),
@@ -342,6 +381,7 @@ class _DialogueHistoryScreenState extends State<DialogueHistoryScreen> {
             onPressed: () => _delete(id),
           ),
           onTap: () => setState(() {
+            _focusSeq = null;
             if (wide) {
               _selectedId = id;
             } else {
@@ -383,6 +423,8 @@ class _DialogueHistoryScreenState extends State<DialogueHistoryScreen> {
               'mode': t.mode,
               'source_chunks': t.sourceChunks,
               'engine': t.engine,
+              'concepts': t.concepts,
+              'nodes': t.nodes,
             })
         .toList();
     final err = chat.lastError;
@@ -406,7 +448,8 @@ class _DialogueHistoryScreenState extends State<DialogueHistoryScreen> {
                   itemCount: msgs.length,
                   itemBuilder: (ctx, index) => AnimatedEntrance(
                     delayMs: (index % 8) * 30,
-                    child: _bubble(msgs[index], index),
+                    child: _bubble(msgs[index], index,
+                        focused: _focusSeq == index),
                   ),
                 ),
         ),
@@ -493,7 +536,7 @@ class _DialogueHistoryScreenState extends State<DialogueHistoryScreen> {
     );
   }
 
-  Widget _bubble(Map<String, dynamic> m, int index) {
+  Widget _bubble(Map<String, dynamic> m, int index, {bool focused = false}) {
     final role = '${m['role'] ?? ''}';
     final isUser = role == 'user';
     final blocked = role == 'blocked';
@@ -506,6 +549,7 @@ class _DialogueHistoryScreenState extends State<DialogueHistoryScreen> {
     return Align(
       alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(
+        key: ValueKey('dialogue-bubble-$index'),
         // 不做固定 width，窄屏不再横向溢出
         constraints: const BoxConstraints(maxWidth: 560),
         margin: const EdgeInsets.only(bottom: 12),
@@ -513,11 +557,28 @@ class _DialogueHistoryScreenState extends State<DialogueHistoryScreen> {
         decoration: BoxDecoration(
           color: isUser ? AppColors.brand : AppColors.card,
           borderRadius: BorderRadius.circular(14),
-          border: isUser
-              ? null
-              : Border.all(color: blocked ? AppColors.danger.withValues(alpha: 0.5) : AppColors.line),
+          border: focused
+              ? Border.all(
+                  color: isUser ? AppColors.gold : AppColors.brand, width: 2)
+              : isUser
+                  ? null
+                  : Border.all(color: blocked ? AppColors.danger.withValues(alpha: 0.5) : AppColors.line),
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          if (focused)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Text(
+                '你在这说过这句话',
+                style: TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w700,
+                  color: isUser
+                      ? Colors.white.withValues(alpha: 0.9)
+                      : AppColors.brand,
+                ),
+              ),
+            ),
           if (!isUser)
             Padding(
               padding: const EdgeInsets.only(bottom: 6),
@@ -558,12 +619,52 @@ class _DialogueHistoryScreenState extends State<DialogueHistoryScreen> {
             text: content,
             baseColor: isUser ? Colors.white : AppColors.ink700,
           ),
+          if (isUser) _tagsRow(m, index),
           if (!isUser && related.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 8),
               child: RelatedOriginalButton(chunkIds: related),
             ),
         ]),
+      ),
+    );
+  }
+
+  /// D306：用户消息命中的概念/知识点，只展示读者可见的名称（不显示 id）。
+  /// 老会话没有这份标签就不显示，不回溯猜测；Wrap 避免窄屏横向溢出。
+  Widget _tagsRow(Map<String, dynamic> m, int index) {
+    final names = <String>[];
+    for (final key in const ['concepts', 'nodes']) {
+      final raw = m[key];
+      if (raw is! List) continue;
+      for (final e in raw) {
+        final name = e is Map ? '${e['name'] ?? ''}'.trim() : '${e ?? ''}'.trim();
+        if (name.isNotEmpty && !names.contains(name)) names.add(name);
+      }
+    }
+    if (names.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      key: ValueKey('dialogue-tags-$index'),
+      padding: const EdgeInsets.only(top: 8),
+      child: Wrap(
+        spacing: 5,
+        runSpacing: 4,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Text('涉及',
+              style: TextStyle(fontSize: 10, color: Colors.white.withValues(alpha: 0.8))),
+          for (final n in names.take(6))
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.18),
+                borderRadius: BorderRadius.circular(4),
+              ),
+              child: Text(n,
+                  style: const TextStyle(
+                      fontSize: 10, fontWeight: FontWeight.w600, color: Colors.white)),
+            ),
+        ],
       ),
     );
   }

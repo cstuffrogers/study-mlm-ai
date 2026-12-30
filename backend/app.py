@@ -23,6 +23,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from core.config import AUTO_CREATE_TABLES, CORS_ORIGINS, CORS_ALLOW_CREDENTIALS
 from core.db import init_db
 from api.tts_routes import router as tts_router
+from api.device_routes import router as device_router
+from api.analyze_routes import router as analyze_router
 from api.legacy import mount_legacy_routers
 from websocket.server import router as ws_router
 
@@ -43,10 +45,13 @@ def create_app() -> FastAPI:
     )
 
     # 路由挂载
-    # 默认只挂 TTS：前端已全本地化（api_client 走 LocalRouter），仅 /api/tts/speak
-    # 仍由后端合成。学习域 12 个路由 + WebSocket 移入 api/legacy，设
+    # 默认只挂 TTS + 匿名设备身份：前端已全本地化（api_client 走 LocalRouter），
+    # 仅 /api/tts/speak 仍由后端合成；/api/device/* 是可选云端分析的最小身份层。
+    # 学习域 12 个路由 + WebSocket 移入 api/legacy，设
     # LEGACY_ROUTERS=1 时才挂载（开发/测试用；测试由 conftest.py 自动启用）。
     app.include_router(tts_router, prefix="/api/tts", tags=["tts"])
+    app.include_router(device_router, prefix="/api/device", tags=["device"])
+    app.include_router(analyze_router, prefix="/api/analyze", tags=["analyze"])
     if os.getenv("LEGACY_ROUTERS", "0").strip() == "1":
         mount_legacy_routers(app)
         app.include_router(ws_router, tags=["websocket"])

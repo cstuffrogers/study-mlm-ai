@@ -119,6 +119,13 @@ def security_warnings() -> list[str]:
             "数据库/Neo4j 使用默认弱口令：仅适合本机回环使用，"
             "docker-compose 已把端口绑定到 127.0.0.1，请勿改成 0.0.0.0")
     warns.append(
-        "本服务所有 /api/* 路由均**不做身份校验**，user_id 由调用方自报："
+        "本服务多数 /api/* 路由（学习域、TTS 等）仍**不做身份校验**，user_id 由调用方自报；"
+        "/api/analyze/* 需要匿名设备 Bearer 令牌，且只在请求内计算、不保存原始对话；"
+        "/api/device/* 只提供匿名设备令牌，不是强账号认证："
         "只可部署在本机回环地址，不要直接暴露到公网")
+    if not os.getenv("CLOUD_IDENTITY_SECRET", "").strip():
+        warns.append(
+            "CLOUD_IDENTITY_SECRET 未设置：云端设备令牌每次重启都会换签名密钥，"
+            "旧令牌失效并要求客户端重新注册（同一设备仍保留同一 user_id）；"
+            "部署到公网前请配置固定密钥")
     return warns

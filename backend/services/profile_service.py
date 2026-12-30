@@ -24,12 +24,13 @@ async def build_profile(user_id: str, route_id: str) -> dict:
     m_map = await ms.get_mastery_map(user_id, route_id)
     kg = get_kg()
 
-    # 能力雷达
+    # 能力雷达（D309 对齐单机口径）：只统计已评估节点。
+    # 未评估记 0.0 会把「还没学」误报成「能力为 0」，且与单机 LocalInsight 不一致。
     radar = {d: [] for d in _DIMS}
     for n in KNOWLEDGE_NODES:
         dim = n["ability_dim"]
-        if dim in radar:
-            radar[dim].append(m_map.get(n["id"], {}).get("score", 0.0))
+        if dim in radar and n["id"] in m_map:
+            radar[dim].append(m_map[n["id"]].get("score", 0.0))
     ability_radar = {d: round(sum(v) / len(v), 4) if v else 0.0 for d, v in radar.items()}
 
     # 薄弱点排序

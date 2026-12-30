@@ -66,6 +66,7 @@ def _dump_gz(path: Path, obj) -> int:
 def build_meta() -> dict:
     from content.routes import ROUTES, SECTIONS, STAGE_LABELS, get_section
     from content.knowledge_graph import KNOWLEDGE_NODES, PREREQUISITES
+    from content.chapter_content import _with_definition
     from services import content_provider as cp
 
     prereq: dict[str, list[str]] = {}
@@ -76,8 +77,10 @@ def build_meta() -> dict:
 
     nodes = []
     for n in KNOWLEDGE_NODES:
+        # D309：与章节导读同源补齐定义（`sec_A_02` 的 12 个提纲节点原先为空串）。
+        filled = _with_definition(n)
         nodes.append({
-            **n,
+            **filled,
             "prerequisites": prereq.get(n["id"], []),
             "dependents": dependents.get(n["id"], []),
         })
@@ -324,6 +327,8 @@ def build_knowledge() -> int:
     from content.theses_questions import SOCRATIC_QUESTIONS
     from content.theses_raw import all_paragraphs
     from content.concept_keywords import CONCEPT_KEYWORDS
+    from content.concept_node_map import NODE_CONCEPTS, validate_map
+    from content import concept_graph as cg
     from content.chapter_content import shared_node_groups
     from core.guard.orthodoxy import CRITICAL_OBJECTS, STANCE_PATTERNS
     from core.config import (MASTERY_THRESHOLDS, MASTERY_WEIGHTS, UNLOCK_THRESHOLD,
@@ -334,9 +339,37 @@ def build_knowledge() -> int:
                              CALIBRATION_OVERCONFIDENT_GAP, INTERLEAVE_MIX_RATIO,
                              INTERLEAVE_SIZE)
 
+    validate_map()
+    # D309：概念 ↔ 知识点权威映射（显式表，含 27 个空映射）。
+    node_concepts = {
+        nid: [{"id": cid, "how": how} for cid, how in hits]
+        for nid, hits in NODE_CONCEPTS.items()
+    }
+    # D309：node_terms 原来只覆盖 15/123 个节点，对话证据层对大多数节点
+    # 只能靠节点名逐字命中。这里把映射到的概念名/原文别名并入术语表，
+    # 保留 CONCEPT_KEYWORDS 原有的核心术语与误解话术；不修改源常量。
+    by_cid = {c["id"]: c for c in cg.CONCEPTS}
+    node_terms = {nid: dict(v) for nid, v in CONCEPT_KEYWORDS.items()}
+    for nid, hits in NODE_CONCEPTS.items():
+        if not hits:
+            continue
+        row = node_terms.setdefault(nid, {"terms": [], "misconceptions": []})
+        terms = list(row.get("terms") or [])
+        for cid, _how in hits:
+            concept = by_cid.get(cid)
+            if not concept:
+                continue
+            for term in (concept["name"], *cg.ALIASES.get(concept["name"], ())):
+                if term and term not in terms:
+                    terms.append(term)
+        row["terms"] = terms
+        row.setdefault("misconceptions", [])
+
     payload = {
         "concepts": CONCEPTS,
-        "node_terms": CONCEPT_KEYWORDS,
+        "node_terms": node_terms,
+        # D309：概念 ↔ 知识点显式映射（节点侧保留多概念并列，交给用户/算法选）
+        "node_concepts": node_concepts,
         "questions": SOCRATIC_QUESTIONS,
         # D188：跨章共享知识点（同一个知识点在两章各有一个 id）的等价分组，
         # 前端掌握度/复习/徽章要按它合并，否则同一个知识点会被算成两个。

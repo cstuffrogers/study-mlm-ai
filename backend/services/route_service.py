@@ -206,12 +206,12 @@ async def gating(user_id: str, route_id: str, section_id: str) -> dict:
         return g
     g["unlocked"] = g["section_score"] >= g["threshold"]
     g["bank"] = True
-    g["blocking_nodes"] = g["need_reinforce"]
-    if not g["unlocked"]:
-        # 从图角度补充最关键的阻塞节点
-        from services.knowledge_graph_service import get_kg
-        kg = get_kg()
-        need = sorted(g["need_reinforce"], key=lambda n: kg.dependents_count(n), reverse=True)
-        if need:
-            g["reason"] = f"需先补强 {need[0]}（掌握度未达 {g['threshold']}）"
+    # D309：沿前置闭包拓扑扫描出未达标链，第一个是最基础的根因。
+    # blocking_nodes 不再是 need_reinforce 的别名；无缺口时为空。
+    from services.root_cause_service import unresolved_chain
+    chain = unresolved_chain(m_map, g["need_reinforce"], threshold=g["threshold"])
+    g["blocking_nodes"] = [c["node_id"] for c in chain] if chain else []
+    if not g["unlocked"] and chain:
+        root = chain[0]
+        g["reason"] = f"需先补强 {root['name']}（掌握度未达 {g['threshold']}）"
     return g

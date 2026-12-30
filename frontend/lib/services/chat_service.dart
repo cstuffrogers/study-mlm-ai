@@ -28,6 +28,11 @@ class ChatTurn {
   /// 作答引擎：local / cloud:模型名 / local:guard-fallback（空=历史旧记录）
   final String engine;
 
+  /// D306：这条用户消息命中的概念/知识点（[{id, name}]）。
+  /// 由本地证据层在落库时写入，界面只展示概念名。
+  final List<Map<String, String>> concepts;
+  final List<Map<String, String>> nodes;
+
   /// engine=local 时为什么没用在线模型：
   /// not-configured（没填 Key）/ failed:原因（配了但调用失败）/ empty-reply（返回空正文）。
   final String engineNote;
@@ -46,7 +51,44 @@ class ChatTurn {
     this.stanceNotes = const [],
     this.engine = '',
     this.engineNote = '',
+    this.concepts = const [],
+    this.nodes = const [],
   });
+
+  /// 把落库的 `concepts` / `nodes` 标签解析成界面可用形状（丢弃空名）。
+  static List<Map<String, String>> parseTags(dynamic raw) {
+    if (raw is! List) return const [];
+    final out = <Map<String, String>>[];
+    for (final e in raw) {
+      if (e is! Map) continue;
+      final id = '${e['id'] ?? ''}'.trim();
+      final name = '${e['name'] ?? ''}'.trim();
+      if (name.isEmpty) continue;
+      out.add({'id': id, 'name': name});
+    }
+    return out;
+  }
+
+  ChatTurn withTags(
+      List<Map<String, String>> concepts, List<Map<String, String>> nodes) {
+    return ChatTurn(
+      role: role,
+      content: content,
+      mode: mode,
+      selectedText: selectedText,
+      provenance: provenance,
+      sourceChunks: sourceChunks,
+      exempt: exempt,
+      blockedReason: blockedReason,
+      allowCriticalReading: allowCriticalReading,
+      instantSummary: instantSummary,
+      stanceNotes: stanceNotes,
+      engine: engine,
+      engineNote: engineNote,
+      concepts: concepts.isEmpty ? this.concepts : concepts,
+      nodes: nodes.isEmpty ? this.nodes : nodes,
+    );
+  }
 }
 
 class ChatService extends ChangeNotifier {
@@ -141,6 +183,8 @@ class ChatService extends ChangeNotifier {
               .where((e) => e.isNotEmpty)
               .toList(),
           engine: '${m['engine'] ?? ''}',
+          concepts: ChatTurn.parseTags(m['concepts']),
+          nodes: ChatTurn.parseTags(m['nodes']),
         ));
       }
       notifyListeners();
@@ -164,6 +208,16 @@ class ChatService extends ChangeNotifier {
             .map((e) => '${e['chunk_id'] ?? e['id'] ?? ''}')
             .where((e) => e.isNotEmpty)
             .toList();
+        // D306：用户消息发出的瞬间还没拿到标签，等本机/云端回答回来，
+        // 把响应里带回的概念/知识点标签贴到刚才那条用户消息上。
+        final tagConcepts = ChatTurn.parseTags(j['concepts']);
+        final tagNodes = ChatTurn.parseTags(j['nodes']);
+        if (tagConcepts.isNotEmpty || tagNodes.isNotEmpty) {
+          final ui = turns.lastIndexWhere((t) => t.role == 'user');
+          if (ui >= 0) {
+            turns[ui] = turns[ui].withTags(tagConcepts, tagNodes);
+          }
+        }
         turns.add(ChatTurn(
           role: 'ai',
           content: '${j['content'] ?? ''}',

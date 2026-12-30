@@ -6,9 +6,17 @@ import '../theme/app_theme.dart';
 class RecommendationCard extends StatelessWidget {
   final Recommendation rec;
   final VoidCallback? onEnter;
+  /// D309：推荐指向根因节点时，可选「先做一道验证题」入口（无可用题时不传）。
+  final VoidCallback? onValidate;
   final bool compact;
 
-  const RecommendationCard({super.key, required this.rec, this.onEnter, this.compact = false});
+  const RecommendationCard({
+    super.key,
+    required this.rec,
+    this.onEnter,
+    this.onValidate,
+    this.compact = false,
+  });
 
   IconData get _icon {
     switch (rec.recType) {
@@ -102,6 +110,24 @@ class RecommendationCard extends StatelessWidget {
                 const SizedBox(height: 4),
                 Text(rec.reason,
                     style: TextStyle(fontSize: 14, color: AppColors.ink900, height: 1.4)),
+                if (onValidate != null) ...[
+                  const SizedBox(height: 6),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppColors.brand,
+                        side: BorderSide(color: AppColors.dangerLine),
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        minimumSize: const Size(0, 32),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      icon: const Icon(Icons.fact_check_outlined, size: 16),
+                      label: const Text('先做一道验证题', style: TextStyle(fontSize: 12)),
+                      onPressed: onValidate,
+                    ),
+                  ),
+                ],
               ],
             ),
           ),

@@ -1,6 +1,8 @@
 // 学情档案/仪表盘（T040）— 渐变头图 + 雷达 + 薄弱点TOP-N + 总结卡 + 时间筛选 + 空态
 import 'package:flutter/material.dart';
 import '../models/learning_models.dart';
+import '../offline/local_db.dart';
+import '../offline/local_dialogue_insight.dart';
 import '../offline/offline_content.dart';
 import '../services/mastery_service_api.dart';
 import '../widgets/radar_chart.dart';
@@ -10,6 +12,8 @@ import '../theme/app_theme.dart';
 import 'chapter_guide_screen.dart';
 import 'chapter_test.dart';
 import 'analytics_dashboard.dart';
+import 'cloud_analysis_screen.dart';
+import 'dialogue_history_screen.dart';
 
 const _dimLabels = {
   'materialism': '唯物论',
@@ -52,6 +56,7 @@ class _ProfileDashboardScreenState extends State<ProfileDashboardScreen> {
   Future<void> _load() async {
     setState(() => _loading = true);
     try {
+      await LocalDb.ensure();
       final p = await _api.profile(routeId: widget.routeId);
       final s = await _api.summary(routeId: widget.routeId, period: _period);
       if (!mounted) return;
@@ -70,6 +75,26 @@ class _ProfileDashboardScreenState extends State<ProfileDashboardScreen> {
       });
     }
   }
+
+  /// D312：点原话回到对话历史，并高亮当时那条用户消息。
+  void _openDialogueQuote(Map<String, dynamic> q) {
+    final id = '${q['dialogue_id'] ?? ''}'.trim();
+    if (id.isEmpty) return;
+    final seqRaw = q['message_seq'];
+    final seq = seqRaw is int ? seqRaw : int.tryParse('${seqRaw ?? ''}');
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => DialogueHistoryScreen(
+          initialDialogueId: id,
+          initialMessageSeq: seq,
+        ),
+      ),
+    );
+  }
+
+  String _dateLabel(String iso) =>
+      iso.length >= 10 ? iso.substring(0, 10) : '';
 
   /// 薄弱点所属章节：先用后端/单机回传的 section_id，没有就从知识点反查。
   ///
@@ -133,6 +158,12 @@ class _ProfileDashboardScreenState extends State<ProfileDashboardScreen> {
                 onPressed: () => Navigator.push(context, MaterialPageRoute(
                     builder: (_) => AnalyticsDashboardScreen(routeId: widget.routeId))),
               ),
+              IconButton(
+                icon: const Icon(Icons.cloud_outlined, color: Colors.white),
+                tooltip: '云端对话分析',
+                onPressed: () => Navigator.push(context, MaterialPageRoute(
+                    builder: (_) => CloudAnalysisScreen(routeId: widget.routeId))),
+              ),
             ],
           ),
           Expanded(
@@ -175,6 +206,7 @@ class _ProfileDashboardScreenState extends State<ProfileDashboardScreen> {
     // 「无评估节点」等价于「无作答记录」；旧判据（weakPoints 为空且雷达全 0）
     // 因未评估节点也算薄弱点而基本永不触发。
     final isEmpty = p.assessedNodes == 0;
+    final insights = LocalDialogueInsight.byNode(widget.routeId);
 
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -207,6 +239,13 @@ class _ProfileDashboardScreenState extends State<ProfileDashboardScreen> {
           ),
         ),
         const SizedBox(height: 12),
+        if (insights.isNotEmpty) ...[
+          AnimatedEntrance(
+            delayMs: 40,
+            child: _buildDialogueInsights(insights),
+          ),
+          const SizedBox(height: 12),
+        ],
         if (isEmpty)
           AnimatedEntrance(
             delayMs: 80,
@@ -245,6 +284,170 @@ class _ProfileDashboardScreenState extends State<ProfileDashboardScreen> {
         ],
       ],
     );
+  }
+
+  /// D312：「从对话看你的理解」——只展示用户自己说过的原话，
+  /// 每条可点回对话历史；不展示内部节点 id，也不在界面上改掌握度。
+  Widget _buildDialogueInsights(List<Map<String, dynamic>> insights) {
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.card,
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        border: Border.all(color: AppColors.line),
+        boxShadow: AppShadows.soft,
+      ),
+      padding: const EdgeInsets.all(16),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Container(
+            width: 4,
+            height: 16,
+            decoration: BoxDecoration(
+              gradient: AppColors.brandGradient,
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
+          const SizedBox(width: 8),
+          const Expanded(
+            child: Text('从对话看你的理解',
+                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+          ),
+        ]),
+        const SizedBox(height: 6),
+        Text(
+          '来自你在对话框里自己说过的话，只作学习参考；点一句可以回到那段对话。',
+          style: TextStyle(fontSize: 11, height: 1.5, color: AppColors.ink400),
+        ),
+        const SizedBox(height: 10),
+        for (var i = 0; i < insights.length; i++) ...[
+          if (i > 0) const Divider(height: 22),
+          _buildInsightGroup(insights[i]),
+        ],
+      ]),
+    );
+  }
+
+  Widget _buildInsightGroup(Map<String, dynamic> g) {
+    final status = '${g['status'] ?? LocalDialogueInsight.statusExposure}';
+    final statusLabel =
+        '${g['status_label'] ?? LocalDialogueInsight.statusLabels[status] ?? '提到过'}';
+    final color = status == LocalDialogueInsight.statusApplication
+        ? AppColors.success
+        : status == LocalDialogueInsight.statusRecognition
+            ? AppColors.brand
+            : status == LocalDialogueInsight.statusMisconception
+                ? AppColors.danger
+                : AppColors.ink500;
+    final sectionTitle = '${g['section_title'] ?? ''}'.trim();
+    final meta = [
+      if (sectionTitle.isNotEmpty) sectionTitle,
+      '${g['dialogues'] ?? 0} 段对话',
+      '${g['total'] ?? 0} 条记录',
+    ].join(' · ');
+    final quotes = ((g['quotes'] as List?) ?? const [])
+        .whereType<Map>()
+        .map((e) => e.cast<String, dynamic>())
+        .toList();
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Expanded(
+          child: Text('${g['node_name'] ?? ''}',
+              style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.ink700)),
+        ),
+        const SizedBox(width: 8),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+          decoration: BoxDecoration(
+            color: color.withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(6),
+          ),
+          child: Text(statusLabel,
+              style: TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w700,
+                  color: color)),
+        ),
+      ]),
+      const SizedBox(height: 3),
+      Text(meta,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(fontSize: 10.5, color: AppColors.ink400)),
+      if (g['has_misconception'] == true &&
+          status != LocalDialogueInsight.statusMisconception)
+        Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Text('也出现过误解，建议回到章节用验证题核对。',
+              style: TextStyle(fontSize: 11, color: AppColors.danger)),
+        ),
+      for (final q in quotes)
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(10),
+            onTap: () => _openDialogueQuote(q),
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+              decoration: BoxDecoration(
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: AppColors.line),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '“${q['quote'] ?? ''}”',
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        fontSize: 12.5,
+                        height: 1.5,
+                        color: AppColors.ink700),
+                  ),
+                  const SizedBox(height: 5),
+                  Row(children: [
+                    Container(
+                      padding:
+                          const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                      decoration: BoxDecoration(
+                        color: color.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      child: Text('${q['level_label'] ?? ''}',
+                          style: TextStyle(
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w700,
+                              color: color)),
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        [
+                          if ('${q['dialogue_title'] ?? ''}'.trim().isNotEmpty)
+                            '《${q['dialogue_title']}》',
+                          if (_dateLabel('${q['created_at'] ?? ''}').isNotEmpty)
+                            _dateLabel('${q['created_at'] ?? ''}'),
+                        ].join(' · '),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style:
+                            TextStyle(fontSize: 10.5, color: AppColors.ink400),
+                      ),
+                    ),
+                    Icon(Icons.open_in_new,
+                        size: 12, color: AppColors.ink400),
+                  ]),
+                ],
+              ),
+            ),
+          ),
+        ),
+    ]);
   }
 
   Widget _buildSummaryCard(Map<String, dynamic> s) {

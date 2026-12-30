@@ -358,6 +358,15 @@ class OfflineContent {
           ?.cast<String, dynamic>() ??
       const {};
 
+  /// D309：概念 ↔ 知识点权威映射（knowledge.json `node_concepts`）。
+  /// 每项为 `[{id: 概念id, how: name|alias|contains}]`，顺序即权威表顺序。
+  static bool get hasNodeConcepts => _knowledge.containsKey('node_concepts');
+
+  static List<Map<String, dynamic>> nodeConceptsFor(String nodeId) {
+    final raw = (_knowledge['node_concepts'] as Map?)?[nodeId];
+    return raw is List ? _list(raw) : const [];
+  }
+
   static Map<String, dynamic> get guard =>
       (_knowledge['guard'] as Map?)?.cast<String, dynamic>() ?? const {};
 

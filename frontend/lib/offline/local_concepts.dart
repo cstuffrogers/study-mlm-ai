@@ -137,11 +137,19 @@ class LocalConcepts {
     final concept = byName(name);
     if (concept == null) return const [];
     final cname = '${concept['name']}';
+    final cid = '${concept['id']}';
     final aliases = aliasesOf(cname);
     final out = <Map<String, dynamic>>[];
     for (final n in OfflineContent.allNodes) {
       final nodeName = '${n['name'] ?? ''}';
-      if (nodeName != cname && !aliases.contains(nodeName)) continue;
+      var strong = nodeName == cname || aliases.contains(nodeName);
+      if (OfflineContent.hasNodeConcepts) {
+        // D309：与后端 concept_quiz_service 同一张权威映射表，只认强字面
+        // （name/alias），不做 contains 与同现猜测。
+        strong = OfflineContent.nodeConceptsFor('${n['id']}')
+            .any((h) => '${h['id']}' == cid && '${h['how']}' != 'contains');
+      }
+      if (!strong) continue;
       out.add({
         'id': n['id'],
         'name': nodeName,
@@ -169,6 +177,30 @@ class LocalConcepts {
   static List<Map<String, dynamic>> nodeConcepts(String nodeName) {
     final term = nodeName.trim();
     if (term.isEmpty || !available) return const [];
+    // D309：真实知识点优先读权威映射表（knowledge.json `node_concepts`）；
+    // 表里没有该节点的空映射就返回空，不再临时猜。传入的不是真实节点名
+    // （例如别名桥测试里的「资本主义积累」）时才退回字面三级规则。
+    if (OfflineContent.hasNodeConcepts) {
+      Map<String, dynamic>? node;
+      for (final n in OfflineContent.allNodes) {
+        if ('${n['name'] ?? ''}'.trim() == term) {
+          node = n;
+          break;
+        }
+      }
+      if (node != null) {
+        final byId = <String, Map<String, dynamic>>{
+          for (final c in OfflineContent.graphConcepts) '${c['id']}': c,
+        };
+        final out = <Map<String, dynamic>>[];
+        for (final h in OfflineContent.nodeConceptsFor('${node['id']}')) {
+          final c = byId['${h['id']}'];
+          if (c == null) continue;
+          out.add({...c, 'how': '${h['how']}'});
+        }
+        return out;
+      }
+    }
     final direct = byName(term);
     if (direct != null) return [<String, dynamic>{...direct, 'how': 'name'}];
     final byAlias = <Map<String, dynamic>>[];

@@ -10,8 +10,11 @@
 
 **不做「同现」匹配**：实测概念出处分片里提到别的知识点名的情形，绝大多数
 是顺带提及（「实践」那一段里有「直观」、「人民民主专政」那一段里有「工农
-联盟」），照此映射会把 A 的考点算成 B 的考点。宁可只覆盖 59 个概念里的 20
-个（有同名知识点的那些），也不给用户一套「考的不是这个概念」的题。
+联盟」），照此映射会把 A 的考点算成 B 的考点。宁可只覆盖 89 个概念里强
+字面命中的 31 个，也不给用户一套「考的不是这个概念」的题。
+
+D309 起映射统一取自 `content/concept_node_map.py` 的显式权威表（只取 how 为
+name/alias 的强命中；contains 仅用于「章节知识点 → 图谱按钮」展示）。
 
 没有任何知识点对上的概念，`quiz_for()` 返回 `found=False`，界面据此不给
 「考这个概念」按钮，而不是拿一个相邻概念凑数。
@@ -21,6 +24,7 @@ from __future__ import annotations
 from functools import lru_cache
 
 from content import concept_graph as cg
+from content.concept_node_map import NODE_CONCEPTS
 from content.knowledge_graph import KNOWLEDGE_NODES
 
 MAX_ITEMS = 3
@@ -28,29 +32,25 @@ MAX_ITEMS = 3
 
 @lru_cache(maxsize=1)
 def _map() -> dict[str, tuple[str, ...]]:
-    """概念名 → 知识点 id 元组（顺序确定：同名在前，别名在后）。"""
-    by_name: dict[str, list[dict]] = {}
+    """概念名 → 知识点 id 元组（D309：读显式映射表的强字面命中）。
+
+    顺序与 KNOWLEDGE_NODES 一致（同一节点表内自然保持稳定）；只取
+    how ∈ {name, alias}，contains 会把「实践与认识」同时算给实践和认识，
+    不适合拿来出「考这个概念」的题。
+    """
+    id_to_name = {c["id"]: c["name"] for c in cg.CONCEPTS}
+    buckets: dict[str, list[str]] = {c["name"]: [] for c in cg.CONCEPTS}
     for node in KNOWLEDGE_NODES:
-        by_name.setdefault(node["name"], []).append(node)
-
-    out: dict[str, tuple[str, ...]] = {}
-    for concept in cg.CONCEPTS:
-        name = concept["name"]
-        aliases = cg.ALIASES.get(name, ())
-        ids: list[str] = []
-
-        def add(node_id: str) -> None:
-            if node_id and node_id not in ids:
-                ids.append(node_id)
-
-        for node in by_name.get(name, []):
-            add(node["id"])
-        for alias in aliases:
-            for node in by_name.get(alias, []):
-                add(node["id"])
-
-        out[name] = tuple(ids)
-    return out
+        nid = node["id"]
+        for cid, how in NODE_CONCEPTS.get(nid, ()):
+            if how not in ("name", "alias"):
+                continue
+            name = id_to_name.get(cid)
+            if name is None:
+                continue
+            if nid not in buckets[name]:
+                buckets[name].append(nid)
+    return {name: tuple(ids) for name, ids in buckets.items()}
 
 
 def nodes_for(name: str) -> list[dict]:

@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import '../offline/offline_content.dart';
 import 'local_api_exception.dart';
 import 'local_db.dart';
+import 'local_root_cause.dart';
 
 const List<String> kDims = [
   'materialism',
@@ -402,9 +403,18 @@ class LocalMastery {
     final need = nodes
         .where((n) =>
             mastery.containsKey(n['id']) && dnum(mastery[n['id']]['score']) < threshold)
-        .map((n) => n['id'])
+        .map((n) => '${n['id']}')
         .toList();
     final assessed = nodes.where((n) => mastery.containsKey(n['id'])).length;
+    // D309：blocking_nodes 不再是 need_reinforce 的别名，而是沿前置闭包
+    // 拓扑扫描得到的未达标链（第一个是最基础的根因）；没有需补强项时为空。
+    final chain = need.isEmpty
+        ? const <Map<String, dynamic>>[]
+        : LocalRootCause.unresolvedChain(mastery, need, threshold: threshold);
+    final blockers = chain.isEmpty
+        ? need
+        : [for (final c in chain) '${c['node_id']}'];
+    final root = chain.isEmpty ? null : chain.first;
     final nextId = idx >= 0 && idx + 1 < secs.length ? secs[idx + 1]['id'] : null;
     final bank = OfflineContent.sectionMeta(sectionId)?['has_bank'] == true;
     final completed = sectionProgress(routeId, sectionId, mastery)['completed'] == true;
@@ -418,7 +428,7 @@ class LocalMastery {
       'next_section_unlocked': unlocked,
       'unlocked': unlocked,
       'bank': bank,
-      'blocking_nodes': need,
+      'blocking_nodes': blockers,
       'need_reinforce': need,
       'needs_reinforce': need,
       // 后端 `route_service.gating()` 只在「无题库（阅读章）」分支补 `completed`；
@@ -430,7 +440,11 @@ class LocalMastery {
               : '本章为阅读章，通读全文后标记完成即可解锁下一章')
           : (unlocked
               ? '本章达标，可进入下一章'
-              : (assessed == 0 ? '尚无评估记录，先做本章测验' : '部分知识点未达门槛，建议专项回补')),
+              : (assessed == 0
+                  ? '尚无评估记录，先做本章测验'
+                  : (root != null
+                      ? '需先补强 ${root['name']}（掌握度未达 $threshold）'
+                      : '部分知识点未达门槛，建议专项回补'))),
     };
   }
 

@@ -10,7 +10,9 @@ import '../theme/app_theme.dart';
 import 'diagnostic_test.dart';
 import 'review_screen.dart';
 import 'chapter_guide_screen.dart';
+import 'chapter_test.dart';
 import 'profile_dashboard.dart';
+import '../offline/local_root_cause.dart';
 
 class RouteMapScreen extends StatefulWidget {
   final String routeId;
@@ -27,6 +29,8 @@ class _RouteMapScreenState extends State<RouteMapScreen> {
   final _reviewApi = ReviewApi();
   late Future<RouteSectionsView> _future;
   Recommendation? _rec;
+  /// D309：推荐的根因验证题（同章 official 题，无则 null，不显示按钮）。
+  Map<String, dynamic>? _validation;
   /// 交错队列（到期 + 巩固），只用来看「今天有几项」；自评与巩固都去「今日」页做。
   List<ReviewItem> _due = const [];
 
@@ -34,8 +38,13 @@ class _RouteMapScreenState extends State<RouteMapScreen> {
   void initState() {
     super.initState();
     _reload();
-    _recApi.today(routeId: widget.routeId).then((r) {
-      if (mounted) setState(() => _rec = r);
+    _recApi.today(routeId: widget.routeId).then((r) async {
+      if (!mounted) return;
+      setState(() => _rec = r);
+      final q = r.targetNodeId.isEmpty
+          ? null
+          : await LocalRootCause.validationQuestion(r.targetNodeId);
+      if (mounted) setState(() => _validation = q);
     }).catchError((_) {});
     _loadDue();
   }
@@ -146,6 +155,36 @@ class _RouteMapScreenState extends State<RouteMapScreen> {
                         child: RecommendationCard(
                           rec: _rec!,
                           compact: true,
+                          onValidate: _validation == null
+                              ? null
+                              : () async {
+                                  final q = _validation!;
+                                  final secId = '${q['section_id'] ?? ''}';
+                                  if (secId.isEmpty) return;
+                                  final sec = secs.firstWhere(
+                                      (x) => x.id == secId,
+                                      orElse: () => RouteSection(
+                                          id: secId,
+                                          orderIndex: 0,
+                                          stageNo: 0,
+                                          work: '',
+                                          title: '验证一下',
+                                          isFoundation: false,
+                                          status: 'unlocked',
+                                          masteryScore: 0,
+                                          unlockThreshold: 0.8));
+                                  await Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                          builder: (_) => ChapterTestScreen(
+                                              routeId: widget.routeId,
+                                              sectionId: secId,
+                                              sectionTitle: sec.title,
+                                              retryItemIds: [
+                                                '${q['item_id']}'
+                                              ])));
+                                  if (mounted) setState(_reload);
+                                },
                           // 目标章为空（如「该路线已全部达标」）就不给按钮：
                           // 以前传了回调但里面直接 return，用户看到「一键进入」点了没反应。
                           onEnter: _rec!.targetSectionId.isEmpty

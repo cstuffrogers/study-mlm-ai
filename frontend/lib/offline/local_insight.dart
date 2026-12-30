@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import '../offline/offline_content.dart';
 import 'local_db.dart';
 import 'local_mastery.dart';
+import 'local_root_cause.dart';
 
 
 class LocalInsight {
@@ -267,12 +268,24 @@ class LocalInsight {
       final sid = '${sec['id']}';
       final prog = LocalMastery.sectionProgress(routeId, sid, mastery);
       if (inum(prog['assessed']) > 0 && prog['completed'] != true) {
+        // D309：沿前置闭包找最基础的未达标节点，推荐直接指向它；
+        // 补基础缺口比反复刷当前章结果题更有效。
+        final threshold = dnum(prog['threshold'], 0.8);
+        final need = [
+          for (final n in OfflineContent.nodesOf(sid))
+            if (mastery.containsKey('${n['id']}') &&
+                dnum(mastery['${n['id']}']['score']) < threshold)
+              '${n['id']}'
+        ];
+        final root = LocalRootCause.diagnose(mastery, need, threshold: threshold);
+        final rootName = '${root?['name'] ?? ''}';
         return {
           'rec_type': 'reinforce',
           'target_section_id': sid,
-          'target_node_id': '',
+          'target_node_id': '${root?['node_id'] ?? ''}',
           'reason': '《${sec['title']}》掌握度 ${(100 * dnum(prog['score'])).round()}%，'
-              '未达 ${(100 * dnum(prog['threshold'])).round()}% 门槛',
+              '未达 ${(100 * dnum(prog['threshold'])).round()}% 门槛'
+              '${rootName.isEmpty ? '' : '；先补最基础的《$rootName》'}',
         };
       }
     }

@@ -13,6 +13,7 @@ from services.knowledge_graph_service import get_kg
 from content.routes import sections_for_route, get_section
 from content.knowledge_graph import KNOWLEDGE_NODES, get_node
 from model.models_learning import Recommendation
+from services.root_cause_service import diagnose
 
 
 def _is_async_session(s) -> bool:
@@ -92,12 +93,17 @@ async def next_step(user_id: str, route_id: str, current_section_id: str | None)
                        "reason": f"建议先完成《{cur['title'] if cur else current_section_id}》章节测试摸底"}
                 return await _save(user_id, route_id, rec)
             g = ms.compute_gating(m_map, route_id, current_section_id)
-            need = sorted(g["need_reinforce"], key=lambda n: kg.dependents_count(n), reverse=True)
+            need = g["need_reinforce"]
             if need:
-                node = get_node(need[0])
+                # D309：先找前置闭包里最基础的未达标节点，别让用户在结果上打转
+                root = diagnose(m_map, need, threshold=g["threshold"])
+                nid = root["node_id"] if root else need[0]
+                node = get_node(nid)
+                nname = node["name"] if node else nid
+                why = "最基础的未达标前置" if root and nid not in need else "未达标"
                 rec = {"rec_type": "reinforce", "target_section_id": current_section_id,
-                       "target_node_id": need[0],
-                       "reason": f"你在『{node['name'] if node else need[0]}』未达标({g['section_score']}<{g['threshold']})，建议先回补该专项"}
+                       "target_node_id": nid,
+                       "reason": f"你在『{nname}』{why}({g['section_score']}<{g['threshold']})，建议先回补该专项"}
                 return await _save(user_id, route_id, rec)
         else:
             # 无题库且未完成 → 继续按段落学习当前章
@@ -119,11 +125,17 @@ async def next_step(user_id: str, route_id: str, current_section_id: str | None)
             weak = [n for n in nodes
                     if n["id"] in m_map and m_map[n["id"]].get("score", 0.0) < 0.45]
             if weak:
-                weak.sort(key=lambda n: kg.dependents_count(n["id"]), reverse=True)
-                w = weak[0]
+                root = diagnose(m_map, [n["id"] for n in weak], threshold=0.8)
+                if root and root["node_id"] not in {n["id"] for n in weak}:
+                    w = root
+                    reason = f"『{w['name']}』是薄弱点『{weak[0]['name']}』更基础的缺口，建议先补该专项"
+                else:
+                    weak.sort(key=lambda n: kg.dependents_count(n["id"]), reverse=True)
+                    w = root or weak[0]
+                    reason = f"『{w['name']}』掌握度低，建议从该节专项开始"
                 rec = {"rec_type": "reinforce", "target_section_id": sec["id"],
-                       "target_node_id": w["id"],
-                       "reason": f"『{w['name']}』掌握度低，建议从该节专项开始"}
+                       "target_node_id": w["node_id"],
+                       "reason": reason}
                 return await _save(user_id, route_id, rec)
         rec = {"rec_type": "start", "target_section_id": sec["id"],
                "reason": f"建议从《{sec['title']}》开始学习"}

@@ -10,6 +10,7 @@ import '../offline/offline_content.dart';
 import 'local_db.dart';
 import 'local_insight.dart';
 import 'local_mastery.dart';
+import 'local_root_cause.dart';
 
 class LocalQuiz {
   LocalQuiz._();
@@ -305,11 +306,26 @@ class LocalQuiz {
       {int maxItems = 3, int scanWeak = 30}) async {
     await OfflineContent.ensureQuiz();
     await OfflineContent.ensureMeta();
-    final weak = ((LocalInsight.profile(routeId)['weak_points'] as List?) ?? const [])
+    final rawWeak = ((LocalInsight.profile(routeId)['weak_points'] as List?) ?? const [])
         .whereType<Map>()
         .map((e) => e.cast<String, dynamic>())
         .toList();
-    if (weak.isEmpty) return null;
+    if (rawWeak.isEmpty) return null;
+    // D309：先沿前置闭包找根因，把它排到薄弱点最前——同一章里优先练基础缺口，
+    // 而不是反复刷结果节点；选章规则（可练题最多）保持不变。
+    final weakIds = [
+      for (final w in rawWeak.take(scanWeak)) '${w['node_id'] ?? ''}'
+    ];
+    final root = LocalRootCause.diagnose(
+        LocalMastery.masteryMap(routeId), weakIds,
+        misconceptionIds: LocalRootCause.misconceptionNodes());
+    final rootId = '${root?['node_id'] ?? ''}';
+    final weak = [
+      for (final w in rawWeak)
+        if ('${w['node_id'] ?? ''}' == rootId) w,
+      for (final w in rawWeak)
+        if (rootId.isEmpty || '${w['node_id'] ?? ''}' != rootId) w,
+    ];
     // 章节 -> 该章可练的 (题号, 知识点名)；按薄弱点顺序（最弱在前）依次收
     final bySection = <String, List<List<String>>>{};
     final order = <String>[];

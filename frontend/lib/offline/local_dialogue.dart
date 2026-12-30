@@ -9,6 +9,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart' show visibleForTesting;
 
 import '../offline/local_db.dart';
+import '../offline/local_evidence.dart';
 import '../offline/local_guard.dart';
 import '../offline/offline_content.dart';
 import '../services/llm_client.dart';
@@ -2025,6 +2026,7 @@ class LocalDialogue {
     await LocalDb.ensure();
     await OfflineContent.ensureMeta();
     await OfflineContent.ensureChunks();
+    await OfflineContent.ensureConceptGraph();
     final sel = sanitizeSelection(selectedText);
     final question = '${content.trim()} $sel'.trim();
     // 输入一律过守门：辩难模式**不能**成为输入豁免通道。
@@ -2119,7 +2121,7 @@ class LocalDialogue {
               '\n\n（在线模型${formatOnly ? '这版回答的「反方观点/批判对象」标记没有成对闭合（格式问题，不是内容判定）' : '这段表述涉及与本课程立场不一致的框架（${verdict.hits.join('、')}）'}'
               '，已按防偏离规则拦截、未展示；以上为本机引擎回答。'
               '${formatOnly ? '再问一次通常就好——这次是模型漏写了闭合标记。' : '如确实要讨论该观点，可开启「批判性阅读」。'}）';
-          _persist(dialogueId, content, mode,
+          final tags = _persist(dialogueId, content, mode,
               blocked: false,
               paragraphId: paragraphId,
               answer: answer,
@@ -2133,11 +2135,12 @@ class LocalDialogue {
             'engine': 'local:guard-fallback',
             'guard': {'exempt': exempt, 'output_blocked': verdict.hits},
             'stance_notes': verdict.notes,
+            ...tags,
             ..._provenanceOf(chunks),
           };
         }
         final answer = _stripCodes(markerRepaired ?? llm.text);
-        _persist(dialogueId, content, mode,
+        final tags = _persist(dialogueId, content, mode,
             blocked: false,
             paragraphId: paragraphId,
             answer: answer,
@@ -2155,6 +2158,7 @@ class LocalDialogue {
             if (markerRepaired != null) 'marker_stripped': true,
           },
           'stance_notes': verdict.notes,
+          ...tags,
           ..._provenanceOf(chunks),
         };
       }
@@ -2167,7 +2171,7 @@ class LocalDialogue {
     // ② 本机引擎（未配置 / 调用失败 / 超时）
     final answer = _compose(mode, content, paragraphId, chunks, concepts, criticalReading,
         selectedText: sel);
-    _persist(dialogueId, content, mode, blocked: false, paragraphId: paragraphId,
+    final tags = _persist(dialogueId, content, mode, blocked: false, paragraphId: paragraphId,
         answer: answer,
         engineNote: engineNote,
         chunkIds: _chunkIdsOf(chunks));
@@ -2181,6 +2185,7 @@ class LocalDialogue {
       'guard': {'exempt': exempt, 'debate_marked': mode == 'debate'},
       // 本机回答没走模型，但仍可能提到批判对象术语（中性使用）→ 只标注
       'stance_notes': guard.notes,
+      ...tags,
       ..._provenanceOf(chunks),
     };
   }
@@ -2191,7 +2196,7 @@ class LocalDialogue {
           if ((c['id'] as String? ?? '').isNotEmpty) c['id'] as String,
       ];
 
-  static void _persist(
+  static Map<String, dynamic> _persist(
     String dialogueId,
     String question,
     String mode, {
@@ -2214,12 +2219,43 @@ class LocalDialogue {
           }
         : Map<String, dynamic>.from(existing);
     final messages = List<dynamic>.from((doc['messages'] as List?) ?? const []);
+    final now = nowIso();
+    // D306：只分析用户自己输入的话（不含选中原文），落库时顺手打上
+    // 涉及的概念/知识点标签，并把证据写进 signals 流水。
+    var concepts = const <Map<String, dynamic>>[];
+    var nodes = const <Map<String, dynamic>>[];
+    var evidenceLevel = '';
+    if (!blocked) {
+      final a = LocalEvidence.analyze(question, mode: mode);
+      concepts = ((a['concepts'] as List?) ?? const [])
+          .whereType<Map>()
+          .map((e) => e.cast<String, dynamic>())
+          .toList();
+      nodes = ((a['nodes'] as List?) ?? const [])
+          .whereType<Map>()
+          .map((e) => e.cast<String, dynamic>())
+          .toList();
+      evidenceLevel = '${a['level'] ?? ''}';
+      LocalEvidence.recordFromAnalysis(a,
+          dialogueId: dialogueId,
+          messageSeq: messages.length,
+          content: question,
+          createdAt: now);
+      if ((a['matches'] as List?)?.isNotEmpty == true) {
+        LocalDb.flushKey('signals');
+        // D309：跨对话一致的正向证据归并进 mastery.basis.dialogue。
+        LocalEvidence.mergeIntoMastery(LocalDb.routeId);
+      }
+    }
     messages.add({
       'role': 'user',
       'content': question,
       'mode': mode,
       'paragraph_id': paragraphId,
-      'created_at': nowIso(),
+      'created_at': now,
+      if (concepts.isNotEmpty) 'concepts': concepts,
+      if (nodes.isNotEmpty) 'nodes': nodes,
+      if (evidenceLevel.isNotEmpty) 'evidence_level': evidenceLevel,
     });
     if (answer.isNotEmpty) {
       messages.add({
@@ -2239,6 +2275,10 @@ class LocalDialogue {
     doc['updated_at'] = nowIso();
     LocalDb.dialogues[dialogueId] = doc;
     LocalDb.flushKey('dialogues');
+    return {
+      if (concepts.isNotEmpty) 'concepts': concepts,
+      if (nodes.isNotEmpty) 'nodes': nodes,
+    };
   }
 
   static List<Map<String, dynamic>> listDialogues() {

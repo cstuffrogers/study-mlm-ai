@@ -12,6 +12,7 @@
 import 'package:flutter/material.dart';
 
 import '../offline/local_concepts.dart';
+import '../offline/local_dialogue_insight.dart';
 import '../offline/offline_content.dart';
 import '../theme/app_theme.dart';
 import '../widgets/anim.dart';
@@ -19,6 +20,7 @@ import '../widgets/chunk_tag.dart';
 import '../widgets/concept_misconception.dart';
 import 'concept_graph_screen.dart';
 import 'concept_path_screen.dart';
+import 'dialogue_history_screen.dart';
 import 'theme_reading_screen.dart';
 
 class ConceptDictionaryScreen extends StatefulWidget {
@@ -311,12 +313,30 @@ class _ConceptDictionaryScreenState extends State<ConceptDictionaryScreen> {
       );
       return;
     }
+    final quotes = LocalDialogueInsight.forConcept(name);
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (_) => _DictSheet(
         detail: detail,
+        quotes: quotes,
+        onQuote: (q) {
+          Navigator.pop(context);
+          final id = '${q['dialogue_id'] ?? ''}'.trim();
+          if (id.isEmpty) return;
+          final seqRaw = q['message_seq'];
+          final seq = seqRaw is int ? seqRaw : int.tryParse('${seqRaw ?? ''}');
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => DialogueHistoryScreen(
+                initialDialogueId: id,
+                initialMessageSeq: seq,
+              ),
+            ),
+          );
+        },
         onLocate: (n) {
           Navigator.pop(context);
           Navigator.push(
@@ -346,15 +366,34 @@ class _ConceptDictionaryScreenState extends State<ConceptDictionaryScreen> {
 
 class _DictSheet extends StatelessWidget {
   final Map<String, dynamic> detail;
+  final List<Map<String, dynamic>> quotes;
+  final void Function(Map<String, dynamic> quote) onQuote;
   final void Function(String name) onLocate;
   final void Function(String name) onTheme;
   final void Function(String name) onPath;
   const _DictSheet({
     required this.detail,
+    required this.quotes,
+    required this.onQuote,
     required this.onLocate,
     required this.onTheme,
     required this.onPath,
   });
+
+  Color _quoteColor(Map<String, dynamic> q) {
+    final level = '${q['level'] ?? ''}';
+    final direction = '${q['direction'] ?? ''}';
+    if (level == 'application' && direction == 'positive') {
+      return AppColors.success;
+    }
+    if (level == 'recognition' && direction == 'positive') {
+      return AppColors.brand;
+    }
+    if (level == 'misconception' || direction == 'negative') {
+      return AppColors.danger;
+    }
+    return AppColors.ink500;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -425,6 +464,80 @@ class _DictSheet extends StatelessWidget {
           if (misc.isNotEmpty) ...[
             const SizedBox(height: 12),
             ConceptMisconceptionBlock(data: misc),
+          ],
+          if (quotes.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            Text('你在这说过什么',
+                style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.ink900)),
+            const SizedBox(height: 4),
+            Text('来自你在对话框里自己说过的话，只作参考；点一句回到那段对话。',
+                style: TextStyle(fontSize: 11, height: 1.5, color: AppColors.ink400)),
+            const SizedBox(height: 6),
+            for (final q in quotes)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(AppRadius.chip),
+                  onTap: () => onQuote(q),
+                  child: Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+                    decoration: BoxDecoration(
+                      color: AppColors.card,
+                      borderRadius: BorderRadius.circular(AppRadius.chip),
+                      border: Border.all(color: AppColors.line),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('“${q['quote'] ?? ''}”',
+                            style: TextStyle(
+                                fontSize: 12.5,
+                                height: 1.6,
+                                color: AppColors.ink700)),
+                        const SizedBox(height: 5),
+                        Row(children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 5, vertical: 1),
+                            decoration: BoxDecoration(
+                              color: _quoteColor(q).withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            child: Text('${q['level_label'] ?? ''}',
+                                style: TextStyle(
+                                    fontSize: 9.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: _quoteColor(q))),
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              [
+                                if ('${q['dialogue_title'] ?? ''}'
+                                    .trim()
+                                    .isNotEmpty)
+                                  '《${q['dialogue_title']}》',
+                                if ('${q['created_at'] ?? ''}'.length >= 10)
+                                  '${q['created_at']}'.substring(0, 10),
+                              ].join(' · '),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                  fontSize: 10.5, color: AppColors.ink400),
+                            ),
+                          ),
+                          Icon(Icons.open_in_new,
+                              size: 12, color: AppColors.ink400),
+                        ]),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
           ],
           const SizedBox(height: 14),
           Wrap(spacing: 6, runSpacing: 4, children: [
