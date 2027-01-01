@@ -15,6 +15,8 @@ import '../services/cloud/cloud_analysis.dart';
 import '../services/cloud/cloud_analysis_apply.dart';
 import '../services/cloud/cloud_identity.dart';
 import '../services/cloud/cloud_identity_api.dart';
+import '../services/cloud/usage_consent.dart';
+import '../services/cloud/usage_report_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/anim.dart';
 
@@ -56,6 +58,8 @@ class _CloudAnalysisScreenState extends State<CloudAnalysisScreen> {
   Map<String, dynamic>? _result;
   CloudIdentity _identity = const CloudIdentity();
   bool _identityBusy = false;
+  UsageConsent _usageConsent = const UsageConsent();
+  bool _usageBusy = false;
 
   @override
   void initState() {
@@ -74,11 +78,13 @@ class _CloudAnalysisScreenState extends State<CloudAnalysisScreen> {
       await LocalDb.ensure();
       final cfg = CloudAnalysisConfigStore.load();
       final identity = await CloudIdentityStore.load();
+      final usageConsent = await UsageConsentStore.read();
       if (!mounted) return;
       setState(() {
         _baseUrl.text = cfg.baseUrl;
         _consent = cfg.consent;
         _identity = identity;
+        _usageConsent = usageConsent;
         _loading = false;
       });
       await _refreshPreview();
@@ -405,6 +411,8 @@ class _CloudAnalysisScreenState extends State<CloudAnalysisScreen> {
               children: [
                 AnimatedEntrance(child: _buildConfigCard()),
                 const SizedBox(height: 12),
+                AnimatedEntrance(child: _buildUsageCard()),
+                const SizedBox(height: 12),
                 AnimatedEntrance(child: _buildIdentityCard()),
                 if (_error != null) ...[
                   const SizedBox(height: 12),
@@ -529,6 +537,78 @@ class _CloudAnalysisScreenState extends State<CloudAnalysisScreen> {
             child: Text('勾选同意后才能开始分析。',
                 style: TextStyle(fontSize: 11.5, color: AppColors.ink400)),
           ),
+      ]),
+    );
+  }
+
+  Future<void> _toggleUsageConsent() async {
+    if (_usageBusy) return;
+    setState(() => _usageBusy = true);
+    try {
+      final next = !_usageConsent.granted;
+      final saved = await UsageConsentStore.save(granted: next);
+      await UsageReportService.instance.syncConsent();
+      if (!mounted) return;
+      setState(() {
+        _usageConsent = saved;
+        _usageBusy = false;
+        _notice = next ? '已开启学习使用情况自动上传' : '已关闭学习使用情况自动上传';
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _usageBusy = false;
+        _error = '保存自动上传设置失败：$e';
+      });
+    }
+  }
+
+  Widget _buildUsageCard() {
+    final decided = _usageConsent.decided;
+    final granted = decided && _usageConsent.granted;
+    final color = granted ? AppColors.success : AppColors.warning;
+    final status = !decided ? '尚未选择' : (granted ? '已开启' : '已关闭');
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.card,
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        border: Border.all(color: AppColors.line),
+        boxShadow: AppShadows.soft,
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          const Expanded(
+            child: Text('学习使用情况自动上传',
+                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+          ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Text(status,
+                style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    color: color)),
+          ),
+        ]),
+        const SizedBox(height: 8),
+        Text(
+          '开启后会把脱敏后的学习使用情况（页面访问与时长、对话、答题、学习进度、掌握度等）'
+          '自动上传到内置云端服务，用于生成学习分析和学习建议。'
+          '关闭只停止后续上传，不删除云端已有记录；删除请用下方「删除云端数据」。',
+          style: TextStyle(fontSize: 12, height: 1.6, color: AppColors.ink500),
+        ),
+        const SizedBox(height: 10),
+        OutlinedButton.icon(
+          onPressed: _usageBusy ? null : _toggleUsageConsent,
+          icon: Icon(granted ? Icons.pause_circle_outline : Icons.cloud_upload_outlined,
+              size: 18),
+          label: Text(granted ? '关闭自动上传' : '同意并开启自动上传'),
+        ),
       ]),
     );
   }

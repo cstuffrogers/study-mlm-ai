@@ -15,12 +15,15 @@ import 'services/app_update.dart';
 import 'services/cache_sweep.dart';
 import 'services/chat_service.dart';
 import 'services/cloud/cloud_backup_service.dart';
+import 'services/cloud/usage_report_service.dart';
+import 'services/cloud/usage_tracker.dart';
 import 'services/tts.dart';
 import 'services/sync_controller.dart';
 import 'services/tts_autostop.dart';
 import 'theme/app_theme.dart';
 import 'widgets/update_dialog.dart';
 import 'widgets/update_host.dart';
+import 'widgets/usage_consent_dialog.dart';
 import 'widgets/whats_new_dialog.dart';
 import 'package:provider/provider.dart';
 
@@ -39,10 +42,13 @@ Future<void> main() async {
   // 避免启动时先闪一下日间再切夜间。
   await AppThemeMode.instance.load();
   await OfflineContent.ensureMeta();
+  // D317：先读回未上传的使用情况事件与同意状态；此时还没同意就只读不采集。
+  await UsageTracker.instance.load();
   // 初始化朗读引擎（安卓走系统 TTS；Web 预取浏览器语音）。不等待结果，避免拖慢冷启动。
   ttsInit();
   // 只想知道「人还在不在前台」——查更新跨了网络 await，回来时可能已经切走了。
   WidgetsBinding.instance.addObserver(_lifecycle);
+  WidgetsBinding.instance.addObserver(UsageTracker.instance);
   runApp(const MarxismReaderApp());
   // 应用内更新检查：放到首帧之后再查，绝不参与冷启动关键路径（网络慢也不拖慢进首页）。
   // 只有安卓会真的弹框——桌面/Web 没有自装这回事，见 services/app_update.dart。
@@ -64,8 +70,23 @@ Future<void> main() async {
 /// 两个框同时弹会叠在一起、用户不知道该先关哪个。
 /// 更新检查本身要联网（几十毫秒到几秒），所以先给用户看本次更新内容不拖时间。
 Future<void> _afterLaunch(bool freshInstall) async {
+  // D317：首次启动先取得「学习使用情况自动上传」授权，再按结果启用后台上报。
+  await _showUsageConsentAfterLaunch();
+  await UsageReportService.instance.syncConsent();
   await _showWhatsNewAfterLaunch(freshInstall);
   await _checkUpdateAfterLaunch();
+}
+
+/// 首次启动弹隐私授权；已经决定过会立即返回。
+Future<void> _showUsageConsentAfterLaunch() async {
+  final nav = appNavigatorKey.currentState;
+  if (nav == null || !nav.mounted) return;
+  if (!_lifecycle.inForeground) return;
+  try {
+    await maybeShowUsageConsent(nav.context);
+  } catch (e) {
+    debugPrint('UsageConsent: 展示授权弹窗失败（忽略）：$e');
+  }
 }
 
 /// 升级后第一次启动弹「本次更新内容」（一个版本只弹一次，见 changelog_seen.dart）。
@@ -174,7 +195,11 @@ class MarxismReaderApp extends StatelessWidget {
           );
         },
             // 两个观察者分工：换页面停、弹层关闭停（弹层打开时不停，见 tts_autostop.dart）。
-            navigatorObservers: [TtsStopOnRouteChange(), TtsStopOnSheetClose()],
+            navigatorObservers: [
+              TtsStopOnRouteChange(),
+              TtsStopOnSheetClose(),
+              UsageRouteObserver(),
+            ],
             navigatorKey: appNavigatorKey,
             home: const HomeScreen(),
           ),

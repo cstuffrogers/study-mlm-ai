@@ -234,6 +234,19 @@ class LocalStoreKeys {
   /// 自动云备份同步状态（上次同步时间/结果、3-way 合并基线摘要）。
   static const String cloudSyncState = 'off_cloud_backup_state';
 
+  /// 学习使用情况自动上传的授权状态（D317，JSON 字符串）。
+  ///
+  /// 为什么不用 LocalDb.extras：清空本机学习数据不应该顺手抹掉隐私授权，
+  /// 也不能被备份/恢复带到另一台设备；它和 changelogSeen 一样是启动即读的
+  /// 界面/授权状态键，放 SharedPreferences 单独读写。
+  static const String usageConsent = 'off_usage_consent';
+
+  /// 使用情况事件队列与游标（D317，JSON 字符串；只存待上传事件，不进备份）。
+  static const String usageTracker = 'off_usage_tracker';
+
+  /// 使用情况上报状态（上次成功时间/摘要，D317，不进备份）。
+  static const String usageReportState = 'off_usage_report_state';
+
   /// 损坏文档隔离键：`<文档键>_corrupt`。
   /// LocalDb 读到解析失败的文档时，把原文原样存到这里，内存按空数据运行，
   /// 保证坏数据可找回（不影响七份文档键本身的备份/恢复面）。

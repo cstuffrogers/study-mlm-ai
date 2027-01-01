@@ -37,9 +37,11 @@ void main() {
     expect(find.text('五、AI 生成内容提示'), findsOneWidget);
     expect(find.text('六、版本与异议处理'), findsOneWidget);
 
-    // 关键事实陈述不能丢：不收集个人信息、无账号、不上传
-    expect(textLike('不收集任何个人信息'), findsWidgets);
+    // 关键事实陈述不能丢：不收集姓名等个人信息、无账号；D317 起如实写明同意后上传
+    expect(textLike('不收集姓名、邮箱、手机号、账号等个人信息'), findsWidgets);
     expect(textLike('没有账号体系'), findsWidgets);
+    expect(textLike('只有下面六处'), findsWidgets);
+    expect(textLike('学习使用情况自动上传'), findsWidgets);
 
     // 未配置运营者时：既不编造，也不在用户可见处写「未配置」或开发方待办
     expect(find.text('未配置'), findsNothing);
