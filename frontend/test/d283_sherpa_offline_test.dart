@@ -115,26 +115,60 @@ void main() {
       expect(r[1], '然后走了。');
     });
 
-    test('首句单独一块，后续短句合并但有句数/字数上限', () {
+    test('均衡分块：句数/字数上限不破，短页直接合成一块', () {
       final sentences = <String>[
         '第一句。', '第二句。', '第三句。', '第四句。', '第五句。',
         '第六句。', '第七句。', '第八句。', '第九句。', '第十句。',
       ];
       final chunks = groupSentencesForTts(sentences);
-      // 首句不合并：第一声仍尽快出来
-      expect(chunks.first, '第一句。');
-      // 后续每块最多 8 句
-      expect(chunks.sublist(1).every((c) => c.split('。').where((x) => x.isNotEmpty).length <= 8), isTrue);
-      expect(chunks.sublist(1), <String>[
-        '第二句。第三句。第四句。第五句。第六句。第七句。第八句。第九句。',
-        '第十句。',
+      // D319：10 句超过 8 句上限 → 2 块各 5 句，不再让首句单独成块
+      expect(chunks, <String>[
+        '第一句。第二句。第三句。第四句。第五句。',
+        '第六句。第七句。第八句。第九句。第十句。',
       ]);
-      // 句数没到上限但字数超 200 字也要切块
+      expect(chunks.every((c) => c.length <= kSherpaChunkMaxChars), isTrue);
+
+      // 短页（<=200 字且 <=8 句）整页一块，页内不再有合成断点
+      final short = groupSentencesForTts(
+        splitSentences('完了。接下来是一段完整的话，用来说明后面的道理。再补一句收尾的话。'),
+      );
+      expect(short.length, 1);
+
+      // 句数没到上限但字数超 200 字也要切块，每块都不能超字数上限
       final long = <String>['开头。', '${'长' * 110}。', '${'句' * 110}。'];
       final byLen = groupSentencesForTts(long);
-      expect(byLen.first, '开头。');
-      expect(byLen.length, 3, reason: '两句相加超过 200 字必须分开');
+      expect(byLen.length, 2, reason: '总量 225 字均衡切成 2 块，而不是 3 块');
+      expect(byLen.every((c) => c.length <= kSherpaChunkMaxChars), isTrue);
+      expect(byLen.join(), long.join());
       expect(groupSentencesForTts(const <String>[]), isEmpty);
+    });
+
+    test('D319 翻页残留的短首句不能单独成块（否则播完就等下一大块合成）', () {
+      // 模拟上一页末尾被分页切断，下一页开头只剩「完了。」这种残句
+      final sentences = <String>[
+        '完了。',
+        for (var i = 1; i <= 12; i++) '这是第$i句完整的话，用来说明一段完整的道理。',
+      ];
+      final chunks = groupSentencesForTts(sentences);
+      expect(chunks.length, greaterThan(1));
+      expect(chunks.first, isNot('完了。'),
+          reason: '残留短首句必须与后文合并，不能自己占一块');
+      expect(chunks.first.length, greaterThan(80),
+          reason: '首块要接近目标块长，才能盖住下一块的合成时间');
+      // 所有块拼起来一字不差，且不超硬上限
+      expect(chunks.join(), sentences.join());
+      String tailOf(String c) => c.endsWith('。') ? c.substring(0, c.length - 1) : c;
+      for (final c in chunks) {
+        expect(c.length, lessThanOrEqualTo(kSherpaChunkMaxChars), reason: c);
+        expect(tailOf(c).split('。').length,
+            lessThanOrEqualTo(kSherpaChunkMaxSentences),
+            reason: c);
+      }
+      // 任意相邻两块长度不能相差悬殊（均衡分块）
+      for (var i = 1; i < chunks.length; i++) {
+        final diff = (chunks[i].length - chunks[i - 1].length).abs();
+        expect(diff, lessThanOrEqualTo(60), reason: '块长应大致均衡');
+      }
     });
 
     test('时长估算随字数增长，且带下限', () {

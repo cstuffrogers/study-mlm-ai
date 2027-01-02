@@ -2,9 +2,14 @@
 //
 // 为什么要切：
 //   · 离线 VITS 在手机上大概比实时慢（见项目记忆里的 RTF 数据），整段一次合成
-//     用户要干等十几秒；首句切成 20~40 字，第一声 1~3 秒就能出来；
-//   · 首句之后按「相邻 2~3 句/90 字」合并成一次合成，减少每句单独开播
-//     带来的播放器启动耗时与首尾静音叠加（用户实报顿挫太长）。
+//     用户要干等十几秒，所以按句切成小段；
+//   · D294 把单块上限放宽到 8 句/200 字，减少每句单独开播带来的启动耗时与
+//     首尾静音叠加；
+//   · D319 改为「均衡分块」：以前首句永远单独一块，翻页后页首往往只是上一页
+//     残留的半句（2~10 字），这一块播完不到 1 秒，下一块 200 字还没合成好，
+//     用户就会听到「先读完残留首句 → 长停顿 → 再继续」。现在按总字数和硬上限
+//     先算需要几块，再让每块长度大致均衡（短页直接一块），既保留较短首块，
+//     又不会出现极短首块被后面大块饿死。
 // 切法：
 //   · 先按中文句末标点（。！？；…）与换行切；
 //   · 单句过长再按逗号/顿号/冒号切成小段（不进小数点、不进省略号中间）；
@@ -121,14 +126,20 @@ int estimateSpeechMs(int chars, {double speed = 1.0}) {
 }
 
 
-/// 首句之后一次合成的上限：句数与字数双封顶，兼顾「少开播几次」与「低端机内存」。
+/// 单块上限：句数与字数双封顶，兼顾「少开播几次」与「低端机内存」。
 /// 停顿治理 v3：一次合成的句子越多，段间空白越少，故上限放宽到 8 句/200 字。
 const int kSherpaChunkMaxSentences = 8;
 const int kSherpaChunkMaxChars = 200;
 
-/// 把 [splitSentences] 的短句合并成朗读块：
-///   · 首句单独一块（先出声，首声延迟不退化）；
-///   · 之后相邻短句合并，最多 [maxSentences] 句且总长不超过 [maxChars]。
+/// 把 [splitSentences] 的短句合并成朗读块（D319 均衡分块）。
+///
+/// 旧做法把首句单独切一块，翻页后页首的「上一页残留半句」就会变成极短块：
+/// 它不到 1 秒播完，下一块还在合成，中间就空出一大段停顿。现在先按总字数和
+/// 句数上限算出**至少需要几块**，再把句子尽量平均地分进去：
+///   · 短页（总长 <= [maxChars] 且句数 <= [maxSentences]）直接合成一块；
+///   · 长页每块大小接近目标长度，首块不再是被后面大块饿死的碎片；
+///   · 仍严格遵守每块最多 [maxSentences] 句、不超过 [maxChars] 字
+///     （单句本身超限时独占一块）。
 /// 每块仍由一次 generate 产出（内部逐句合成后拼接），一个 wav 一次播放。
 List<String> groupSentencesForTts(
   List<String> sentences, {
@@ -136,26 +147,43 @@ List<String> groupSentencesForTts(
   int maxChars = kSherpaChunkMaxChars,
 }) {
   if (sentences.isEmpty) return const <String>[];
+  final capSentences = math.max(1, maxSentences);
+  final capChars = math.max(1, maxChars);
+
+  var totalChars = 0;
+  for (final s in sentences) {
+    totalChars += s.length;
+  }
+  // 硬上限决定最少块数；目标块长 = 总字数 / 块数，向上取整。
+  final byChars = (totalChars / capChars).ceil();
+  final byCount = (sentences.length / capSentences).ceil();
+  final targetChunks = math.max(1, math.max(byChars, byCount));
+  final targetChars = math.max(1, (totalChars / targetChunks).ceil());
+
   final out = <String>[];
-  out.add(sentences.first);
   final buf = StringBuffer();
-  var count = 0;
+  var bufLen = 0;
+  var bufCount = 0;
 
   void flush() {
-    if (buf.isEmpty) return;
+    if (bufCount == 0) return;
     out.add(buf.toString());
     buf.clear();
-    count = 0;
+    bufLen = 0;
+    bufCount = 0;
   }
 
-  for (var i = 1; i < sentences.length; i++) {
-    final s = sentences[i];
-    if (buf.isNotEmpty &&
-        (count >= maxSentences || buf.length + s.length > maxChars)) {
+  for (final s in sentences) {
+    // 先看当前块是否已经够大/放不下了，再决定把这一句留给下一块。
+    if (bufCount > 0 &&
+        (bufCount >= capSentences ||
+            bufLen + s.length > capChars ||
+            bufLen >= targetChars)) {
       flush();
     }
     buf.write(s);
-    count++;
+    bufLen += s.length;
+    bufCount++;
   }
   flush();
   return out;
