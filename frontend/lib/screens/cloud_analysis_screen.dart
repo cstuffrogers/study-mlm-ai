@@ -1,8 +1,9 @@
 // 云端对话分析（D311 / Phase 2 收尾）：设置 ↓ 上传脱敏对话 ↓ 查看证据 ↓ 由用户决定是否合并。
 //
 // 红线：
-//   · 本地学习/分析永远免登录；这里只在用户填地址、明确同意并点「开始分析」后
-//     才把脱敏后的用户消息与本机掌握度摘要发到用户自己配置的云端；
+//   · 本地学习/分析永远免登录；这里只在用户明确同意并点「开始分析」后
+//     才把脱敏后的用户消息与本机掌握度摘要发到内置云端服务；
+//   · 云端地址内置在 CloudEndpoint，界面不展示、也不允许用户手填；
 //   · 不上传 AI 回答、选中原文、被立场层拦截的消息；
 //   · 云端返回的是带原话出处的证据与 updates 建议，**不自动覆盖**本机掌握度，
 //     必须点「合并到本机」并继续走本地只升不降规则；
@@ -13,6 +14,7 @@ import '../offline/local_db.dart';
 import '../offline/local_mastery.dart';
 import '../services/cloud/cloud_analysis.dart';
 import '../services/cloud/cloud_analysis_apply.dart';
+import '../services/cloud/cloud_endpoint.dart';
 import '../services/cloud/cloud_identity.dart';
 import '../services/cloud/cloud_identity_api.dart';
 import '../services/cloud/usage_consent.dart';
@@ -46,7 +48,6 @@ class CloudAnalysisScreen extends StatefulWidget {
 }
 
 class _CloudAnalysisScreenState extends State<CloudAnalysisScreen> {
-  final _baseUrl = TextEditingController();
   bool _consent = false;
   bool _loading = true;
   bool _analyzing = false;
@@ -67,12 +68,6 @@ class _CloudAnalysisScreenState extends State<CloudAnalysisScreen> {
     _init();
   }
 
-  @override
-  void dispose() {
-    _baseUrl.dispose();
-    super.dispose();
-  }
-
   Future<void> _init() async {
     try {
       await LocalDb.ensure();
@@ -81,7 +76,6 @@ class _CloudAnalysisScreenState extends State<CloudAnalysisScreen> {
       final usageConsent = await UsageConsentStore.read();
       if (!mounted) return;
       setState(() {
-        _baseUrl.text = cfg.baseUrl;
         _consent = cfg.consent;
         _identity = identity;
         _usageConsent = usageConsent;
@@ -124,13 +118,13 @@ class _CloudAnalysisScreenState extends State<CloudAnalysisScreen> {
 
   Future<bool> _saveConfig({bool quiet = false}) async {
     try {
+      // 地址已内置，不再读写用户手填地址；保存时清掉旧版本可能残留的 base_url。
       final cfg = await CloudAnalysisConfigStore.save(
-        baseUrl: _baseUrl.text,
+        baseUrl: '',
         consent: _consent,
       );
       if (!mounted) return true;
       setState(() {
-        _baseUrl.text = cfg.baseUrl;
         _consent = cfg.consent;
         _error = null;
         if (!quiet) _notice = '设置已保存';
@@ -158,16 +152,17 @@ class _CloudAnalysisScreenState extends State<CloudAnalysisScreen> {
     final saved = await _saveConfig(quiet: true);
     if (!saved) return;
     if (!mounted) return;
-    if (_baseUrl.text.trim().isEmpty) {
+    if (!_consent) {
       setState(() {
-        _error = '请先填写云端分析地址';
+        _error = '请先勾选同意上传脱敏后的对话';
         _notice = null;
       });
       return;
     }
-    if (!_consent) {
+    final api = widget.api ?? _analysisApiForBuiltin();
+    if (api == null) {
       setState(() {
-        _error = '请先勾选同意上传脱敏后的对话';
+        _error = '云端服务暂时不可用，请稍后再试';
         _notice = null;
       });
       return;
@@ -184,8 +179,6 @@ class _CloudAnalysisScreenState extends State<CloudAnalysisScreen> {
         routeId: widget.routeId,
         consent: true,
       );
-      final api = widget.api ??
-          CloudAnalysisApi(baseUrl: Uri.parse(_baseUrl.text.trim()));
       final res = await api.analyze(payload);
       if (!mounted) return;
       setState(() {
@@ -238,15 +231,15 @@ class _CloudAnalysisScreenState extends State<CloudAnalysisScreen> {
     }
   }
 
-  CloudIdentityApi? _identityApiFor(String baseUrl) {
+  CloudAnalysisApi? _analysisApiForBuiltin() {
+    final uri = CloudEndpoint.resolve();
+    return uri == null ? null : CloudAnalysisApi(baseUrl: uri);
+  }
+
+  CloudIdentityApi? _identityApiForBuiltin() {
     if (widget.identityApi != null) return widget.identityApi;
-    final uri = Uri.tryParse(baseUrl.trim());
-    if (uri == null ||
-        !(uri.scheme == 'http' || uri.scheme == 'https') ||
-        uri.host.isEmpty) {
-      return null;
-    }
-    return CloudIdentityApi(baseUrl: uri);
+    final uri = CloudEndpoint.resolve();
+    return uri == null ? null : CloudIdentityApi(baseUrl: uri);
   }
 
   Future<void> _connectIdentity({bool force = false}) async {
@@ -254,10 +247,10 @@ class _CloudAnalysisScreenState extends State<CloudAnalysisScreen> {
     final saved = await _saveConfig(quiet: true);
     if (!saved) return;
     if (!mounted) return;
-    final api = _identityApiFor(_baseUrl.text);
+    final api = _identityApiForBuiltin();
     if (api == null) {
       setState(() {
-        _error = '请先填写正确的云端分析地址';
+        _error = '云端服务暂时不可用，请稍后再试';
         _notice = null;
       });
       return;
@@ -282,11 +275,11 @@ class _CloudAnalysisScreenState extends State<CloudAnalysisScreen> {
 
   Future<void> _checkIdentity() async {
     if (_identityBusy) return;
-    final api = _identityApiFor(_baseUrl.text);
+    final api = _identityApiForBuiltin();
     if (api == null) {
       if (!mounted) return;
       setState(() {
-        _error = '请先填写正确的云端分析地址';
+        _error = '云端服务暂时不可用，请稍后再试';
         _notice = null;
       });
       return;
@@ -338,11 +331,11 @@ class _CloudAnalysisScreenState extends State<CloudAnalysisScreen> {
       danger: true,
     );
     if (ok != true) return;
-    final api = _identityApiFor(_baseUrl.text);
+    final api = _identityApiForBuiltin();
     if (api == null) {
       if (!mounted) return;
       setState(() {
-        _error = '请先填写正确的云端分析地址';
+        _error = '云端服务暂时不可用，请稍后再试';
         _notice = null;
       });
       return;
@@ -463,21 +456,11 @@ class _CloudAnalysisScreenState extends State<CloudAnalysisScreen> {
             style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
         const SizedBox(height: 8),
         Text(
-          '本机学习与分析始终可用、无需登录。只有你填写自己部署的服务地址并明确同意后，'
-          '才会把对话内容发到云端做进一步分析。',
+          '本机学习与分析始终可用、无需登录。只有你勾选同意并点「开始分析」后，'
+          '才会把脱敏后的对话发到内置云端服务做进一步分析。',
           style: TextStyle(fontSize: 12, height: 1.6, color: AppColors.ink500),
         ),
         const SizedBox(height: 14),
-        TextField(
-          controller: _baseUrl,
-          keyboardType: TextInputType.url,
-          decoration: const InputDecoration(
-            labelText: '云端分析地址',
-            hintText: 'https://你的服务地址',
-            prefixIcon: Icon(Icons.cloud_outlined),
-          ),
-        ),
-        const SizedBox(height: 10),
         Container(
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(

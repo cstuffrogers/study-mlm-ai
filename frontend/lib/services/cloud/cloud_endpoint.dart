@@ -1,25 +1,23 @@
 // 云端服务内置地址（D317）。
 //
 // 为什么单独成文件：
-//   · 自动上报不能再让用户手填地址，App 必须自带一个默认入口；
-//   · 部署 uniCloud 云函数并开启 URL 化后，把真实地址填到
-//     `builtinBaseUrl`（或打包时用 --dart-define=XXMZ_CLOUD_BASE_URL=...）；
-//   · 留空时自动上报不会联网，但「云端对话分析」里手填的地址仍可作为兜底，
-//     方便本地联调/自部署。
+//   · 自动上报与云端对话分析都只使用内置地址，界面不展示、也不允许用户手填；
+//   · 部署 uniCloud 云函数并开启 URL 化后，把真实域名填到 `builtinBaseUrl`
+//     （不带 /api，客户端自己拼 /api/...；也可打包时用
+//     --dart-define=XXMZ_CLOUD_BASE_URL=... 覆盖，便于本地联调）；
+//   · 地址非法或缺失时不联网，本地功能照常可用。
 class CloudEndpoint {
   CloudEndpoint._();
 
   static const String builtinBaseUrl = String.fromEnvironment(
     'XXMZ_CLOUD_BASE_URL',
-    defaultValue: '',
+    defaultValue: 'https://env-00jy780njub5.dev-hz.cloudbasefunction.cn',
   );
 
   static Uri? get builtinBaseUri => _parse(builtinBaseUrl);
 
-  /// 解析具体上传地址：优先内置地址，其次用户手填的云端分析地址。
-  static Uri? resolve([String manualBaseUrl = '']) {
-    return builtinBaseUri ?? _parse(manualBaseUrl);
-  }
+  /// 解析内置云端服务地址；不接受用户手填，避免被界面配置覆盖。
+  static Uri? resolve() => builtinBaseUri;
 
   static Uri? _parse(String raw) {
     final text = raw.trim();

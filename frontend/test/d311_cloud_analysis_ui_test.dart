@@ -4,8 +4,9 @@
 //   1. 结果合并只升不降：服务端建议值高于本机 dialogue 才更新；重复合并幂等；
 //   2. 证据写回 LocalDb.signals 且保留 node/dialogue/message_seq/quote，同一段
 //      对话不会因云端再次返回而重复记；
-//   3. 界面流程：保存云端地址与同意开关 → 分析 → 展示证据/根因/下一步 →
-//      点「合并到本机」后本机 signals 与 mastery 才变化。
+//   3. 界面流程：同意开关 → 分析 → 展示证据/根因/下一步 →
+//      点「合并到本机」后本机 signals 与 mastery 才变化；
+//   4. 云端地址内置，界面不展示地址、不提供手填输入框。
 import 'dart:convert';
 import 'dart:io';
 
@@ -146,6 +147,25 @@ void main() {
       ((LocalDb.masteryFor('route_A')['kn_practice'] as Map)['basis'] as Map)['dialogue'],
       closeTo(0.4, 1e-9),
     );
+  });
+
+  testWidgets('云端地址内置：界面不显示地址、不能手填', (tester) async {
+    await _blank();
+    tester.view.physicalSize = const Size(1200, 5000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.build(),
+      home: const CloudAnalysisScreen(routeId: 'route_A'),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('云端分析地址'), findsNothing);
+    expect(find.byType(TextField), findsNothing);
+    expect(find.textContaining('env-00jy780njub5'), findsNothing);
+    expect(find.textContaining('cloudbasefunction'), findsNothing);
+    expect(find.textContaining('填写自己部署的服务地址'), findsNothing);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('未勾选同意时不能开始分析', (tester) async {

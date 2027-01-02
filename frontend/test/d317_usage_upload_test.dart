@@ -43,13 +43,12 @@ void main() {
     UsageReportService.instance.resetForTest();
   });
 
-  test('云端地址解析：内置为空时回落手填地址，非法地址不联网', () {
-    expect(CloudEndpoint.resolve('https://cloud.example.com/api/'),
-        Uri.parse('https://cloud.example.com/api/'));
-    expect(CloudEndpoint.resolve('http://127.0.0.1:8787'), isNotNull);
-    expect(CloudEndpoint.resolve(''), isNull);
-    expect(CloudEndpoint.resolve('ftp://cloud.example.com'), isNull);
-    expect(CloudEndpoint.resolve('not a url'), isNull);
+  test('云端地址固定内置、不带 /api，界面不可手填也不可覆盖', () {
+    expect(CloudEndpoint.builtinBaseUrl,
+        'https://env-00jy780njub5.dev-hz.cloudbasefunction.cn');
+    expect(CloudEndpoint.resolve(),
+        Uri.parse('https://env-00jy780njub5.dev-hz.cloudbasefunction.cn'));
+    expect(CloudEndpoint.builtinBaseUrl.endsWith('/api'), isFalse);
   });
 
   test('同意状态存 SharedPreferences：未决定 / 同意 / 版本升级失效', () async {

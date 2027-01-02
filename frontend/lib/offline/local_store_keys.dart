@@ -210,8 +210,10 @@ class LocalStoreKeys {
   ///   · 清空本机数据时随 extras 一起删掉，重置学习进度则保留。
   static const String cloudIdentity = 'off_cloud_identity';
 
-  /// 云端对话分析设置（云端地址 + 用户同意开关；JSON 字符串）。
+  /// 云端对话分析设置（用户同意开关；JSON 字符串）。
   ///
+  /// 云端地址已内置在 CloudEndpoint，界面不再展示也不允许手填；旧版本可能
+  /// 残留的 base_url 字段只做兼容读取，运行时不使用。
   /// 与匿名身份一样不进学习备份：它只控制「是否启用云端能力」，
   /// 换设备时由用户自己决定是否重新开启，不把授权状态跟着备份搬走。
   static const String cloudAnalysis = 'off_cloud_analysis';

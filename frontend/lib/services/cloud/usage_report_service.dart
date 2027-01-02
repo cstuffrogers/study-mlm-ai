@@ -7,7 +7,7 @@
 //   · 未同意不联网、不注册身份、不采集事件；
 //   · 事件防抖 15s 上传、定时 10 分钟补传，和自动云备份一样只在变化后跑；
 //   · 状态存 SharedPreferences（不走 LocalDb extras，避免 setExtra 触发 notify 自循环）；
-//   · 内置地址为空时自动回落到「云端对话分析」里用户手填的地址，方便联调。
+//   · 只使用内置云端地址，界面不展示也不允许用户手填。
 import 'dart:async';
 import 'dart:convert';
 
@@ -19,7 +19,6 @@ import '../../config/app_meta.dart';
 import '../../offline/data_change_hook.dart';
 import '../../offline/data_digest.dart';
 import '../../offline/local_store_keys.dart';
-import 'cloud_analysis.dart';
 import 'cloud_endpoint.dart';
 import 'usage_consent.dart';
 import 'usage_report_api.dart';
@@ -103,8 +102,7 @@ class UsageReportService {
   }) async {
     final overridden = baseUrl != null;
     if (!overridden && !_enabled) return null;
-    final base =
-        baseUrl ?? CloudEndpoint.resolve(CloudAnalysisConfigStore.load().baseUrl);
+    final base = baseUrl ?? CloudEndpoint.resolve();
     if (base == null) return null;
 
     final tracker = UsageTracker.instance;

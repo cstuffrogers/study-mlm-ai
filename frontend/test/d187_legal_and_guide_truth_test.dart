@@ -48,6 +48,10 @@ void main() {
           reason: '云端分析会上传脱敏对话与匿名令牌，必须单独列出');
       expect(legal, contains('⑥ **学习使用情况自动上传**'),
           reason: 'D317 首次启动同意后会自动上传学习行为，必须单独列出');
+      expect(legal, contains('内置云端服务'),
+          reason: '云端地址已内置，隐私政策不能再写让用户自己填写服务地址');
+      expect(legal, isNot(contains('填写自己部署的服务地址')));
+      expect(legal, isNot(contains('向你配置的云端服务')));
       expect(legal, contains('③ **网页版朗读**'),
           reason: '朗读请求把正文发出去，必须单独成条');
       // D196：查询更新与下载安装包也是外发请求，要一并写明；
